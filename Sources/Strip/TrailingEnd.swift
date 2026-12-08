@@ -14,7 +14,10 @@ struct TrailingEnd: View {
     var body: some View {
         let split = window.selectedTab.focused
         let room = motion.width - StripMotion.offeredInset - (motion.newTabFrame.maxX + StripMotion.spacing)
-        let check = Check(window: window, isKey: windowState == .key, showsAddress: !window.isLocating && split.page == nil)
+        let showsAddress = !window.isLocating && split.page == nil
+        let check = Check(window: window, isKey: windowState == .key, showsAddress: showsAddress)
+        // A local address shows in full only beside the row's least gap.
+        let shown = showsAddress ? room + StripMotion.spacing - StripMotion.leastGap : room
         ZStack(alignment: .trailing) {
             if case .page(let page) = split.content, !window.isLocating {
                 PageControls(page: page, split: split, tab: window.selectedTab, controller: controller, room: room) {
@@ -26,9 +29,6 @@ struct TrailingEnd: View {
                 LocalAddressButton(address: offered) { inSplit in
                     Workspace.shared.open(Location(offered), in: window, inSplit: inSplit)
                 }
-                // In full only beside the row's least gap.
-                .frame(maxWidth: max(room + StripMotion.spacing - StripMotion.leastGap, StripMotion.capsuleHeight),
-                       alignment: .trailing)
                 .transition(.opacity)
             }
             // The field stays while it closes, and goes once it's back in the trailing end and faded.
@@ -45,7 +45,7 @@ struct TrailingEnd: View {
         // Only what's shown takes the strip's clicks, so the empty row beside it still drags the window. The room is
         // offered around the measure, since a frame that offers it takes all of it.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Strip.space)) } action: { motion.trailingFrame = $0 }
-        .frame(maxWidth: max(room, StripMotion.capsuleHeight), alignment: .trailing)
+        .frame(maxWidth: max(shown, StripMotion.capsuleHeight), alignment: .trailing)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         .padding(.trailing, StripMotion.offeredInset)
     }

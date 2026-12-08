@@ -137,6 +137,9 @@ final class StripTests: AppTestCase {
 
         // The first tab pulled down out of the strip and dropped off every window opens in a window of its own there.
         // The drags go by the screen's points, since a window's own coordinates follow whichever window is in front.
+        // ⌘1 scrolls the row back to the first tab, which the tabs after it scrolled out of view.
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(wait { self.terminal(first) != nil }, app.debugDescription)
         let screen = app.menuBars.firstMatch.coordinate(withNormalizedOffset: .zero)
         let at = { (x: CGFloat, y: CGFloat) in screen.withOffset(CGVector(dx: x, dy: y)) }
         let shows = { (frame: CGRect) in
@@ -168,9 +171,18 @@ final class StripTests: AppTestCase {
         }
 
         // Pulled down onto the trailing edge of the tab ⌘5 shows, the command's and its split's, it joins that tab as a
-        // split there.
+        // split there. The wheel scrolls the row back to the first tab, which ⌘5 scrolled out of view, and leaves ⌘5's
+        // tab selected.
         app.typeKey("5", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(split) != nil }, app.debugDescription)
+        let firstTitle = { () -> CGFloat in
+            let titles = window.staticTexts.allElementsBoundByIndex.map(\.frame)
+            return titles.filter { abs($0.midY - home.minY - 26) < 10 }.map(\.minX).min() ?? 0
+        }
+        at(home.minX + 200, home.minY + 26).scroll(byDeltaX: 0, deltaY: 1000)
+        XCTAssertTrue(wait { firstTitle() > home.minX + 96 },
+                      "The wheel should scroll the row back to its first tab, at \(firstTitle() - home.minX).")
+        save("row-scrolled")
         at(home.minX + 160, home.minY + 26).click(forDuration: 0.3, thenDragTo: at(home.maxX - 30, home.midY),
                                                   withVelocity: 600, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait { joins(trailing: true) },
