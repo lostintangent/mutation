@@ -99,11 +99,20 @@ except KeyboardInterrupt:
 """)
 LOG
 
+# A run plays in a minute or two, even on a busy hosted Mac. One that hangs ends after ten minutes, with the last motion
+# it started printed above, rather than holding a shared runner until the job's limit. The alarm outlives the exec.
+limited() {
+    local status=0
+    perl -e 'alarm 600; exec @ARGV or die "$!\n"' "$@" || status=$?
+    if ((status == 128 + 14)); then echo "The app didn't finish in ten minutes." >&2; fi
+    return "$status"
+}
+
 echo "Playing the motion run. Each motion's name and start follow."
 load=$(sysctl -n vm.loadavg)
-"$executable" --motion-run "$bench/motions.json" --build "$bench/build" ${forms[@]+"${forms[@]}"} </dev/null
+limited "$executable" --motion-run "$bench/motions.json" --build "$bench/build" ${forms[@]+"${forms[@]}"} </dev/null
 echo "Launching again to restore the build's tabs."
-"$executable" --launch-run "$bench/launch.json" ${forms[@]+"${forms[@]}"} </dev/null
+limited "$executable" --launch-run "$bench/launch.json" ${forms[@]+"${forms[@]}"} </dev/null
 
 python3 - "$bench/motions.json" "$bench/launch.json" "$reports/app.json" "$load" <<'PY'
 import json
