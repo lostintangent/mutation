@@ -172,16 +172,16 @@ package struct SplitsView: View {
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard !isResizing else { return }
                 guard case .active(let point) = phase, controller.move == nil else {
-                    motion.pointer(reaching: nil, onHandle: false)
+                    motion.pointer(at: nil, reaching: nil, onHandle: false)
                     return light([])
                 }
                 let reach = handle(near: point)
                 if reach?.isOn == true, motion.hovered == reach?.split {
-                    motion.pointer(reaching: reach?.split, onHandle: true)
+                    motion.pointer(at: point, reaching: reach?.split, onHandle: true)
                     return light([])
                 }
                 let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
-                motion.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false)
+                motion.pointer(at: point, reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false)
                 light(lit)
             }
             .onAppear { motion.attach(to: controller.window?.contentView) }

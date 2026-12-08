@@ -44,6 +44,8 @@ import SwiftUI
     @ObservationIgnored private(set) var isOnHandle = false
     /// What shows or hides the handle once the pointer rests, which a move of the pointer starts again.
     @ObservationIgnored private var resting: Task<Void, Never>?
+    /// Where the pointer last was over the tab, and what it reached there.
+    @ObservationIgnored private var reported: (point: CGPoint, split: UUID?, onHandle: Bool)?
     /// The dividers lit because the pointer is within their reach.
     var lit: Set<SplitTree.Divider> = []
     /// The split whose handle shows for a moment as the chip flies back into it.
@@ -189,11 +191,14 @@ import SwiftUI
         return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
     }
 
-    /// Follows the pointer as it moves over the tab: in the top of `split`'s canvas, where it reaches for the handle,
-    /// and whether it's `onHandle`, or nil elsewhere. The handle shows as the pointer reaches for it and hides once
-    /// it rests 1.5 s off it. It never appears under the pointer, so a pointer that comes right onto it gets it only
-    /// once it rests there 0.3 s, and a click meant for the terminal can't land on a button.
-    func pointer(reaching split: UUID?, onHandle: Bool) {
+    /// Follows the pointer as it moves over the tab, to `point`: in the top of `split`'s canvas, where it reaches for
+    /// the handle, and whether it's `onHandle`, or nil elsewhere. The handle shows as the pointer reaches for it and
+    /// hides once it rests 1.5 s off it. It never appears under the pointer, so a pointer that comes right onto it gets
+    /// it only once it rests there 0.3 s, and a click meant for the terminal can't land on a button. A report of a
+    /// pointer that hasn't moved changes nothing, so the views under it updating don't keep it from resting.
+    func pointer(at point: CGPoint?, reaching split: UUID?, onHandle: Bool) {
+        if let point, let last = reported, last.point == point, last.split == split, last.onHandle == onHandle { return }
+        reported = point.map { ($0, split, onHandle) }
         resting?.cancel()
         isOnHandle = split != nil && onHandle
         guard let split else { return show(nil) }

@@ -161,7 +161,7 @@ struct SplitsMotionTests {
 @MainActor struct SplitHandleTests {
     @Test func aHandleNeverAppearsUnderThePointerAndHidesWhenItRestsOffIt() async throws {
         let motion = SplitsMotion(), split = UUID()
-        motion.pointer(reaching: split, onHandle: true)
+        motion.pointer(at: CGPoint(x: 700, y: 10), reaching: split, onHandle: true)
         #expect(motion.hovered == nil, "A pointer that comes right onto the handle shouldn't show it at once.")
         #expect(await settles { motion.hovered == split }, "A pointer that rests on the handle's place should show it.")
         motion.hideHandle(pressing: true)
@@ -169,12 +169,24 @@ struct SplitsMotionTests {
         motion.hideHandle(pressing: false)
         #expect(motion.hovered == nil, "A keystroke should hide the handle.")
 
-        motion.pointer(reaching: split, onHandle: false)
+        motion.pointer(at: CGPoint(x: 600, y: 20), reaching: split, onHandle: false)
         #expect(motion.hovered == split)
         motion.hideHandle(pressing: true)
         #expect(motion.hovered == nil, "A press off the handle should hide it.")
-        motion.pointer(reaching: split, onHandle: false)
+        motion.pointer(at: CGPoint(x: 600, y: 20), reaching: split, onHandle: false)
+        #expect(motion.hovered == nil, "The handle should stay hidden until the pointer moves.")
+        motion.pointer(at: CGPoint(x: 590, y: 20), reaching: split, onHandle: false)
+        #expect(motion.hovered == split)
         #expect(await settles { motion.hovered == nil }, "A pointer that rests off the handle should hide it.")
+    }
+
+    @Test func aPointerRestingOnTheHandleGetsItHoweverOftenTheHoverReportsIt() async throws {
+        let motion = SplitsMotion(), split = UUID(), point = CGPoint(x: 700, y: 10)
+        for _ in 0..<10 where motion.hovered == nil {
+            motion.pointer(at: point, reaching: split, onHandle: true)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(motion.hovered == split)
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {
