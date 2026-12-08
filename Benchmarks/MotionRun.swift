@@ -424,10 +424,29 @@ import os
         /// The quick terminal's hotkey for the run, as Settings saves one: F20 with every modifier.
         static let hotkey = "90 ⌃⌥⇧⌘F20"
 
+        /// Whether the app took the hotkey's event since the run last posted one.
+        private static var tookHotkey = false
+
+        /// Notes the input when the app takes the hotkey's event, not when the run posts it, so a frame the app commits
+        /// before it has the event doesn't count against it. The system calls the handler installed last first, so this
+        /// one runs before the app's and passes the event on.
+        private static let notesHotkey: Void = {
+            var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                MainActor.assumeIsolated {
+                    Player.tookHotkey = true
+                    MotionCheck.input()
+                }
+                return OSStatus(eventNotHandledErr)
+            }, 1, &pressed, nil, nil)
+        }()
+
         /// Presses the quick terminal's hotkey, with the event the system puts on the app's queue when someone presses
-        /// it in any app, and returns whether the sheet came and took the keyboard in the next frame, or was gone once
-        /// it had its time.
+        /// it in any app, and returns whether the app took it and the sheet came and took the keyboard in the next
+        /// frame, or was gone once it had its time.
         private func pressHotkey(summoning: Bool) async -> Bool {
+            Self.notesHotkey
+            Self.tookHotkey = false
             var event: EventRef?
             CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), GetCurrentEventTime(),
                         EventAttributes(kEventAttributeNone), &event)
@@ -436,16 +455,15 @@ import os
             var id = EventHotKeyID(signature: 0x4D75_746E, id: 1)
             SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               MemoryLayout<EventHotKeyID>.size, &id)
-            MotionCheck.input()
             PostEventToQueue(GetMainEventQueue(), event, EventPriority(kEventPriorityStandard))
             ReleaseEvent(event)
             guard summoning else {
                 await rest(0.55)
-                return QuickTerminal.shared.window?.isVisible == false
+                return Self.tookHotkey && QuickTerminal.shared.window?.isVisible == false
             }
             await stopwatch.nextFrame()
             await stopwatch.nextFrame()
-            return QuickTerminal.shared.window.map { $0.isVisible && $0.isKeyWindow } ?? false
+            return Self.tookHotkey && QuickTerminal.shared.window.map { $0.isVisible && $0.isKeyWindow } ?? false
         }
 
         // MARK: A build's output
