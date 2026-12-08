@@ -34,6 +34,10 @@ struct StripControl: NSViewRepresentable {
             self.motion = motion
             super.init(frame: .zero)
             motion.onLayout = { [weak self] in self?.updateToolTips() }
+            // AppKit keeps a visible-rect area sized with the view, and keeps each tooltip as an area of its own, so
+            // this one is added once and the areas are never cleared.
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways,
+                                                                  .inVisibleRect], owner: self))
         }
 
         required init?(coder: NSCoder) { nil }
@@ -46,13 +50,6 @@ struct StripControl: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             motion.attach(to: self)
-        }
-
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            trackingAreas.forEach(removeTrackingArea)
-            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways,
-                                                                  .inVisibleRect], owner: self))
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
