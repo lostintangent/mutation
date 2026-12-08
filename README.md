@@ -11,7 +11,7 @@ A Mac terminal you'll want to use every day. Mutation is a beautiful, fast canva
 </picture>
 </p>
 
-> Mutation is free and open source, and needs macOS 27. Download `Mutation.dmg` from the [latest release](https://github.com/lostintangent/mutation/releases/latest), drag the app to Applications, and it keeps itself up to date from then on.
+> 🐦 **Wanna try it?** Download `Mutation.dmg` from the [latest release](https://github.com/lostintangent/mutation/releases/latest), drag the app to Applications, and it keeps itself up to date from then on.
 
 ## Features
 
