@@ -78,10 +78,8 @@ import WebKit
     private(set) var canGoForward = false
     /// Whether the page plays sound someone could hear, or would if it weren't muted.
     private(set) var isPlayingSound = false
-    /// Whether the page's sound is silenced, as a muted tab's is in Safari, from now until it's let out again.
-    var isMuted = false {
-        didSet { (view as? WebView)?.mute(isMuted) }
-    }
+    /// Silences the page's sound or lets it out again, as Safari does for a muted tab, while its media plays on.
+    func mute(_ muted: Bool) { (view as? WebView)?.mute(muted) }
     /// The page's color, which the strip's row shows above it: its theme color, else the background at its top edge,
     /// else WebKit's own pick, which is the page's canvas once it paints and the web view's own color before.
     private(set) var background: NSColor = .controlBackgroundColor {

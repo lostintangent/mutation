@@ -266,7 +266,7 @@ struct TabLabel: View {
                             if circlesSound { Circle().fill(.primary.opacity(0.12)).frame(width: 22, height: 22) }
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(tab.offersMute ? "Mute Tab" : "Unmute Tab")
+                        .accessibilityLabel(tab.isMuted ? "Unmute Tab" : "Mute Tab")
                         .accessibilityValue(tab.soundState)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { Workspace.shared.toggleMute(tab) }
@@ -452,7 +452,7 @@ private struct SoundMark: View {
 
     var body: some View {
         let isPlaying = tab.isPlayingSound
-        let isMuted = !isPlaying && tab.isMuted
+        let isMuted = tab.isMuted
         ZStack {
             SoundBars(isPlaying: isPlaying, isMuted: isMuted, color: tab.shownColor?.color(scheme) ?? .accentColor,
                       reducesMotion: reducesMotion)

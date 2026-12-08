@@ -96,6 +96,41 @@ import Thrush
         await workspace.saved()
     }
 
+    @Test func aMutedSplitAsksForNothingAndKeepsNothingForLater() throws {
+        let (quiet, quietClient) = terminal()
+        let (muted, client) = terminal()
+        let tab = Tab(quiet)
+        tab.insert(muted, beside: quiet.id, on: .horizontal)
+        client.onBell?()
+        client.hasUnseenOutput = true
+        #expect(tab.mark == .bell && tab.hasUnseenOutput)
+
+        // Muting takes away the split's mark and unseen output, and it raises neither again while it's muted.
+        muted.isMuted = true
+        #expect(muted.mark == nil && !client.hasUnseenOutput && !tab.hasUnseenOutput)
+        client.onBell?()
+        client.onNotification?(TerminalNotification(title: "", body: "Done"))
+        try run(in: muted, client: client, for: 30, status: 1)
+        client.hasUnseenOutput = true
+        #expect(tab.mark == nil && !tab.hasUnseenOutput)
+        #expect(!tab.isMuted, "A tab with only some splits muted looks like any other.")
+
+        // Unmuting keeps nothing that happened meanwhile, and the split asks again from then on.
+        muted.isMuted = false
+        #expect(!client.hasUnseenOutput && tab.mark == nil)
+        client.onBell?()
+        #expect(tab.mark == .bell)
+
+        // Mute Tab mutes every split, and a split opened in the muted tab starts muted.
+        tab.mute(true)
+        #expect(tab.isMuted && quiet.isMuted && tab.mark == nil)
+        let (opened, _) = terminal()
+        tab.insert(opened, beside: quiet.id, on: .vertical)
+        #expect(opened.isMuted && tab.isMuted)
+        quietClient.onBell?()
+        #expect(tab.mark == nil)
+    }
+
     @Test func aLongCommandsNotificationSaysHowItEndedAndHowLongItRan() {
         #expect(Notifications.summary(afterRunning: .seconds(134), status: 0) == "Finished in 2 min 14 s")
         #expect(Notifications.summary(afterRunning: .seconds(134), status: 1)

@@ -98,15 +98,18 @@ extension Split {
 }
 
 extension SplitView {
-    /// What a right-click in the split offers after its own items, with Close Split after a separator.
+    /// What a right-click in the split and VoiceOver offer after its own items: its actions, then Mute Split or Unmute
+    /// Split, which the handle and a page's controls leave out, with Close Split after a separator.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
+        let mute = StripControl.Item(split.isMuted ? "Unmute Split" : "Mute Split",
+                                     split.isMuted ? Symbol.unmute : Symbol.mute) { Workspace.shared.toggleMute(split) }
         return Split.Action.offered(in: tab).flatMap { action in
             let item = StripControl.Item(action.title(in: tab), action.symbol(in: tab)) {
                 action.perform(on: split, in: tab, controller: controller)
             }
             (item.keyEquivalent, item.keyEquivalentModifierMask) = action.key
-            return action == .close ? [.separator(), item] : [item]
+            return action == .close ? [mute, .separator(), item] : [item]
         }
     }
 

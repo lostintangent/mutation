@@ -90,11 +90,11 @@ import Testing
         window.contentView = page.view
         let tab = Tab(Split(id: UUID(), content: .page(page)))
         try await settle(page) { page.isPlayingSound }
-        #expect(tab.isPlayingSound && tab.offersMute)
+        #expect(tab.isPlayingSound && !tab.isMuted)
         tab.mute(true)
         try await Task.sleep(for: .milliseconds(500))
         #expect(page.isPlayingSound, "A muted page plays on, so its tab can show that it's muted.")
-        #expect(!tab.isPlayingSound && tab.isMuted && !tab.offersMute, "A muted tab offers Unmute Tab.")
+        #expect(!tab.isPlayingSound && tab.isMuted, "A muted tab offers Unmute Tab.")
         #expect(page.view.value(forKey: "_mediaMutedState") as? UInt == 1, "WebKit should hold the page's sound muted.")
         // Another site's page loads in another process, which stays muted too.
         page.load(URL(string: site.address.absoluteString.replacingOccurrences(of: "127.0.0.1", with: "localhost"))!)

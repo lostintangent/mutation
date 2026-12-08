@@ -246,11 +246,9 @@ struct StripControl: NSViewRepresentable {
             menu.addItem(Item(tab.isPinned ? "Unpin Tab" : "Pin Tab", tab.isPinned ? Symbol.unpin : Symbol.pin) {
                 workspace.pin(tab, in: model)
             })
-            if tab.isPlayingSound || tab.isMuted {
-                menu.addItem(Item(tab.offersMute ? "Mute Tab" : "Unmute Tab", tab.offersMute ? Symbol.mute : Symbol.unmute) {
-                    workspace.toggleMute(tab)
-                })
-            }
+            menu.addItem(Item(tab.isMuted ? "Unmute Tab" : "Mute Tab", tab.isMuted ? Symbol.unmute : Symbol.mute) {
+                workspace.toggleMute(tab)
+            })
             let colors = NSMenu()
             let project = Item("Project") { workspace.color(tab, nil) }
             project.state = tab.color == nil ? .on : .off
@@ -351,7 +349,7 @@ struct StripControl: NSViewRepresentable {
             guard let slot = motion.slot(at: point) else { return "" }
             let button = motion.soundFrame(of: slot)
             if motion.hasSoundButton(slot), button.minX <= point.x, point.x < button.maxX {
-                return slot.tab.offersMute ? "Mute Tab" : "Unmute Tab"
+                return slot.tab.isMuted ? "Unmute Tab" : "Mute Tab"
             }
             let tab = slot.tab
             switch tab.focused.content {

@@ -221,8 +221,8 @@ import SwiftUI
         return CGRect(x: frame.minX + 3, y: frame.minY, width: 28, height: frame.height)
     }
 
-    /// Whether a tab shows its sound button: while a page in it plays sound or is muted. A pinned tab has none, since a
-    /// click on it selects it, and neither has a tab whose title is a field.
+    /// Whether a tab shows its sound button: while a page in it plays sound or every split in it is muted. A pinned tab
+    /// has none, since a click on it selects it, and neither has a tab whose title is a field.
     func hasSoundButton(_ slot: Slot) -> Bool {
         !slot.isPinned && (slot.tab.isPlayingSound || slot.tab.isMuted) && window.renaming != slot.id
     }

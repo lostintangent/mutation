@@ -4,7 +4,7 @@ import UserNotifications
 
 /// How a terminal asks for attention as its program rings the bell, posts a notification or ends a long command: the
 /// alert sound, its tab's mark, a notification and the Dock icon's badge. What happens depends on whether its split is
-/// in front of a person, and for the bell, on whether Mutation is the active app.
+/// in front of a person, and for the bell, on whether Mutation is the active app. A muted split asks for none of it.
 @MainActor final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifications()
 
@@ -48,7 +48,7 @@ import UserNotifications
     }
 
     func ring(in split: Split) {
-        guard !split.isClosed else { return }
+        guard !split.isClosed, !split.isMuted else { return }
         let isActive = NSApplication.shared.isActive
         // The quick terminal's sheet is in front while another app is active.
         if isActive || split.isInFront { beep() }
@@ -58,7 +58,7 @@ import UserNotifications
     }
 
     func post(_ notification: TerminalNotification, from split: Split) {
-        guard !split.isInFront, !split.isClosed else { return }
+        guard !split.isInFront, !split.isClosed, !split.isMuted else { return }
         split.mark = max(split.mark ?? .bell, .bell)
         let title = notification.title, name = tabTitle(of: split) ?? split.title
         send(.notification, from: split, title: title.isEmpty ? name : title, subtitle: title.isEmpty ? "" : name,
@@ -70,7 +70,7 @@ import UserNotifications
         let command = split.command
         split.command = nil
         let duration = command.map { now - $0.start }
-        guard !split.isInFront, !split.isClosed,
+        guard !split.isInFront, !split.isClosed, !split.isMuted,
               let mark = Self.mark(afterRunning: duration, status: status) else { return }
         split.mark = max(split.mark ?? mark, mark)
         guard let command, let duration, duration >= Self.longCommand else { return }

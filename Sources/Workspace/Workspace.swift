@@ -39,6 +39,19 @@ import Thrush
     @ObservationIgnored var isClosed = false {
         didSet { if isClosed, !oldValue { clearMark() } }
     }
+    /// Whether a person muted the split, so it never asks for attention: a page plays no sound, and a terminal shows no
+    /// unseen output or mark and sends no alert or notification. Muting takes away what it had raised, and unmuting
+    /// keeps nothing that happened meanwhile.
+    var isMuted = false {
+        didSet {
+            guard isMuted != oldValue else { return }
+            switch content {
+            case .terminal(let client): client.hasUnseenOutput = false
+            case .page(let page): page.mute(isMuted)
+            }
+            if isMuted { clearMark() }
+        }
+    }
     /// The command running in the split: when it started, and the title the split had as it ran.
     @ObservationIgnored var command: (start: ContinuousClock.Instant, title: String)?
     /// The folder a terminal opened in, or nil for the home folder. It stands for the folder the terminal is in until
@@ -173,30 +186,28 @@ import Thrush
     var mark: Split.Mark? { splits.values.compactMap(\.mark).max() }
 
     /// Whether a page in the tab plays sound a person hears.
-    var isPlayingSound: Bool { pages.contains { $0.isPlayingSound && !$0.isMuted } }
-    /// Whether a page in the tab is muted.
-    var isMuted: Bool { pages.contains(where: \.isMuted) }
-    /// Whether the tab offers Mute Tab, while a page in it plays sound or none is muted, rather than Unmute Tab.
-    var offersMute: Bool { isPlayingSound || !isMuted }
+    var isPlayingSound: Bool { splits.values.contains { !$0.isMuted && $0.page?.isPlayingSound == true } }
+    /// Whether every split in the tab is muted, so it offers Unmute Tab rather than Mute Tab.
+    var isMuted: Bool { splits.values.allSatisfy(\.isMuted) }
     /// What VoiceOver hears of the tab's sound, while it shows a sound mark.
-    var soundState: String { offersMute ? "Playing sound" : "Muted" }
+    var soundState: String { isMuted ? "Muted" : "Playing sound" }
 
-    /// Mutes or unmutes every page in the tab.
+    /// Mutes or unmutes every split in the tab.
     func mute(_ muted: Bool) {
-        for page in pages { page.isMuted = muted }
+        for split in splits.values { split.isMuted = muted }
     }
 
-    private var pages: [Page] { splits.values.compactMap(\.page) }
-
-    /// Whether a program in the tab wrote while nobody could see it.
+    /// Whether a program in the tab wrote while nobody could see it, in a split that isn't muted.
     var hasUnseenOutput: Bool {
         splits.values.contains { split in
-            guard case .terminal(let client) = split.content else { return false }
+            guard !split.isMuted, case .terminal(let client) = split.content else { return false }
             return client.hasUnseenOutput
         }
     }
 
+    /// Opens a split beside another and focuses it. A split opened in a muted tab starts muted.
     func insert(_ split: Split, beside target: UUID, on axis: SplitTree.Axis, after: Bool = true) {
+        if isMuted { split.isMuted = true }
         splits[split.id] = split
         tree.insert(split.id, beside: target, on: axis, after: after)
         focus = split.id
@@ -528,9 +539,15 @@ import Thrush
         save()
     }
 
-    /// Mutes a tab while it offers Mute Tab, and otherwise unmutes it, as its sound button does.
+    /// Mutes every split in a tab, or unmutes them once they all are, as its sound button does.
     func toggleMute(_ tab: Tab) {
-        tab.mute(tab.offersMute)
+        tab.mute(!tab.isMuted)
+        save()
+    }
+
+    /// Mutes a split, or unmutes it, as its menu does.
+    func toggleMute(_ split: Split) {
+        split.isMuted.toggle()
         save()
     }
 
@@ -926,7 +943,7 @@ import Thrush
             var tree: SplitTree
             var splits: [Split]
         }
-        /// Where a split is, a terminal's folder or a page's address, its zoom if it has one, and whether a page is
+        /// Where a split is, a terminal's folder or a page's address, its zoom if it has one, and whether it's
         /// muted. A terminal's folder only matters when its shell is gone, as after the Mac restarts.
         struct Split: Codable {
             var id: UUID
@@ -947,7 +964,7 @@ import Thrush
     func save() {
         func saved(_ split: Split) -> Saved.Split {
             Saved.Split(id: split.id, location: split.location?.url,
-                        zoom: split.zoom == 0 ? nil : split.zoom, muted: split.page?.isMuted == true ? true : nil)
+                        zoom: split.zoom == 0 ? nil : split.zoom, muted: split.isMuted ? true : nil)
         }
         let saved = Saved(windows: windows.map { window in
             Saved.Window(id: window.id, tabs: window.tabs.map { tab in
@@ -987,7 +1004,7 @@ import Thrush
                     let savedSplit = saved.splits.first { $0.id == id }
                     let split = split(id: id, at: savedSplit?.location.map { Location($0) })
                     split.zoom = savedSplit?.zoom ?? 0
-                    if savedSplit?.muted == true { split.page?.isMuted = true }
+                    if savedSplit?.muted == true { split.isMuted = true }
                     return split
                 }, focus: saved.focus)
                 tab.isPinned = saved.pinned ?? false
