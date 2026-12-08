@@ -260,7 +260,8 @@ import Thrush
     // MARK: Settings and the menu bar item
 
     /// Records the next key typed in `window` with a modifier as the hotkey. Esc stops recording, and Delete clears the
-    /// hotkey. Every other key typed in the window goes to the recording until it stops.
+    /// hotkey. Every other key typed in the window goes to the recording until it stops. It watches AppKit's key events
+    /// because the system registers a hotkey by its key code, which SwiftUI's key presses don't carry.
     func recordHotkey(in window: NSWindow?) {
         guard let window, recorder == nil else { return }
         isRecordingHotkey = true
@@ -307,7 +308,8 @@ import Thrush
     }
 
     /// Mutation's mark in the menu bar. A click summons the sheet, and a Control-click or right-click offers Settings
-    /// and Quit.
+    /// and Quit. It's AppKit's status item because SwiftUI's `MenuBarExtra` opens its menu or window on every click,
+    /// so a click couldn't summon the sheet.
     private func makeItem() -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
@@ -348,7 +350,8 @@ import Thrush
 
 /// The sheet: a window with no title bar or buttons that takes the keyboard without bringing Mutation forward, on every
 /// Space and over full-screen apps, below the menu bar. It's a window's frame, so it has a window's corners, rim and
-/// shadow, and the window server clips the terminal to them.
+/// shadow, and the window server clips the terminal to them. It's an AppKit panel because only a nonactivating panel
+/// takes the keyboard without bringing the app forward, and SwiftUI's windows have no such style.
 private final class Sheet: NSPanel {
     init(content: SheetContent, frame: CGRect) {
         super.init(contentRect: frame, styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
