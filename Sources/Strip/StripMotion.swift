@@ -548,6 +548,13 @@ import SwiftUI
         return nil
     }
 
+    /// Takes a tab out of the capsule as the handle of its only split lifts it, as a drag off the strip does.
+    func tear(_ tab: Tab) {
+        guard torn == nil, let slot = slots.first(where: { $0.id == tab.id && !$0.isClosing }) else { return }
+        heldX = slot.x.value
+        _ = tear(slot, shown: tab.id)
+    }
+
     /// Takes the held tab out of the capsule, which closes up behind it, and shows the tab the window showed before
     /// the press. When that was this tab, the window shows the one that would take its place had it closed, and a
     /// window's only tab leaves it showing nothing.

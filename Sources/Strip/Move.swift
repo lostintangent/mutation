@@ -20,7 +20,12 @@ import SwiftUI
     /// The split in hand, or nil when it's the whole tab.
     let split: Split?
     /// Whether it has landed or gone back, after which the rest of the drag does nothing.
-    private(set) var isDone = false
+    private(set) var isDone = false {
+        didSet { if isDone, let tracking { NSEvent.removeMonitor(tracking) } }
+    }
+    /// What carries a tab lifted by its split's handle to the pointer until the button comes up, since the tab's view,
+    /// and the press in it, hides as the tab leaves its strip.
+    private var tracking: Any?
     private let source: WindowController
     private var drop: Drop?
     private let chip = ChipPanel.shared
@@ -41,6 +46,24 @@ import SwiftUI
         chip.pickUp(torn.tab, from: Self.screen(torn.frame, in: window), scale: torn.scale,
                     at: Self.screen(CGRect(origin: torn.grab, size: .zero), in: window).origin)
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+    }
+
+    /// Takes a window's tab in hand by the handle of its only split. The tab leaves its strip as a tab dragged off it
+    /// does, and the chip grows under the pointer as a split's does.
+    convenience init(lifting tab: Tab, from source: WindowController) {
+        self.init(tab, split: nil, from: source)
+        source.strip.tear(tab)
+        chip.pickUp(tab, at: NSEvent.mouseLocation)
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        tracking = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard event.type == .leftMouseUp else { return self.drag(to: NSEvent.mouseLocation) }
+                if source.move === self { source.move = nil }
+                self.end()
+            }
+            return event
+        }
     }
 
     /// Takes a split in hand by its handle.
@@ -186,7 +209,7 @@ import SwiftUI
     }
 
     /// Where the split in hand's handle is in its window.
-    private var handle: CGRect? { splitFrame.map(SplitsView.handle(on:)) }
+    private var handle: CGRect? { splitFrame.map { SplitsView.handle(on: $0, in: tab) } }
 
     /// The size of a window for the split in hand: the split's, with a strip of its own, and never smaller than a
     /// window can be.

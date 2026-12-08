@@ -119,30 +119,27 @@ package struct SplitsView: View {
                         .zIndex(1.2)
                         .allowsHitTesting(!tab.isMaximized)
                 }
-                if many {
-                    ForEach(motion.canvases.filter { !$0.isClosing }) { canvas in
-                        if let split = canvas.split {
-                            let frame = Self.belowStrip(canvas.frame.value)
-                            let isHeld = motion.held == split.id
-                            SplitHandle(tab: tab, split: split, motion: motion, isHeld: isHeld)
-                                .allowsHitTesting(!tab.isMaximized)
-                                .gesture(moving(split))
-                                // A press focuses the split, before it moves.
-                                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
-                                    if tab.focus != split.id { tab.focus = split.id }
-                                })
-                                .position(x: frame.midX, y: frame.minY + SplitHandle.height / 2)
-                                // The handle rides its canvas, so a new split's divider uncovers it with the split.
-                                .mask(alignment: .topLeading) {
-                                    Rectangle().frame(width: frame.width, height: frame.height)
-                                        .offset(x: frame.minX, y: frame.minY)
-                                }
-                                // A maximized split has nowhere to move, and one in hand is the chip.
-                                .opacity(tab.isMaximized || isHeld ? 0 : 1)
-                                .animation(.easeInOut(duration: 0.15), value: tab.isMaximized)
-                                .zIndex(1.5)
-                                .transition(.opacity.animation(.easeOut(duration: 0.1)))
-                        }
+                // Only a shown handle is in the stack, so a hidden one costs nothing, and one in hand stays so its
+                // drag goes on. A page has none.
+                ForEach(motion.canvases.filter { canvas in
+                    !canvas.isClosing && canvas.split?.page == nil
+                        && [motion.hovered, motion.flashed, motion.held].contains(canvas.id)
+                }) { canvas in
+                    if let split = canvas.split {
+                        let frame = Self.belowStrip(canvas.frame.value)
+                        let handle = Self.handle(on: canvas.frame.value, in: tab)
+                        SplitHandle(tab: tab, split: split, controller: controller)
+                            .gesture(handling(split))
+                            .position(x: handle.midX, y: handle.midY)
+                            // The handle rides its canvas, so a new split's divider uncovers it with the split.
+                            .mask(alignment: .topLeading) {
+                                Rectangle().frame(width: frame.width, height: frame.height)
+                                    .offset(x: frame.minX, y: frame.minY)
+                            }
+                            // One in hand is the chip.
+                            .opacity(motion.held == split.id ? 0 : 1)
+                            .zIndex(2.5)
+                            .transition(.opacity)
                     }
                 }
                 if let slab = motion.slab {
@@ -157,19 +154,23 @@ package struct SplitsView: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-            // A divider lights under the pointer, and a split's handle shows near its top. A divider being dragged
-            // keeps its light, and nothing else lights mid-drag.
+            // A divider lights under the pointer, and a split's handle shows as the pointer reaches for it. A divider
+            // being dragged keeps its light, and nothing else lights mid-drag.
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard !isResizing else { return }
-                guard case .active(let point) = phase, many, !tab.isMaximized, controller.move == nil
-                else { return hover(nil, lighting: []) }
-                if let split = motion.canvases.first(where: { Self.handle(on: $0.frame.value).contains(point) }) {
-                    return hover(split.id, lighting: [])
+                guard case .active(let point) = phase, controller.move == nil else {
+                    motion.pointer(reaching: nil, onHandle: false)
+                    return light([])
                 }
-                let lit = Self.dividers(at: point, in: frames)
-                hover(lit.isEmpty ? handle(near: point) : nil, lighting: lit)
+                let reach = handle(near: point)
+                if reach?.isOn == true, motion.hovered == reach?.split {
+                    motion.pointer(reaching: reach?.split, onHandle: true)
+                    return light([])
+                }
+                let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
+                motion.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false)
+                light(lit)
             }
-            .onChange(of: tab.focus) { _, focus in motion.flash(focus) }
             .onAppear { motion.attach(to: controller.window?.contentView) }
             .onDisappear {
                 letGo()
@@ -197,17 +198,18 @@ package struct SplitsView: View {
 
     // MARK: Showing a split's handle
 
-    /// How far down a split's canvas the pointer shows its handle, across its width: the padding the handle sits in
-    /// and about a row and a half, so the handle is there before the pointer reaches it.
-    private static let handleReach: CGFloat = 32
+    /// How far down a split's canvas, below the strip, the pointer reaches for its handle, across its width.
+    private static let handleReach: CGFloat = 40
 
-    /// The split whose top a pointer is near, whose handle it shows.
-    private func handle(near point: CGPoint) -> UUID? {
+    /// The terminal's split whose handle a pointer reaches for, in the top of its canvas, and whether it's on the
+    /// handle's own glass. A page has no handle, and a maximized split covers the others.
+    private func handle(near point: CGPoint) -> (split: UUID, isOn: Bool)? {
         motion.canvases.first { canvas in
             let frame = Self.belowStrip(canvas.frame.value)
-            return !canvas.isClosing && canvas.split != nil
-                && CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: Self.handleReach).contains(point)
-        }?.id
+            guard !canvas.isClosing, let split = canvas.split, split.page == nil,
+                  !tab.isMaximized || canvas.id == tab.focus else { return false }
+            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: Self.handleReach).contains(point)
+        }.map { canvas in (canvas.id, Self.handle(on: canvas.frame.value, in: tab).contains(point)) }
     }
 
     /// The dividers a pointer lights: every divider that meets at the square it's on, since a drag there moves them
@@ -226,11 +228,8 @@ package struct SplitsView: View {
         }.keys)
     }
 
-    /// Fades in what the pointer reaches over 0.1 s, and what it left out over 0.15 s.
-    private func hover(_ handle: UUID?, lighting dividers: Set<SplitTree.Divider>) {
-        if motion.hovered != handle {
-            withAnimation(handle == nil ? .easeOut(duration: 0.15) : .easeIn(duration: 0.1)) { motion.hovered = handle }
-        }
+    /// Fades in the dividers the pointer reaches over 0.1 s, and those it left out over 0.15 s.
+    private func light(_ dividers: Set<SplitTree.Divider>) {
         if motion.lit != dividers {
             withAnimation(dividers.isEmpty ? .easeOut(duration: 0.15) : .easeIn(duration: 0.1)) { motion.lit = dividers }
         }
@@ -276,19 +275,39 @@ package struct SplitsView: View {
 
     // MARK: Moving a split
 
-    /// Takes a split in hand as the chip once its handle has moved 4 pt, and lands it where the pointer lets it go.
-    private func moving(_ split: Split) -> some Gesture {
-        DragGesture(minimumDistance: 4, coordinateSpace: .global)
-            .updating($isMoving) { _, isMoving, _ in isMoving = true }
-            .onChanged { _ in
-                if controller.move == nil { controller.move = Move(split, of: tab, from: controller) }
+    /// A press on a split's handle, which focuses the split. Once it has moved 4 pt it takes the split in hand as the
+    /// chip, or the whole tab when the split is its only one, and lands it where the pointer lets it go. One that
+    /// doesn't move is a click on the button it's on.
+    private func handling(_ split: Split) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($isMoving) { drag, isMoving, _ in
+                if Self.travels(drag) { isMoving = true }
+            }
+            .onChanged { drag in
+                if tab.focus != split.id { tab.focus = split.id }
+                guard Self.travels(drag) else { return }
+                if controller.move == nil {
+                    controller.move = tab.splits.count > 1 ? Move(split, of: tab, from: controller)
+                        : Move(lifting: tab, from: controller)
+                }
                 controller.move?.drag(to: NSEvent.mouseLocation)
             }
-            .onEnded { _ in
+            .onEnded { drag in
+                guard Self.travels(drag) else {
+                    let actions = Split.Action.offered(in: tab)
+                    guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
+                          SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
+                    return actions[index].perform(on: split, in: tab, controller: controller)
+                }
                 guard let move = controller.move, move.tab === tab, move.split != nil else { return }
                 controller.move = nil
                 move.end()
             }
+    }
+
+    /// Whether a press on a handle has traveled far enough to pick its split up.
+    private static func travels(_ drag: DragGesture.Value) -> Bool {
+        hypot(drag.translation.width, drag.translation.height) >= 4
     }
 
     /// Puts back a split this tab's handle still holds once its drag has gone, as when the handle goes.
@@ -341,10 +360,12 @@ package struct SplitsView: View {
         }
     }
 
-    /// Where a split's handle takes the pointer, at the top of its canvas below the strip.
-    static func handle(on canvas: CGRect) -> CGRect {
+    /// Where the handle of a split in `tab` is, in the top trailing corner of its canvas below the strip, so at the
+    /// window's edge it lines up under the corner's capsule.
+    static func handle(on canvas: CGRect, in tab: Tab) -> CGRect {
         let frame = belowStrip(canvas)
-        return CGRect(x: frame.midX - SplitHandle.width / 2, y: frame.minY, width: SplitHandle.width,
+        let width = SplitHandle.width(of: Split.Action.offered(in: tab).count)
+        return CGRect(x: frame.maxX - SplitHandle.inset - width, y: frame.minY + 5, width: width,
                       height: SplitHandle.height)
     }
 
@@ -429,35 +450,73 @@ struct Notice: View {
     }
 }
 
-/// A split's handle, a pill at the top of its canvas inside the grid's padding, which a drag moves the split by. It shows
-/// while the pointer is near the top of its split and for a moment as focus moves to it, and on the focused split it
-/// takes the tab's tint.
+/// A split's handle, a capsule of glass in its top trailing corner with the split's buttons, which a drag moves the split
+/// by. Its buttons act on its own split, and Close Split sits at the corner, as a window's close button does.
 private struct SplitHandle: View {
     let tab: Tab
     let split: Split
-    let motion: SplitsMotion
-    let isHeld: Bool
+    let controller: WindowController
+    /// The button under the pointer, which shows a faint circle.
+    @State private var hovered: Int?
     @Environment(\.colorScheme) private var scheme
 
-    /// How far down the canvas the handle takes the pointer, which is the grid's padding, so it covers no cell.
-    static let height: CGFloat = 10
-    static let width: CGFloat = 64
+    static let height: CGFloat = 24
+    /// How far inside its split's trailing edge it sits, as the corner's capsule sits inside the window's.
+    static let inset: CGFloat = 8
+    /// Each button's square, and the room the hairline before Maximize or Close takes.
+    private static let button: CGFloat = 24
+    private static let hairline: CGFloat = 11
+
+    /// How wide a handle with `count` buttons is.
+    static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline }
+
+    /// Which of `count` buttons a point in the handle is on, or nil on the hairline or off the handle.
+    static func button(at point: CGPoint, of count: Int) -> Int? {
+        guard (0..<height).contains(point.y) else { return nil }
+        if (0..<2 * button).contains(point.x) { return Int(point.x / button) }
+        let rest = point.x - 2 * button - hairline
+        guard rest >= 0, rest < CGFloat(count - 2) * button else { return nil }
+        return 2 + Int(rest / button)
+    }
 
     var body: some View {
-        let isFocused = tab.focus == split.id
-        Capsule()
-            .fill(.primary.opacity(0.22))
-            // Only the tint fades, since an animation of the handle would glide it with a split that moves as it
-            // takes focus.
-            .overlay {
-                Capsule().fill(tab.shownColor?.color(scheme) ?? .accentColor)
-                    .animation(.easeInOut(duration: 0.15)) { $0.opacity(isFocused ? 1 : 0) }
+        let actions = Split.Action.offered(in: tab)
+        HStack(spacing: 0) {
+            ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
+                if index == 2 {
+                    Rectangle().fill(.primary.opacity(0.14)).frame(width: 1, height: 12)
+                        .frame(width: Self.hairline)
+                }
+                Image(systemName: action.symbol(in: tab))
+                    .font(.system(size: action == .splitRight || action == .splitDown ? 11.5 : 10.5, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.85))
+                    .frame(width: Self.button, height: Self.button)
+                    .background {
+                        if hovered == index {
+                            Circle().fill(.primary.opacity(scheme == .dark ? 0.16 : 0.09)).frame(width: 21, height: 21)
+                        }
+                    }
+                    .help(action.title(in: tab))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(action.title(in: tab))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { action.perform(on: split, in: tab, controller: controller) }
             }
-            .frame(width: 36, height: 4)
-            .opacity(motion.hovered == split.id || motion.flashed == split.id ? 1 : 0)
-            .frame(width: Self.width, height: Self.height)
-            .contentShape(Rectangle())
-            .pointerStyle(isHeld ? .grabActive : .grabIdle)
+        }
+        .frame(width: Self.width(of: actions.count), height: Self.height)
+        .contentShape(Capsule())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            guard case .active(let point) = phase else { return hovered = nil }
+            let index = Self.button(at: point, of: actions.count)
+            if index != hovered { hovered = index }
+        }
+        .surface(Capsule())
+        // Glass this small barely blurs, so the terminal's text would read through it, and a material under it
+        // frosts it as the lists under the strip are.
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.14), radius: 6, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Split")
     }
 }
 

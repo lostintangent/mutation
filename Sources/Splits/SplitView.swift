@@ -40,38 +40,74 @@ struct SplitView: View {
     }
 }
 
-extension SplitView {
-    /// What a right-click in the split offers after its own items: splitting it right or down, maximizing it or
-    /// restoring the tab, and closing it, as the menu bar does for the focused split. Each acts on this split, wherever
-    /// focus is.
-    private func menuItems() -> [NSMenuItem] {
-        let (window, tab, split) = (window, tab, split)
-        let workspace = Workspace.shared
-        var items: [NSMenuItem] = []
-        for (title, symbol, axis, flags) in [("Split Right", Symbol.splitRight, SplitTree.Axis.horizontal,
-                                              NSEvent.ModifierFlags.command),
-                                             ("Split Down", Symbol.splitDown, .vertical, [.command, .shift])] {
-            let item = StripControl.Item(title, symbol) {
-                tab.focus = split.id
-                workspace.split(window, on: axis)
-            }
-            (item.keyEquivalent, item.keyEquivalentModifierMask) = ("d", flags)
-            items.append(item)
+extension Split {
+    /// What a person can do to a split from its handle, its menu, its page's controls or VoiceOver, each acting on that
+    /// split rather than the one with focus: split it right or down, maximize it or restore its tab, and close it.
+    enum Action: CaseIterable {
+        case splitRight, splitDown, maximize, close
+
+        /// The actions a split in `tab` offers. A tab of one split has nothing to maximize, and closing its split
+        /// closes the tab.
+        @MainActor static func offered(in tab: Tab) -> [Action] {
+            tab.splits.count > 1 ? allCases : [.splitRight, .splitDown, .close]
         }
-        if tab.splits.count > 1 {
-            let maximized = tab.isMaximized
-            let item = StripControl.Item(maximized ? "Restore Split" : "Maximize Split",
-                                         maximized ? Symbol.restore : Symbol.maximize) {
+
+        @MainActor func title(in tab: Tab) -> String {
+            switch self {
+            case .splitRight: "Split Right"
+            case .splitDown: "Split Down"
+            case .maximize: tab.isMaximized ? "Restore Split" : "Maximize Split"
+            case .close: "Close Split"
+            }
+        }
+
+        @MainActor func symbol(in tab: Tab) -> String {
+            switch self {
+            case .splitRight: Symbol.splitRight
+            case .splitDown: Symbol.splitDown
+            case .maximize: tab.isMaximized ? Symbol.restore : Symbol.maximize
+            case .close: Symbol.close
+            }
+        }
+
+        /// The menu bar's key for the action on the focused split.
+        var key: (equivalent: String, modifiers: NSEvent.ModifierFlags) {
+            switch self {
+            case .splitRight: ("d", .command)
+            case .splitDown: ("d", [.command, .shift])
+            case .maximize: ("\r", [.command, .shift])
+            case .close: ("w", .command)
+            }
+        }
+
+        /// Does the action to `split`, the selected tab's in its window. Splitting a maximized split restores the tab
+        /// and splits it in one motion.
+        @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController) {
+            switch self {
+            case .splitRight, .splitDown:
+                tab.focus = split.id
+                Workspace.shared.split(controller.model, on: self == .splitRight ? .horizontal : .vertical)
+            case .maximize:
                 if !tab.isMaximized { tab.focus = split.id }
                 tab.isMaximized.toggle()
+            case .close:
+                controller.close(split)
             }
-            (item.keyEquivalent, item.keyEquivalentModifierMask) = ("\r", [.command, .shift])
-            items.append(item)
-            let close = StripControl.Item("Close Split", Symbol.close) { [controller] in controller.close(split) }
-            (close.keyEquivalent, close.keyEquivalentModifierMask) = ("w", .command)
-            items += [.separator(), close]
         }
-        return items
+    }
+}
+
+extension SplitView {
+    /// What a right-click in the split offers after its own items, with Close Split after a separator.
+    private func menuItems() -> [NSMenuItem] {
+        let (tab, split, controller) = (tab, split, controller)
+        return Split.Action.offered(in: tab).flatMap { action in
+            let item = StripControl.Item(action.title(in: tab), action.symbol(in: tab)) {
+                action.perform(on: split, in: tab, controller: controller)
+            }
+            (item.keyEquivalent, item.keyEquivalentModifierMask) = action.key
+            return action == .close ? [.separator(), item] : [item]
+        }
     }
 
     /// A split's terminal, drawn and typed as Settings say. It reads the settings itself, since a view holding them

@@ -89,7 +89,13 @@ import SwiftUI
         monitor = NSEvent.addLocalMonitorForEvents(matching: input) { [weak self] event in
             let handled = MainActor.assumeIsolated {
                 Self.lastInput = event.timestamp
-                guard let self, event.window === self.window, event.type == .keyDown else { return false }
+                guard let self, event.window === self.window else { return false }
+                // A keystroke hides a split's handle with the pointer, and a press anywhere but on it hides it for the
+                // selection, divider or click it starts.
+                if event.type != .scrollWheel {
+                    self.motion(of: self.model.selectedTab).hideHandle(pressing: event.type != .keyDown)
+                }
+                guard event.type == .keyDown else { return false }
                 // 53 is Esc.
                 if event.keyCode == 53, let move = self.move, !move.isDone {
                     move.cancel()

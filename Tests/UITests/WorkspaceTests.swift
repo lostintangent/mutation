@@ -20,7 +20,7 @@ final class WorkspaceTests: AppTestCase {
         XCTAssertEqual(visibleTerminals().count, 3)
         save("splits")
 
-        // At rest no split shows its handle, and the pointer near a split's top shows that one's.
+        // At rest no split shows its handle, and the pointer in a split's top shows that one's in its corner.
         let rest = frame(of: second)
         point(x: rest.midX, y: rest.midY).hover()
         Thread.sleep(forTimeInterval: 1.5)
@@ -31,9 +31,8 @@ final class WorkspaceTests: AppTestCase {
         save("handles-hover")
         point(x: rest.midX, y: rest.midY).hover()
 
-        // Only the strip's empty row moves the window. A drag from a split's handle or its terminal's top row, both
-        // under the toolbar's band, stays in the split, and a double-click on the strip zooms the window and a second
-        // puts it back.
+        // Only the strip's empty row moves the window. A drag from a terminal's top row, under the toolbar's band,
+        // stays in the split, and a double-click on the strip zooms the window and a second puts it back.
         let before = window.frame, canvas = self.frame(of: second)
         for start in [point(x: canvas.midX, y: canvas.minY + 5), point(x: canvas.minX + 40, y: canvas.minY + 12)] {
             start.click(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 60, dy: 40)), withVelocity: .slow,
@@ -53,10 +52,8 @@ final class WorkspaceTests: AppTestCase {
         point(x: (window.buttons["New Tab"].frame.maxX + zoomed.maxX) / 2, y: zoomed.minY + 26).doubleClick()
         XCTAssertTrue(wait { self.near(window.frame, moved) }, "A second double-click should put the window back.")
 
-        // ⌥⌘← moves the keyboard to the split on the left, whose handle shows a moment in the tab's tint.
-        Thread.sleep(forTimeInterval: 1.5)
+        // ⌥⌘← moves the keyboard to the split on the left.
         app.typeKey(.leftArrow, modifierFlags: [.command, .option])
-        save("handles-focus")
         first = run("echo left", in: first)
 
         // Dragging the divider moves it with the pointer, and a double-click evens it. Both hold the divider a quarter
@@ -129,6 +126,28 @@ final class WorkspaceTests: AppTestCase {
         let tab = run("echo tab", notIn: [first, second, third])
         XCTAssertEqual(visibleTerminals().count, 1, "Only the selected tab's splits should show.")
         save("tab")
+
+        // The handle's buttons act on their own split: Split Down splits this tab of one split, which has nothing to
+        // maximize, and the new split's Close Split closes it. A handle hides once the pointer rests off it, so the
+        // pointer reaches for it again after each capture.
+        let single = frame(of: tab)
+        point(x: single.minX + 60, y: single.minY + 20).hover()
+        let splitDown = window.buttons["Split Down"]
+        XCTAssertTrue(splitDown.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(window.buttons["Maximize Split"].exists, "A tab of one split has nothing to maximize.")
+        save("handle")
+        point(x: single.minX + 80, y: single.minY + 20).hover()
+        splitDown.click()
+        XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, "Split Down in the handle should split the tab.")
+        let lower = try XCTUnwrap(visibleTerminals().map(\.frame).max { $0.minY < $1.minY })
+        point(x: lower.minX + 60, y: lower.minY + 20).hover()
+        let close = window.buttons["Close Split"]
+        XCTAssertTrue(wait { close.exists && close.isHittable }, app.debugDescription)
+        save("handle-below")
+        point(x: lower.minX + 80, y: lower.minY + 20).hover()
+        close.click()
+        XCTAssertTrue(wait { self.visibleTerminals().count == 1 && self.terminal(tab) != nil },
+                      "Close Split in the handle should close its own split.")
         app.typeKey("1", modifierFlags: .command)
         first = run("echo back", in: first)
 
@@ -199,10 +218,14 @@ final class WorkspaceTests: AppTestCase {
         (frame(of: above).maxY + frame(of: below).minY) / 2
     }
 
-    /// The handle at the top of a terminal's split.
+    /// The handle in the top trailing corner of a terminal's split in a tab of several, at the hairline between its
+    /// buttons, once the pointer has rested there for it to show.
     private func handle(of marker: String) -> XCUICoordinate {
         let frame = self.frame(of: marker)
-        return point(x: frame.midX, y: frame.minY + 5)
+        let grip = point(x: frame.maxX - 62, y: frame.minY + 17)
+        grip.hover()
+        Thread.sleep(forTimeInterval: 0.6)
+        return grip
     }
 
     private func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {

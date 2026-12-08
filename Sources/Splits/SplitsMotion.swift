@@ -38,11 +38,15 @@ import SwiftUI
     var size: CGSize? { layout?.bounds.size }
     /// The split whose handle a drag holds as the chip, which shows no handle until it's let go.
     var held: UUID?
-    /// The split whose handle shows because the pointer is near the top of its canvas.
-    var hovered: UUID?
+    /// The split whose handle shows because the pointer reaches for it in the top of its canvas.
+    private(set) var hovered: UUID?
+    /// Whether the pointer is on the hovered split's handle, where a press acts on it rather than the terminal.
+    @ObservationIgnored private(set) var isOnHandle = false
+    /// What shows or hides the handle once the pointer rests, which a move of the pointer starts again.
+    @ObservationIgnored private var resting: Task<Void, Never>?
     /// The dividers lit because the pointer is within their reach.
     var lit: Set<SplitTree.Divider> = []
-    /// The split whose handle shows for a moment, as focus moves to it or its chip flies back into it.
+    /// The split whose handle shows for a moment as the chip flies back into it.
     private(set) var flashed: UUID?
     @ObservationIgnored private var flashing: Task<Void, Never>?
     /// The glass over what a drop of what's in hand would fill, the split it names, and whether it's fading into its
@@ -185,8 +189,50 @@ import SwiftUI
         return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
     }
 
-    /// Shows a split's handle for 1 s, so a person sees where the keys went, then fades it over 0.25 s, as the accent
-    /// after ⌘↑ does.
+    /// Follows the pointer as it moves over the tab: in the top of `split`'s canvas, where it reaches for the handle,
+    /// and whether it's `onHandle`, or nil elsewhere. The handle shows as the pointer reaches for it and hides once
+    /// it rests 1.5 s off it. It never appears under the pointer, so a pointer that comes right onto it gets it only
+    /// once it rests there 0.3 s, and a click meant for the terminal can't land on a button.
+    func pointer(reaching split: UUID?, onHandle: Bool) {
+        resting?.cancel()
+        isOnHandle = split != nil && onHandle
+        guard let split else { return show(nil) }
+        if hovered == split {
+            if !onHandle { rest(1.5) { $0.show(nil) } }
+        } else if onHandle {
+            show(nil)
+            rest(0.3) { $0.show(split) }
+        } else {
+            show(split)
+            rest(1.5) { $0.show(nil) }
+        }
+    }
+
+    /// Hides the handle as a person types, or presses anywhere but on it to select, drag a divider or click, until the
+    /// pointer moves again.
+    func hideHandle(pressing: Bool) {
+        guard hovered != nil || resting != nil, !(pressing && isOnHandle && hovered != nil) else { return }
+        resting?.cancel()
+        resting = nil
+        show(nil)
+    }
+
+    /// Fades the handle of `split` in over 0.1 s with ease in, so a pointer crossing on its way shows nothing, or the
+    /// shown one out over 0.15 s.
+    private func show(_ split: UUID?) {
+        guard hovered != split else { return }
+        withAnimation(split == nil ? .easeOut(duration: 0.15) : .easeIn(duration: 0.1)) { hovered = split }
+    }
+
+    private func rest(_ seconds: Double, then act: @escaping @MainActor (SplitsMotion) -> Void) {
+        resting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            act(self)
+        }
+    }
+
+    /// Shows a split's handle for 1 s as the chip flies back into it, then fades it over 0.25 s.
     func flash(_ id: UUID) {
         flashing?.cancel()
         withAnimation(.easeIn(duration: 0.1)) { flashed = id }

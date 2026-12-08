@@ -155,3 +155,30 @@ struct SplitsMotionTests {
         return Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
     }
 }
+
+/// A split's handle shows as the pointer reaches for it, but never appears under the pointer, so a click meant for the
+/// terminal can't land on one of its buttons.
+@MainActor struct SplitHandleTests {
+    @Test func aHandleNeverAppearsUnderThePointerAndHidesWhenItRestsOffIt() async throws {
+        let motion = SplitsMotion(), split = UUID()
+        motion.pointer(reaching: split, onHandle: true)
+        #expect(motion.hovered == nil, "A pointer that comes right onto the handle shouldn't show it at once.")
+        #expect(await settles { motion.hovered == split }, "A pointer that rests on the handle's place should show it.")
+        motion.hideHandle(pressing: true)
+        #expect(motion.hovered == split, "A press on the handle is a click on it, so it stays.")
+        motion.hideHandle(pressing: false)
+        #expect(motion.hovered == nil, "A keystroke should hide the handle.")
+
+        motion.pointer(reaching: split, onHandle: false)
+        #expect(motion.hovered == split)
+        motion.hideHandle(pressing: true)
+        #expect(motion.hovered == nil, "A press off the handle should hide it.")
+        motion.pointer(reaching: split, onHandle: false)
+        #expect(await settles { motion.hovered == nil }, "A pointer that rests off the handle should hide it.")
+    }
+
+    private func settles(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        return condition()
+    }
+}
