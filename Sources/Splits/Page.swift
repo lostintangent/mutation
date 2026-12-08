@@ -23,8 +23,10 @@ import WebKit
     }
 
     /// A web view whose menu ends with the split's items, as a terminal's does, and which says when its page plays sound.
-    private final class WebView: WKWebView {
+    final class WebView: WKWebView {
         var menuItems: (@MainActor () -> [NSMenuItem])?
+        /// The page the view shows, which a script's message names only by its view.
+        weak var page: Page?
 
         override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
             super.willOpenMenu(menu, with: event)
@@ -82,6 +84,7 @@ import WebKit
         configuration.applicationNameForUserAgent = Self.safari
         // A video can fill the screen, as in Safari.
         configuration.preferences.isElementFullscreenEnabled = true
+        Geolocation.shared.install(in: configuration)
         self.init(view: WebView(frame: .zero, configuration: configuration), address: address)
         load(address)
     }
@@ -91,6 +94,7 @@ import WebKit
         self.address = address
         self.view = view
         super.init()
+        view.page = self
         view.isInspectable = true
         view.allowsBackForwardNavigationGestures = true
         paintBehindPage()
@@ -447,10 +451,11 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
     }
 
-    /// Asks before a site uses the person's location, in WebKit's own prompt, as it does for the camera and microphone.
+    /// Tells a frame inside a page that asks WebKit for the person's location no at once, rather than wait forever, since
+    /// WebKit on the Mac has none to give. A page's main frame asks the app instead, through `Geolocation`.
     package func webView(_ webView: WKWebView, requestGeolocationPermissionFor origin: WKSecurityOrigin,
                          initiatedBy frame: WKFrameInfo) async -> WKPermissionDecision {
-        .prompt
+        .deny
     }
 
     /// Shows a page's alert, confirmation or question in the system's alert as a sheet on its window, headed by the site
@@ -470,7 +475,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     }
 
     /// The window the page shows in, when it's in a sheet or its tab is the one its window shows.
-    private var showingWindow: NSWindow? {
+    var showingWindow: NSWindow? {
         guard let window = view.window, window is Sheet || Workspace.shared.shows(self) else { return nil }
         return window
     }

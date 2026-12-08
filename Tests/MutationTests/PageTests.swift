@@ -1,4 +1,5 @@
 import AppKit
+import CoreLocation
 import Network
 import Testing
 @testable import Mutation
@@ -184,6 +185,42 @@ import Testing
         sheet.end()
         #expect(answered, "The page waits on the alert's answer until it hears one.")
         #expect(window.sheets.isEmpty && sheet.sheets.isEmpty)
+    }
+
+    @Test func aSiteThePersonAllowedGetsTheMacsLocationAndASiteTheyDidntHearsNo() async throws {
+        let script = """
+            <script>
+            const said = [], show = () => document.title = said.join(' ')
+            navigator.geolocation.getCurrentPosition(({ coords }) => {
+              said.push([coords.latitude, coords.longitude, coords.altitude].join())
+              const id = navigator.geolocation.watchPosition(({ coords }) => {
+                said.push(coords.latitude)
+                if (said.length == 3) navigator.geolocation.clearWatch(id), said.push('cleared')
+                show()
+              })
+            }, ({ code }) => (said.push('error ' + code), show()))
+            </script>
+            """
+        let allowed = try await Site(["/": Data(script.utf8)]), refused = try await Site(["/": Data(script.utf8)])
+        let geolocation = Geolocation.shared, locate = Geolocation.locate
+        for (site, answer) in [(allowed, true), (refused, false)] {
+            geolocation.answers["http://127.0.0.1:\(site.address.port!)"] = Task<Bool?, Never> { answer }
+        }
+        let fixes = (1...3).map {
+            CLLocation(coordinate: CLLocationCoordinate2D(latitude: Double($0), longitude: 2), altitude: 0,
+                       horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Date(timeIntervalSince1970: Double($0)))
+        }
+        var waits = 0
+        Geolocation.locate = { after in
+            // A watch that already has the first fix hears nothing newer once before the second comes.
+            if after > 0, waits == 0 { waits += 1; return .unchanged }
+            return .position(fixes.first { Geolocation.milliseconds($0) > after }!)
+        }
+        defer { Geolocation.locate = locate }
+        let page = Page(allowed.address), other = Page(refused.address)
+        try await settle(page) { page.title == "1,2, 1 2 cleared" }
+        try await settle(other) { other.title == "error 1" }
+        #expect(waits == 1, "A watch asks again when nothing newer came.")
     }
 
     @Test func waitingTriesAgainSoonThenEveryTwoSeconds() {
