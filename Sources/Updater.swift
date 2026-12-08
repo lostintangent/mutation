@@ -12,8 +12,12 @@ import Security
 
     struct Release: Equatable {
         var version: String
-        /// The release's page, with its notes.
-        var notes: URL
+        /// What's in it, in the Markdown of its page on GitHub, which opens with one sentence that tells its story.
+        var notes: String
+        /// Its page on GitHub.
+        var page: URL
+        /// When it was published, which a release still being drafted hasn't been.
+        var released: Date?
         /// Where its Mutation.zip downloads from.
         var app: URL
     }
@@ -110,15 +114,25 @@ import Security
     /// Finds the latest release and, when it's newer than this app and isn't downloading yet, downloads it. Returns
     /// it, or nil when this app is the latest.
     private func check() async throws -> Release? {
-        var request = URLRequest(url: Self.feed)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw URLError(.badServerResponse) }
-        guard let release = Self.release(from: data), Self.isNewer(release.version, than: Self.version) else {
+        guard let release = try await Self.release(at: Self.feed), Self.isNewer(release.version, than: Self.version) else {
             return nil
         }
         if release != ready, downloading?.version != release.version { download(release) }
         return release
+    }
+
+    /// The running version's release, whose notes What's New shows.
+    static func running() async throws -> Release? {
+        try await release(at: feed(of: version))
+    }
+
+    /// The release a feed lists.
+    private static func release(at feed: URL) async throws -> Release? {
+        var request = URLRequest(url: feed)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw URLError(.badServerResponse) }
+        return release(from: data)
     }
 
     private func download(_ release: Release) {
@@ -140,14 +154,14 @@ import Security
             if let staged, staged != app { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
             staged = app
             ready = release
-            Notifications.shared.announce(update: Self.name(release.version))
+            Notifications.shared.announce(update: Self.name(release.version), opening: Self.opening(of: release.notes))
         }
         downloading = (release.version, task)
     }
 
     // MARK: Rules
 
-    /// The latest release in GitHub's form, when it has the app.
+    /// A release in GitHub's form, when it has the app.
     static func release(from data: Data) -> Release? {
         struct Feed: Decodable {
             struct Asset: Decodable {
@@ -155,14 +169,36 @@ import Security
                 var browserDownloadUrl: URL
             }
             var tagName: String
+            var body: String?
             var htmlUrl: URL
+            var publishedAt: Date?
             var assets: [Asset]
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
         guard let feed = try? decoder.decode(Feed.self, from: data),
               let app = feed.assets.first(where: { $0.name == "Mutation.zip" }) else { return nil }
-        return Release(version: String(feed.tagName.trimmingPrefix("v")), notes: feed.htmlUrl, app: app.browserDownloadUrl)
+        return Release(version: String(feed.tagName.trimmingPrefix("v")), notes: feed.body ?? "", page: feed.htmlUrl,
+                       released: feed.publishedAt, app: app.browserDownloadUrl)
+    }
+
+    /// Where the release of `version` is listed, beside the latest release in `latest`, as GitHub lists a release by
+    /// its tag.
+    static func feed(of version: String, beside latest: URL = feed) -> URL {
+        latest.deletingLastPathComponent().appending(path: "tags/v\(version)")
+    }
+
+    /// The sentence a release's notes open with, which is their first paragraph that isn't a heading, as plain text,
+    /// or nil when the notes open with a list or say nothing.
+    static func opening(of notes: String) -> String? {
+        let paragraphs = notes.replacing("\r\n", with: "\n").split(separator: /\n[ \t]*\n/)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard let paragraph = paragraphs.first(where: { !$0.isEmpty && !$0.hasPrefix("#") }),
+              !["- ", "* ", "+ ", ">"].contains(where: paragraph.hasPrefix),
+              let text = try? AttributedString(markdown: paragraph, options: .init(
+                  interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return nil }
+        return String(text.characters).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// Whether one version comes after another, part by part, so 0.14.0 follows 0.13.2 and 0.10 follows 0.9.
