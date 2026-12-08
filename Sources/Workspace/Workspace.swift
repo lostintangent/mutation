@@ -78,6 +78,8 @@ import Thrush
         case .page(let page):
             // A page that didn't load keeps the title of the one before it, which isn't what it shows.
             if page.problem == nil, !page.title.isEmpty { return page.title }
+            // An empty web tab is named for the item that opened it, until it goes to an address.
+            if page.address == Page.blank { return "New Web Tab" }
             return page.address.host() ?? "Page"
         }
     }
