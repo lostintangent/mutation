@@ -7,7 +7,7 @@ A native Mac terminal of glass tabs and splits, whose terminals keep running whe
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
-  <img src="docs/hero-light.png" alt="Mutation with one tab of four splits: Vim editing a page's source over its tests passing in watch mode, beside the page it draws over the dev server that just reloaded it">
+  <img src="docs/hero-light.png" alt="Mutation with one tab of four splits: Vim editing a page's source over lazygit showing the change, beside the page it draws over the dev server that just reloaded it, with GistPad, Copilot and Spotify in the other tabs">
 </picture>
 </p>
 
