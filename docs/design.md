@@ -4,7 +4,7 @@
 
 ![A terminal tab in Dark and Light. One strip of glass holds the window buttons, four tabs with their shortcuts, New Tab, and the palette and Settings in a capsule at the corner, over a canvas that takes a soft wash of color from the desktop behind it.](window.png)
 
-Every image here comes from a native prototype on macOS 27.2, with a mock grid in the library's metrics over a stand-in wallpaper. [The glass beside a plain background](#glass) and [the native window tabs](#the-strip) are captures of its window, with the system's own material and glass. The prototype draws every other board offscreen, where the system gives it no material and no glass, so both are imitated there with a blur of what's beneath, a rim and a shadow. The same prototype plays the strip's and the splits' motions, and their numbers were settled by stepping recordings of it frame by frame. The timings of [the strip's menus and a tab's sound](#the-strip), [a page that hasn't loaded](#the-web-tab), [the location field and New Tab's list](#the-location-field), [a moving split](#moving), [a command's bar](#commands), [the close sheet](#closing-a-running-program), [the quick terminal](#the-quick-terminal), [the command palette](#the-command-palette), [the list of themes](#themes) and [the paste sheet](#pasting) haven't been stepped in a recording.
+Every image here comes from a native prototype on macOS 27.2, with a mock grid in the library's metrics over a stand-in wallpaper. [The glass beside a plain background](#glass) and [the native window tabs](#the-strip) are captures of its window, with the system's own material and glass. The prototype draws every other board offscreen, where the system gives it no material and no glass, so both are imitated there with a blur of what's beneath, a rim and a shadow. The same prototype plays the strip's and the splits' motions, and their numbers were settled by stepping recordings of it frame by frame. The timings of [the strip's menus and a tab's sound](#the-strip), [a page that hasn't loaded](#the-web-tab), [the location field and New Tab's list](#the-location-field), [a moving split](#moving), [a command's bar](#commands), [the close sheet](#closing-a-running-program), [the quick terminal](#the-quick-terminal), [the command palette](#the-command-palette), [the list of themes](#themes), [the paste sheet](#pasting) and [the release notes](#updates) haven't been stepped in a recording.
 
 Four rules shape the rest.
 
@@ -460,14 +460,36 @@ A paste goes straight to a program that has turned bracketed paste on, since it 
 
 ## Updates
 
-An update never interrupts. The app looks at Mutation's releases when it opens and once a day, downloads a newer one in the background and installs it when the app quits, so the next launch is the new version. Nothing asks, and no window opens.
+An update never interrupts. The app looks at Mutation's releases when it opens and once a day, downloads a newer one in the background and installs it when the app quits, so the next launch is the new version. Nothing asks, and no window or panel opens until you ask for one.
 
 | When | What shows |
 | --- | --- |
-| An update is ready | Check for Updates in the Mutation menu becomes Restart to Update, and the palette lists it. One notification, the system's, says "Mutation 0.14 is ready" and "It installs when you quit. Restart now and every terminal keeps running.", with a Restart button. It's sent once for a version. |
-| Restart to Update | The app quits and opens again as the new version, with every window, tab and split where it was and every terminal still running. It never asks about running programs, as Quit doesn't. |
+| An update is ready | Check for Updates in the Mutation menu becomes Restart to Update…, and the palette lists it. One notification, the system's, says "Mutation 0.14 is ready" with the notes' opening sentence as its text, and a Restart button. Notes without one give it "It installs when you quit, and every terminal keeps running." It's sent once for a version. |
+| A click on the notification, Restart to Update… or its row in the palette | The update's release notes open over the front window, with Later and Restart |
+| Restart, in the notes or on the notification | The app quits and opens again as the new version, with every window, tab and split where it was and every terminal still running. It never asks about running programs, as Quit doesn't. |
 | Check for Updates | The system's alert says what it found: "Mutation is up to date", with the version, or that a newer one is downloading and installs when you quit |
-| What's New, in the Help menu | Opens the release's notes in a web tab |
+| What's New, in the Help menu | The running version's release notes, with Done |
+
+**The release notes are a page you read, so they're a panel of the palette's glass.** The close and paste sheets are the system's alert because each asks a question before something happens, and an alert's narrow column holds a sentence or two. Notes are headings, bullets and code, and they read best at a page's width.
+
+| Part | Is |
+| --- | --- |
+| The panel | 520 pt wide, or the window's width less 48 pt, centered, its top 96 pt below the window's, with the palette's glass, 14 pt corners and shadow. It grows with the notes to the window's height less 144 pt. |
+| The header | Mutation's icon at 48 pt, then the title in 17 pt semibold over a line of 13 pt in the secondary label color, inset 24 pt. An update's says "Mutation 0.14 is ready" and "It installs when you quit, and every terminal keeps running." What's New's says "What's new in Mutation 0.14" and the day it was released, as "Released December 7". |
+| The notes | The release's Markdown, inset 24 pt, so a line holds about 75 characters. The opening sentence is a lead in 15 pt, and the rest is 13 pt in the label color. A Markdown heading, or a paragraph that's all bold such as **Fixes**, is 13 pt semibold. Bullets hang from a dot in the secondary label color. Bold is semibold, inline code is the terminal's font at 12 pt on a fill of the label color at 8%, and a link is the accent color. Images, tables and HTML show only their text. |
+| Spacing | 14 pt after the lead and after a list, 10 pt between paragraphs, 8 pt before a list and 6 pt between its bullets |
+| Scrolling | Notes longer than the room scroll between the header and the buttons, which stay. They pass under the system's soft scroll edge at both, and the overlay scroller shows as the panel opens. The arrow keys, Space and Page Up and Down scroll them. |
+| The buttons | The system's glass buttons at the trailing end, 28 pt tall. An update has Later and Restart, and Restart is the default in the accent color, since restarting loses nothing. What's New has Done alone. |
+
+![Release notes over a tab of three splits. In Dark, an update: Mutation's icon beside "Mutation 0.14 is ready" and that it installs when you quit, the opening sentence as a larger lead, a New list and a Fixes list with inline code, and Later beside Restart in the accent color. In Light, What's New for the same version, released December 7, with a link in the accent color and notes longer than the panel fading under its bottom edge beside the scroller, over Done.](release-notes.png)
+
+Return presses the default button. Esc, ⌘W and a click outside the panel close it as Later or Done do. A click on a link closes the panel and opens the link in a web tab beside the selected one. The panel grows from 96% as it fades in over 0.12 s and fades out in 0.1 s, as the palette does, and only fades with Reduce Motion. With Reduce Transparency or Increase Contrast it's the theme's opaque backing with its outline. With no window open, it's a window of its own of the same glass, centered on the screen.
+
+What's New opens the panel at once, with the system's small spinner in the notes' place until they arrive from GitHub. When GitHub can't be reached, that place says "The notes couldn't load." in the secondary label color, with a link to the release's page.
+
+**VoiceOver** reads the panel as a dialog named by its title. It reads the header, then the notes in order with their headings and links in the rotor, then the buttons.
+
+**The new version never shows its notes on its own.** You read them, or chose not to, before you restarted, and a panel at launch would stand between you and the terminals you came back to. What's New is there when you want them.
 
 ## The icon
 
