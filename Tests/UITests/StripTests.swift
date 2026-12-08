@@ -4,7 +4,7 @@ import XCTest
 /// Takes Mutation's strip through a progress ring, New Tab's click, chevron and secondary click, a tab that closes
 /// as its terminal's program ends, the location field over other tabs, opening a folder and running commands, a tab
 /// torn off into a window of its own and dropped back, tabs and splits dropped on edges and off every window, a row of
-/// more tabs than the window holds, and a tab renamed in place.
+/// more tabs than the window holds, a tab renamed in place, and the title card a rest on a tab shows.
 final class StripTests: AppTestCase {
 
     func testNewTabAndTheLocationField() throws {
@@ -314,6 +314,60 @@ final class StripTests: AppTestCase {
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(wait { window.title == automatic }, "Clearing the title should bring back \(automatic).")
+    }
+
+    /// Resting on a tab hangs its title card under it, with the tab's title over its folder. While it shows, the card
+    /// follows the pointer to the next tab, and a click takes it away until the pointer leaves that tab. Off the tabs'
+    /// row, it goes.
+    func testTheTitleCard() throws {
+        try launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        // The test server's shells have a home of their own, so the folders are named from the root.
+        app.typeText("mkdir -p cards/alpha cards/beta; echo \"folder=$(pwd -P)/cards.\"\n")
+        var folder = ""
+        XCTAssertTrue(wait(timeout: 20) {
+            let text = self.app.textViews.firstMatch.value as? String ?? ""
+            guard let match = text.firstMatch(of: /folder=(\/\S+)\./) else { return false }
+            folder = String(match.1).replacing(/^\/private\/var\//, with: "/var/")
+            return true
+        }, app.debugDescription)
+        open(folder + "/alpha")
+        open(folder + "/beta")
+        let alpha = window.staticTexts.matching(NSPredicate(format: "value == %@", "alpha")).firstMatch
+        let beta = window.staticTexts.matching(NSPredicate(format: "value == %@", "beta")).firstMatch
+        XCTAssertTrue(alpha.waitForExistence(timeout: 20) && beta.waitForExistence(timeout: 20), app.debugDescription)
+        // The card is the tab's tooltip, which accessibility finds as a help tag.
+        func card(_ title: String) -> XCUIElement {
+            app.helpTags.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        }
+
+        alpha.hover()
+        XCTAssertTrue(card("alpha").waitForExistence(timeout: 10), "A rest on a tab should show its card. \(app.debugDescription)")
+        let shown = card("alpha").frame
+        XCTAssertTrue((card("alpha").value as? String ?? "").hasSuffix("cards/alpha"),
+                      "The card should say the tab's folder: \(card("alpha").value ?? "nothing")")
+        XCTAssertGreaterThan(shown.minY, alpha.frame.maxY, "The card should hang under its tab.")
+        save("title-card")
+
+        // Once it shows, the card follows the pointer to the next tab.
+        beta.hover()
+        XCTAssertTrue(card("beta").waitForExistence(timeout: 10), "The card should follow the pointer. \(app.debugDescription)")
+        XCTAssertGreaterThan(card("beta").frame.minX, shown.minX, "The card should move under the next tab.")
+        XCTAssertEqual(app.helpTags.count, 1, "One card should show at a time. \(app.debugDescription)")
+        save("title-card-next")
+
+        // A click takes it away, and the tab brings it back only once the pointer has left it.
+        beta.click()
+        XCTAssertTrue(card("beta").waitForNonExistence(timeout: 5), "A click should take the card away.")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(card("beta").exists, "The clicked tab shouldn't show its card until the pointer leaves it.")
+        alpha.hover()
+        XCTAssertTrue(card("alpha").waitForExistence(timeout: 10), "Another tab should show its card after a rest.")
+
+        // Off the tabs' row it goes.
+        try XCTUnwrap(visibleTerminals().first, app.debugDescription).hover()
+        XCTAssertTrue(card("alpha").waitForNonExistence(timeout: 5), "The card should go once the pointer leaves the row.")
     }
 
     /// The strip's pixels before New Tab, which change only when something in it moves.

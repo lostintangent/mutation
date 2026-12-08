@@ -124,6 +124,17 @@ import SwiftUI
     @ObservationIgnored var trailingFrame = CGRect.zero
     /// Where a page's icon is among its controls, which a chip that came from it flies back into.
     @ObservationIgnored var pageIconFrame: CGRect?
+    /// The tab whose title card shows. A rest on a tab brings it, and while it shows the pointer on another tab sends
+    /// it there at once. It goes once the pointer has been off the tabs' row a moment, or at once with a press, a
+    /// keystroke, a scroll or the window losing focus.
+    @ObservationIgnored package private(set) var card: UUID?
+    /// The tab a press, a keystroke, a scroll or the window losing focus took the card from, which brings it back only
+    /// once the pointer has left it.
+    @ObservationIgnored private var dismissed: UUID?
+    /// Brings the card once the pointer has rested on a tab, or takes it away once the pointer has stayed off the row.
+    @ObservationIgnored private var cardTimer: Timer?
+    /// Called whenever the card comes, goes, moves to another tab or follows its own, and whether it goes at once.
+    @ObservationIgnored var onCard: ((_ atOnce: Bool) -> Void)?
 
     @ObservationIgnored private var pointer: CGPoint?
     /// Set when a tab arrives until the pointer moves, so a second click on New Tab can't close the new tab.
@@ -510,6 +521,7 @@ import SwiftUI
         go(self, \.scroll, min(max(0, offset), max(0, total - visible)))
         updateHover()
         onLayout?()
+        if card != nil { onCard?(false) }
         clock.start()
     }
 
@@ -517,12 +529,13 @@ import SwiftUI
 
     /// Follows the pointer over the strip, or nil once it leaves.
     package func pointerMoved(to point: CGPoint?) {
-        if let point, point != pointer { quiet = false }
+        let moved = point != pointer
+        if point != nil, moved { quiet = false }
         pointer = point
-        updateHover()
+        updateHover(moved: moved)
     }
 
-    private func updateHover() {
+    private func updateHover(moved: Bool = false) {
         var next: Slot?
         if let pointer, !quiet, held == nil, capsuleFrame.minY <= pointer.y, pointer.y < capsuleFrame.maxY {
             next = slot(at: pointer)
@@ -530,9 +543,75 @@ import SwiftUI
         if next?.id != hover { hover = next?.id }
         let sound = next.flatMap { slot in pointer.map { hasSoundButton(slot) && soundFrame(of: slot).contains($0) } }
             ?? false
+        let stepsAside = sound != hoversSound && card != nil
         if sound != hoversSound { hoversSound = sound }
         let button = held == nil ? pointer.flatMap(button(at:)) : nil
         if button != hoveredButton { hoveredButton = button }
+        updateCard(moved: moved)
+        // The card steps aside for the sound button's own tooltip, and comes back as the pointer leaves the button.
+        if stepsAside { onCard?(false) }
+    }
+
+    // MARK: The title card
+
+    /// How long the pointer rests on a tab before its card shows, and how long the card waits once the pointer leaves
+    /// the tabs' row, so a slip past the edge doesn't lose it.
+    package static let cardRest = 0.5, cardGrace = 0.3
+
+    /// Brings the card after a rest on a tab, and while it shows sends it to each tab the pointer reaches, keeps it
+    /// anywhere on the tabs' row, the gaps and the hairline included, and takes it away once the pointer has stayed off
+    /// the row. A tab the card was dismissed from brings it back only once the pointer has left it.
+    private func updateCard(moved: Bool) {
+        if let dismissed, press == nil, held == nil, hover != dismissed { self.dismissed = nil }
+        if let card, !slots.contains(where: { $0.id == card && !$0.isClosing }) { setCard(nil) }
+        let tab = hover == dismissed ? nil : hover
+        if card != nil {
+            if let pointer, capsuleFrame.contains(pointer) {
+                stopCardTimer()
+                if let tab { setCard(tab) }
+            } else if cardTimer == nil {
+                startCardTimer(Self.cardGrace)
+            }
+        } else if tab != nil {
+            if moved || cardTimer == nil { startCardTimer(Self.cardRest) }
+        } else {
+            stopCardTimer()
+        }
+    }
+
+    /// Takes the card away at once, as a press, a keystroke, a scroll or the window losing focus does. The tab under
+    /// the pointer brings it back only once the pointer has left it.
+    package func dismissCard() {
+        guard card != nil || cardTimer != nil else { return }
+        stopCardTimer()
+        dismissed = hover
+        setCard(nil, atOnce: true)
+    }
+
+    private func setCard(_ tab: UUID?, atOnce: Bool = false) {
+        guard tab != card else { return }
+        card = tab
+        onCard?(atOnce)
+    }
+
+    private func startCardTimer(_ seconds: Double) {
+        cardTimer?.invalidate()
+        let timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.cardTimerFired() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cardTimer = timer
+    }
+
+    private func stopCardTimer() {
+        cardTimer?.invalidate()
+        cardTimer = nil
+    }
+
+    /// The rest brings the card of the tab under the pointer, and the wait off the row takes the card away.
+    private func cardTimerFired() {
+        cardTimer = nil
+        setCard(card == nil && hover != dismissed ? hover : nil)
     }
 
     /// Moves the tabs under a scroll of the wheel or trackpad, as far as they go.
@@ -542,6 +621,7 @@ import SwiftUI
         scroll.jump(to: offset)
         updateHover()
         onLayout?()
+        if card != nil { onCard?(false) }
     }
 
     // MARK: Dragging

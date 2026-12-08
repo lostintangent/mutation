@@ -18,6 +18,16 @@ struct LocationTests {
         #expect(Location(URL(filePath: "/tmp/")).text == "/tmp")
     }
 
+    @Test func aTitleCardSaysAFolderFromHomeAndAnAddressWithoutItsSchemeOrWWW() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        #expect(TitleCard.place(of: Location(home.appending(path: "Desktop/mutation"))) == "~/Desktop/mutation")
+        #expect(TitleCard.place(of: page("https://www.example.com/")) == "example.com")
+        #expect(TitleCard.place(of: page("https://open.spotify.com/")) == "open.spotify.com")
+        #expect(TitleCard.place(of: page("https://www.example.com/www.page?q=1")) == "example.com/www.page?q=1")
+        #expect(TitleCard.place(of: Location(home.appending(path: "www.site"))) == "~/www.site")
+        #expect(TitleCard.place(of: nil) == nil)
+    }
+
     @Test func openingAgainMovesARowToTheFrontAndKeepsItsTitleAndTheLatestFifty() {
         let older = (0..<50).map { page("https://site\($0).example/") }
         var recents = Location.remembering(page("http://localhost:5173/", "Thrush"), in: older)

@@ -235,6 +235,26 @@ import os
                 }
             }
             await round {
+                // The pointer rests on a tab until its card shows, moves to the next, which the card glides to, then
+                // leaves the strip, which the card waits out before it fades.
+                let tabs = [1, 2].map { self.center(of: self.strip.frame(of: self.strip.slots[$0])) }
+                // A loaded Mac fires the rest's timer late, so the run waits a little past it.
+                await self.play("Title card", for: 1.1) {
+                    self.strip.pointerMoved(to: tabs[0])
+                    await self.rest(StripMotion.cardRest + 0.4)
+                    return self.strip.card == window.tabs[1].id
+                }
+                await self.play("Title card glides") {
+                    self.strip.pointerMoved(to: tabs[1])
+                    return self.strip.card == window.tabs[2].id
+                }
+                await self.play("Title card goes", for: 1) {
+                    self.strip.pointerMoved(to: nil)
+                    await self.rest(StripMotion.cardGrace + 0.4)
+                    return self.strip.card == nil
+                }
+            }
+            await round {
                 await self.play("Type", for: 5) { await self.typeLine() }
             }
             await round {

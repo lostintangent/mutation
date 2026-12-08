@@ -30,6 +30,8 @@ import WebKit
         /// The quick terminal's sheet while it's on the screen, at any opacity: where it is on the screen and how
         /// opaque.
         var sheet: (frame: CGRect, opacity: Double)?
+        /// The title card while it shows, from the window's top leading corner.
+        var card: CGRect?
     }
 
     struct Span: Equatable {
@@ -132,6 +134,10 @@ import WebKit
             rides(.settle, sheet)
         case "Dismiss":
             rides(.away, sheet)
+        case "Title card glides":
+            rides(.glide, samples.map { sample in
+                (sample.time, sample.card.map { ["card x": $0.minX, "card width": $0.width, "card height": $0.height] } ?? [:])
+            })
         default:
             break
         }
@@ -288,6 +294,7 @@ import WebKit
             if !shown.isEmpty, !canvases.contains(where: { $0.contains(shown) }) { sample.canvases[view] = shown }
         }
         if let sheet = QuickTerminal.shared.window, sheet.isVisible { sample.sheet = (sheet.frame, sheet.alphaValue) }
+        sample.card = (content.window?.windowController as? WindowController)?.titleCardFrame
         samples.append(sample)
     }
 

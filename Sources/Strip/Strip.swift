@@ -342,6 +342,8 @@ struct TabLabel: View {
             .font(.system(size: 13, weight: isSelected ? .medium : .regular))
             .lineLimit(1)
             .foregroundStyle(isSelected ? .primary : .secondary)
+            // What the title card says under the title is the tab's help.
+            .accessibilityHint(Text(verbatim: TitleCard.place(of: tab.focused.location) ?? ""))
     }
 
     @ViewBuilder private func icon(showsSound: Bool) -> some View {

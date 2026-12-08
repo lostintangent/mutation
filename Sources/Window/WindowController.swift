@@ -35,6 +35,14 @@ import SwiftUI
     /// until the drag ends, so the rest of a drag Esc ended does nothing.
     package var move: Move?
     private var markers: [UUID: Weak] = [:]
+    /// The borderless window over this one that holds glass that floats over it for a moment, the strip's title card.
+    /// It's AppKit because SwiftUI can't put a window over another as its child, and it's a window of its own because
+    /// glass in the window's own view made every layout of the window pay about 2 ms more a frame, as measured for the
+    /// size badge, so what shows or moves there never lays out this window's views. It's transparent, takes no clicks
+    /// and is no window to the Window menu, Mission Control or accessibility, and once made it stays over the window.
+    private var overlay: NSPanel?
+    private var titleCard: TitleCard?
+    private var isPreparingOverlay = false
     private var monitor: Any?
     private var pendingFocus: UUID?
     private var focusing: Task<Void, Never>?
@@ -96,10 +104,13 @@ import SwiftUI
             place(window)
         }
         window.setFrameAutosaveName(name)
+        strip.onCard = { [weak self] atOnce in self?.showTitleCard(atOnce: atOnce) }
         let input: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         monitor = NSEvent.addLocalMonitorForEvents(matching: input) { [weak self] event in
             let handled = MainActor.assumeIsolated {
                 Self.lastInput = event.timestamp
+                // A press, a keystroke or a scroll anywhere takes the title card away at once.
+                self?.strip.dismissCard()
                 guard let self, event.window === self.window else { return false }
                 // A keystroke hides a split's handle with the pointer, and a press anywhere but on it hides it for the
                 // selection, divider or click it starts.
@@ -170,11 +181,12 @@ import SwiftUI
     }
 
     /// A click in another window closes the palette as a click outside it does, so a theme it previews doesn't outlast
-    /// it, and closes New Tab's list and Settings.
+    /// it, and closes New Tab's list and Settings. The title card goes at once.
     package func windowDidResignKey(_ notification: Notification) {
         palette.cancel()
         closeNewTabList(refocus: true)
         closeSettings(refocus: true)
+        strip.dismissCard()
     }
 
     package func windowWillClose(_ notification: Notification) {
@@ -186,6 +198,11 @@ import SwiftUI
         palette.cancel()
         palette.attach(to: nil)
         closeSettings(refocus: false)
+        strip.onCard = nil
+        if let overlay {
+            window?.removeChildWindow(overlay)
+            overlay.orderOut(nil)
+        }
         Workspace.shared.windowWillClose(model)
         // ⇧⌘T makes a new window under the same name, which only one window can hold at a time.
         window?.setFrameAutosaveName("")
@@ -210,6 +227,7 @@ import SwiftUI
                     pendingFocus = nil
                     releaseKeys()
                     palette.prepare()
+                    prepareOverlayWhenQuiet()
                 } else if ContinuousClock.now < deadline {
                     try? await Task.sleep(for: .milliseconds(16))
                 } else {
@@ -365,6 +383,71 @@ import SwiftUI
         if pendingFocus == split { focus(split) }
     }
 
+    // MARK: The overlay
+
+    /// Where the title card shows now, if it does, in the window's points from its top leading corner.
+    package var titleCardFrame: CGRect? { titleCard?.frame }
+
+    /// Shows the title card as it comes, moves or goes. A card that comes before the window has been quiet long enough
+    /// to make the overlay ahead makes it now.
+    private func showTitleCard(atOnce: Bool) {
+        if titleCard == nil, strip.card != nil { prepareOverlay() }
+        guard let overlay, let window else { return }
+        if overlay.frame != window.frame { overlay.setFrame(window.frame, display: false) }
+        titleCard?.update(atOnce: atOnce)
+    }
+
+    /// Makes the overlay once the window has been quiet a second, so the first title card only shows.
+    private func prepareOverlayWhenQuiet() {
+        guard overlay == nil, !isPreparingOverlay else { return }
+        isPreparingOverlay = true
+        Self.whenQuiet(since: ProcessInfo.processInfo.systemUptime) { [weak self] in
+            self?.isPreparingOverlay = false
+            self?.prepareOverlay()
+        }
+    }
+
+    /// Puts the overlay over the window, with the title card on it drawn once out of sight.
+    private func prepareOverlay() {
+        guard overlay == nil, let window, window.isVisible else { return }
+        let panel = NSPanel(contentRect: window.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+                            defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isExcludedFromWindowsMenu = true
+        panel.animationBehavior = .none
+        panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        // What it shows, such as the title card, a help tag, stands for itself.
+        panel.setAccessibilityElement(false)
+        let content = FlippedView()
+        content.wantsLayer = true
+        panel.contentView = content
+        overlay = panel
+        window.addChildWindow(panel, ordered: .above)
+        titleCard = TitleCard(strip: strip, in: content)
+    }
+
+    /// Runs an action once the app has gone a second since a time with no key, click or scroll and no frame of a
+    /// motion, so its work lands on no one's typing or motion. It looks a moment from now at the soonest, so what the
+    /// last step changed has been drawn, and again whenever something has happened since.
+    static func whenQuiet(since start: TimeInterval = 0, _ action: @escaping @MainActor () -> Void) {
+        func wait() -> TimeInterval {
+            max(start, lastInput, FrameClock.lastFrame) + 1 - ProcessInfo.processInfo.systemUptime
+        }
+        after(max(wait(), 0.3)) { wait() > 0 ? whenQuiet(since: start, action) : action() }
+    }
+
+    /// Runs an action after a time in the run loop's default mode, which a drag holds off.
+    static func after(_ seconds: Double, _ action: @escaping @MainActor () -> Void) {
+        RunLoop.main.add(Timer(timeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated(action) },
+                         forMode: .default)
+    }
+
+
     /// The window's content, which holds its SwiftUI view and keeps the system from moving the window. The empty
     /// toolbar's band reaches 14 points below the strip, over the splits' handles and the terminals' top rows, and the
     /// window server moves the window from a press anywhere in it that no view claims. AppKit only counts a view that
@@ -488,3 +571,7 @@ import SwiftUI
     }
 }
 
+/// A view whose points run down from its top leading corner, as the strip's and SwiftUI's do.
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}

@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// The AppKit view over the strip that takes the pointer: hover, a press on a tab or its close or sound button, dragging
-/// a tab, its menu and tooltip, scrolling the tabs, New Tab and the corner's capsule, and dragging or zooming the
-/// window from the empty row. What the selected tab offers at the trailing end takes its own clicks.
+/// a tab, its menu, scrolling the tabs, New Tab and the corner's capsule and their tooltips, and dragging or zooming the
+/// window from the empty row. A tab's tooltip is its title card. What the selected tab offers at the trailing end takes
+/// its own clicks.
 struct StripControl: NSViewRepresentable {
     let window: Window
     let motion: StripMotion
@@ -25,7 +26,7 @@ struct StripControl: NSViewRepresentable {
         /// moves, and whether the window server has been offered the drag. On some Macs it takes a drag it's handed
         /// from a drag event, and on others it declines at once, so the strip moves the window itself.
         private var windowMove: (mouse: CGPoint, origin: CGPoint, isOffered: Bool)?
-        /// Where the tabs' and New Tab's tooltips are, and the corner's halves', which follow the trailing edge.
+        /// Where the sound buttons' and New Tab's tooltips are, and the corner's halves', which follow the trailing edge.
         private var tips: [CGRect] = []
         private var cornerTips: [(frame: CGRect, tag: NSView.ToolTipTag)] = []
 
@@ -77,6 +78,7 @@ struct StripControl: NSViewRepresentable {
             muting = nil
             let point = location(event)
             motion.pointerMoved(to: point)
+            motion.dismissCard()
             if let button = motion.button(at: point) {
                 // The chevron opens New Tab's list as it's pressed, as a menu's button does, and so does a
                 // Control-click on New Tab, as a secondary click does.
@@ -314,14 +316,9 @@ struct StripControl: NSViewRepresentable {
         private func updateToolTips() {
             let visible = motion.capsuleFrame
             let (plus, chevron) = motion.newTabFrame.divided(atDistance: StripMotion.capsuleHeight, from: .minXEdge)
-            let tips = motion.slots.filter { !$0.isClosing }.flatMap { slot in
-                let frame = motion.frame(of: slot).intersection(visible)
-                guard !slot.isPinned else { return [frame] }
-                // Where a sound button would be is a rect apart, so its tooltip shows as the pointer comes onto it.
-                let button = motion.soundFrame(of: slot)
-                let (before, rest) = frame.divided(atDistance: max(0, button.minX - frame.minX), from: .minXEdge)
-                let (column, after) = rest.divided(atDistance: button.width, from: .minXEdge)
-                return [before, column, after]
+            // Each tab keeps a rect where its sound button would be, which says nothing until the button shows.
+            let tips = motion.slots.filter { !$0.isClosing && !$0.isPinned }.map { slot in
+                motion.soundFrame(of: slot).intersection(visible)
             }.filter { !$0.isEmpty } + [plus, chevron]
             // A resize that leaves every tab in place leaves their tooltips alone, and moves only the corner's.
             if tips != self.tips {
@@ -346,21 +343,10 @@ struct StripControl: NSViewRepresentable {
             case .palette: return "Command Palette"
             case nil: break
             }
-            guard let slot = motion.slot(at: point) else { return "" }
-            let button = motion.soundFrame(of: slot)
-            if motion.hasSoundButton(slot), button.minX <= point.x, point.x < button.maxX {
-                return slot.tab.isMuted ? "Unmute Tab" : "Mute Tab"
-            }
-            let tab = slot.tab
-            switch tab.focused.content {
-            case .terminal:
-                guard let folder = tab.focused.folder?.path(percentEncoded: false) else { return tab.shownTitle }
-                let home = FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
-                let path = folder.hasPrefix(home) ? "~/" + folder.dropFirst(home.count) : folder
-                return tab.shownTitle + "\n" + (path.hasSuffix("/") && path.count > 2 ? String(path.dropLast()) : path)
-            case .page(let page):
-                return tab.shownTitle + "\n" + page.address.absoluteString
-            }
+            // An empty tooltip shows nothing.
+            guard let slot = motion.slot(at: point), motion.hasSoundButton(slot),
+                  motion.soundFrame(of: slot).contains(point) else { return "" }
+            return slot.tab.isMuted ? "Unmute Tab" : "Mute Tab"
         }
     }
 

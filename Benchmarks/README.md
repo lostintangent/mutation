@@ -11,6 +11,7 @@ scripts/bench.sh -- --each 60
 **The run.** The script builds the app with its benchmark, `MutationBench` in `Benchmarks`, which Mutation.app ships none of, and copies it under a bundle ID of its own, with its own server, folder and defaults, so it never touches the workspace or login item of a Mutation someone is using. The copy opens one window and plays every motion in [the design](../docs/design.md) at real speed, with a half-second rest after each:
 - From five tabs, New Tab and Close.
 - Select, Type a line into the selected shell a key at a time and clear it, and Reorder by dragging a tab three places and back.
+- The title card: the pointer rests on a tab until its card shows, moves to the next tab, which the card glides to, and leaves the strip, which the card waits out before it fades.
 - The palette opening, two letters typed into it, and Esc closing it, then opening again with each letter timed on its own.
 - Close several by clicking the second tab's close button three times, wherever the tabs closing up leave it, and Reopen three times.
 - Pin and Unpin.
