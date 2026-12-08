@@ -159,9 +159,10 @@ final class StripTests: AppTestCase {
         XCTAssertTrue(wait { shows(home) }, "The tab should come back selected. \(app.debugDescription)")
         save("drop-back")
 
-        // Pulled down onto the trailing edge of the tab ⌘4 shows, it joins that tab as a split there.
+        // Pulled down onto the trailing edge of the tab ⌘5 shows, the command's and its split's, it joins that tab as a
+        // split there.
         let frame = { (marker: String) in self.terminal(marker)?.frame ?? .zero }
-        app.typeKey("4", modifierFlags: .command)
+        app.typeKey("5", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(split) != nil }, app.debugDescription)
         at(home.minX + 160, home.minY + 26).click(forDuration: 0.3, thenDragTo: at(home.maxX - 30, home.midY),
                                                   withVelocity: 600, thenHoldForDuration: 0.3)
