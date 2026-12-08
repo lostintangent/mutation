@@ -3,8 +3,9 @@ import XCTest
 
 /// Updates Mutation from a feed the runner serves, whose latest release is this app a version later, both signed by one
 /// throwaway identity. The update downloads in the background, and the Mutation menu offers Restart to Update…, which
-/// opens its release notes with Later and Restart. Restart quits the app, which takes the new version's place and opens
-/// again, with its terminal still running on the server the older app left. Then What's New shows the new version's
+/// opens its release notes with Later and Restart. They scroll with Page Down, and Esc, ⌘W and Later close them without
+/// touching the tab beneath. Restart quits the app, which takes the new version's place and opens again, with its
+/// terminal still running on the server the older app left. Then What's New shows the new version's
 /// notes, and Check for Updates says it's up to date. The app runs its own server here, as it does for a person, rather
 /// than the runner's.
 final class UpdateTests: AppTestCase {
@@ -29,12 +30,25 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.staticTexts["Mutation \(name) is ready"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.staticTexts[lead].exists, "The notes should open with their lead. \(app.debugDescription)")
         save("update-notes", of: XCUIScreen.main)
-        // Later closes them, and the update waits.
-        app.buttons["Later"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "Later should close the notes.")
-        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 10), app.debugDescription)
-        app.menuItems["Restart to Update…"].click()
-        XCTAssertTrue(app.buttons["Restart"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        // Notes longer than the panel scroll with Page Down.
+        let last = app.staticTexts["The last fix, which shows once the notes scroll."]
+        let resting = last.frame.minY
+        app.typeKey(.pageDown, modifierFlags: [])
+        XCTAssertTrue(wait(timeout: 5) { last.frame.minY < resting - 50 }, "Page Down should scroll the notes.")
+        save("update-notes-scrolled", of: XCUIScreen.main)
+        // Esc, ⌘W and Later each close them and leave the terminal beneath, and the update waits.
+        let closings: [(String, () -> Void)] = [
+            ("Esc", { self.app.typeKey(.escape, modifierFlags: []) }),
+            ("⌘W", { self.app.typeKey("w", modifierFlags: .command) }),
+            ("Later", { self.app.buttons["Later"].firstMatch.click() }),
+        ]
+        for (index, (closing, close)) in closings.enumerated() {
+            if index > 0 { try openNotes() }
+            close()
+            XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "\(closing) should close the notes.")
+            XCTAssertTrue(app.textViews.firstMatch.exists, "\(closing) should leave the terminal beneath.")
+        }
+        try openNotes()
         let before = Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).map(\.processIdentifier))
         app.buttons["Restart"].firstMatch.click()
 
@@ -66,6 +80,13 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.staticTexts["Mutation is up to date"].waitForExistence(timeout: 20), app.debugDescription)
         save("update-up-to-date", of: XCUIScreen.main)
         app.buttons["OK"].firstMatch.click()
+    }
+
+    /// Opens the update's notes from the Mutation menu.
+    private func openNotes() throws {
+        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 10), app.debugDescription)
+        app.menuItems["Restart to Update…"].click()
+        XCTAssertTrue(app.buttons["Restart"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
     }
 
     /// The terminal's shell, from the number it prints after `label`. The typed line has `$$` there, so it never

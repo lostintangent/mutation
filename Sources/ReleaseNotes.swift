@@ -14,7 +14,7 @@ import SwiftUI
     }
 
     /// One block of the notes, as the panel draws it.
-    struct Block: Equatable {
+    struct Block {
         enum Kind {
             /// The opening sentence, the notes' first paragraph that isn't a heading, which tells their story.
             case lead
@@ -65,10 +65,6 @@ import SwiftUI
         panel?.fadeOut()
     }
 
-    func restart() {
-        Updater.shared.restart()
-    }
-
     /// Opens a link in the notes in a web tab beside the selected one, closing the panel.
     func open(_ url: URL) {
         close()
@@ -84,15 +80,11 @@ import SwiftUI
         }
     }
 
-    var version: String {
-        switch subject {
-        case .update(let release): Updater.name(release.version)
-        case .running: Updater.name(Updater.version)
-        }
-    }
-
     var title: String {
-        subject == .running ? "What's new in Mutation \(version)" : "Mutation \(version) is ready"
+        switch subject {
+        case .update(let release): "Mutation \(Updater.name(release.version)) is ready"
+        case .running: "What's new in Mutation \(Updater.name(Updater.version))"
+        }
     }
 
     /// The line under the title: when the update installs, or the day the running version came out.
@@ -104,7 +96,8 @@ import SwiftUI
     private func show(_ subject: Subject) {
         self.subject = subject
         let window = Workspace.shared.front.flatMap { Workspace.shared.controller(of: $0)?.window }
-        if panel == nil || panel?.parent !== window {
+        // A panel that has faded out is made again, so it grows in again.
+        if panel?.isVisible != true || panel?.parent !== window {
             panel?.orderOut(nil)
             panel = Panel(notes: self, over: window)
         }
@@ -231,6 +224,7 @@ private struct ReleaseNotesView: View {
     let notes: ReleaseNotes
     let centered: Bool
     @State private var panel = CGRect.zero
+    /// Whether it has grown in, which it does as it first shows.
     @State private var grown = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
@@ -251,10 +245,7 @@ private struct ReleaseNotesView: View {
         }
         .animation(.easeOut(duration: notes.isOpen ? 0.12 : 0.1), value: notes.isOpen)
         .animation(.easeOut(duration: 0.12), value: grown)
-        .onChange(of: notes.isOpen, initial: true) { _, isOpen in
-            // It grows only as it comes in.
-            if isOpen { grown = true } else { Task { try? await Task.sleep(for: .seconds(0.1)); grown = notes.isOpen } }
-        }
+        .onAppear { grown = true }
         .ignoresSafeArea()
     }
 
@@ -268,8 +259,9 @@ private struct Content: View {
     /// The most height the panel has.
     let room: CGFloat
     @State private var position = ScrollPosition(edge: .top)
-    /// Where the notes have scrolled to, and how tall they are and the room that shows them.
-    @State private var scroll = (offset: CGFloat(0), content: CGFloat(0), container: CGFloat(0))
+    /// Where the notes have scrolled to, how tall they are, and the room that shows them.
+    @State private var scroll = (offset: CGFloat(0), height: CGFloat(0), room: CGFloat(0))
+    /// How tall the header and the buttons are.
     @State private var chrome: CGFloat = 0
     @FocusState private var focused: Bool
 
@@ -290,13 +282,22 @@ private struct Content: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .vertical)
             .scrollIndicatorsFlash(onAppear: true)
-            .frame(height: max(0, min(scroll.content, room - chrome)))
+            // A SwiftUI scroll view with the keyboard doesn't scroll for its keys, as an AppKit one does, so the notes
+            // scroll for them here.
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .space, .home, .end]) { press in
+                scroll(for: press)
+                return .handled
+            }
+            .frame(height: max(0, min(scroll.height, room - chrome)))
             HStack(spacing: 8) {
                 Spacer()
                 if case .update = notes.subject {
                     Button("Later") { notes.close() }
                         .buttonStyle(.glass)
-                    Button("Restart") { notes.restart() }
+                    Button("Restart") { Updater.shared.restart() }
                         .buttonStyle(.glassProminent)
                         .keyboardShortcut(.defaultAction)
                 } else {
@@ -315,22 +316,7 @@ private struct Content: View {
             notes.open(url)
             return .handled
         })
-        .focusable()
-        .focusEffectDisabled()
-        .focused($focused)
         .onAppear { focused = true }
-        .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .space, .home, .end]) { press in
-            scroll(for: press)
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            notes.close()
-            return .handled
-        }
-        .onKeyPress(.return) {
-            if case .update = notes.subject { notes.restart() } else { notes.close() }
-            return .handled
-        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(notes.title)
         .accessibilityAddTraits(.isModal)
@@ -339,19 +325,17 @@ private struct Content: View {
     /// The buttons' row, with their 28 pt and the room around them.
     private static let buttonsHeight: CGFloat = 64
 
-    /// Scrolls the notes as the arrow keys, Space and Page Up and Down do in any scroll view.
+    /// Scrolls the notes by a line for an arrow, by the room less a line for Space and Page Up and Down, or to an end.
     private func scroll(for press: KeyPress) {
-        let page = max(scroll.container - 40, 40)
-        let bottom = max(scroll.content - scroll.container, 0)
-        let y = scroll.offset
+        let line: CGFloat = 40, page = max(scroll.room - line, line), bottom = max(scroll.height - scroll.room, 0)
         let target: CGFloat = switch press.key {
-        case .upArrow: y - 40
-        case .downArrow: y + 40
-        case .pageUp: y - page
-        case .space: press.modifiers.contains(.shift) ? y - page : y + page
+        case .upArrow: scroll.offset - line
+        case .downArrow: scroll.offset + line
+        case .pageUp: scroll.offset - page
+        case .space: scroll.offset + (press.modifiers.contains(.shift) ? -page : page)
         case .home: 0
         case .end: bottom
-        default: y + page
+        default: scroll.offset + page
         }
         withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(y: min(max(target, 0), bottom)) }
     }
@@ -390,9 +374,12 @@ private struct NotesView: View {
     var body: some View {
         if let release = notes.release {
             let blocks = ReleaseNotes.blocks(of: release.notes)
+            let code = TerminalSettings().family.flatMap {
+                NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 12)
+            } ?? .monospacedSystemFont(ofSize: 12, weight: .regular)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(blocks.indices, id: \.self) { index in
-                    BlockView(block: blocks[index])
+                    BlockView(block: blocks[index], code: Font(code))
                         .padding(.top, index == 0 ? 0 : Self.space(between: blocks[index - 1].kind, and: blocks[index].kind))
                 }
             }
@@ -426,6 +413,8 @@ private struct NotesView: View {
 /// the terminal's font at 12 pt on a fill of the label color, and links are the accent color.
 private struct BlockView: View {
     let block: ReleaseNotes.Block
+    /// The terminal's font at 12 pt.
+    let code: Font
 
     var body: some View {
         switch block.kind {
@@ -445,13 +434,10 @@ private struct BlockView: View {
 
     private func styled(size: CGFloat, weight: Font.Weight = .regular) -> AttributedString {
         var text = block.text
-        let family = TerminalSettings().family
-        let code = family.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 12) }
-            ?? .monospacedSystemFont(ofSize: 12, weight: .regular)
         for (intent, range) in text.runs[\.inlinePresentationIntent] {
             let intent = intent ?? []
             if intent.contains(.code) {
-                text[range].font = Font(code)
+                text[range].font = code
                 text[range].backgroundColor = Color.primary.opacity(0.08)
             } else {
                 var font = Font.system(size: size, weight: intent.contains(.stronglyEmphasized) ? .semibold : weight)

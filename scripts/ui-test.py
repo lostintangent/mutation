@@ -284,6 +284,14 @@ RELEASE_NOTES = """Updates now say what's in them, and Restart keeps every termi
 **Fixes**
 
 - The notification says what's in an update rather than the same line for every version.
+- A long list of fixes scrolls between the header and the buttons, which stay where they are.
+- The arrow keys, Space and Page Up and Down scroll the notes, as they scroll any page.
+- Esc and ⌘W close the notes and leave the tab beneath them as it was.
+- A click outside the notes closes them, as Later does.
+- A link in the notes opens in a web tab beside the selected one.
+- With no window open, the notes show in the middle of the screen.
+- With Reduce Transparency, the panel is the theme's opaque backing with its outline.
+- The last fix, which shows once the notes scroll.
 """
 
 
