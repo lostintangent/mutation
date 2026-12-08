@@ -51,8 +51,10 @@ def wait(description, condition, timeout=22, process=None):
     raise TimeoutError(f"Timed out waiting for {description}")
 
 
-def run_logged(args, log, timeout):
-    with log.open("w") as output, subprocess.Popen(args, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT) as result:
+def run_logged(args, log, timeout, append=False):
+    start = log.stat().st_size if append and log.exists() else 0
+    with log.open("a" if append else "w") as output, \
+            subprocess.Popen(args, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT) as result:
         try:
             result.wait(timeout=timeout)
         finally:
@@ -63,7 +65,7 @@ def run_logged(args, log, timeout):
                 except subprocess.TimeoutExpired:
                     result.kill()
     if result.returncode:
-        text = log.read_text(errors="replace")
+        text = log.read_bytes()[start:].decode(errors="replace")
         failure = FAILURE.search(text)
         if failure:
             raise RuntimeError(f"{args[0]} exited {result.returncode}: {failure[0].strip()}\nThe whole log is {log}.")
@@ -441,7 +443,6 @@ def main():
         plan = build_test_runner(work, out, source)
         if args.build_only:
             return
-        result = work / "result.xcresult"
         # A copy under its own bundle ID keeps its own windows, defaults and saved state. Without the login item, and
         # with a server of its own, it never touches the app's server or shells, or the Mutation someone uses.
         bundle = work / "Mutation.app"
@@ -449,7 +450,6 @@ def main():
         shutil.rmtree(bundle / "Contents/Library/LaunchAgents", ignore_errors=True)
         subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", E2E_APP,
                         bundle / "Contents/Info.plist"], check=True)
-        forget_e2e_app()
         updates = args.test == "update"
         with ExitStack() as stack:
             signing = stack.enter_context(throwaway_identity(work)) if updates else ["--sign", "-"]
@@ -459,14 +459,26 @@ def main():
             address = stack.enter_context(page())
             update = stack.enter_context(feed(bundle, work, signing)) if updates else {}
             configure(plan, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
-            try:
-                with persons_mac(args.appearance, args.reduce_transparency):
-                    run_logged(["xcodebuild", "test-without-building", "-xctestrun", plan,
-                                "-destination", "platform=macOS", "-parallel-testing-enabled", "NO",
-                                "-resultBundlePath", result], out / (args.test + ".log"), 900)
-            finally:
-                if result.exists():
-                    export_attachments(result, out, work)
+            failures = []
+            with persons_mac(args.appearance, args.reduce_transparency):
+                # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
+                # test before it left open.
+                for test in re.findall(r"^    func (test\w+)\(", source.read_text(), re.M):
+                    forget_e2e_app()
+                    (work / test).mkdir()
+                    result = work / test / "result.xcresult"
+                    try:
+                        run_logged(["xcodebuild", "test-without-building", "-xctestrun", plan,
+                                    "-destination", "platform=macOS", "-parallel-testing-enabled", "NO",
+                                    "-only-testing", f"{source.stem}/{source.stem}/{test}",
+                                    "-resultBundlePath", result], out / (args.test + ".log"), 900, append=True)
+                    except RuntimeError as failure:
+                        failures.append(failure)
+                    finally:
+                        if result.exists():
+                            export_attachments(result, out, work / test)
+            if failures:
+                raise failures[0]
     print(f"{source.stem} passed.")
 
 
