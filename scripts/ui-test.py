@@ -337,11 +337,20 @@ def feed(bundle, work, signing):
 
 @contextmanager
 def page():
-    """Serves a page headed "Mutation page" on a loopback port, for a terminal's link to open in a web tab."""
-    body = b"<!doctype html><title>Mutation page</title><h1>Mutation page</h1>"
+    """Serves a page headed "Mutation page" on a loopback port, for a terminal's link to open in a web tab, and three
+    dark pages, one for each way a page gives its color: its theme color, its top edge and its color scheme."""
+    pages = {
+        "/theme": "<meta name=theme-color content=#0E1620><style>html { background: #0E1620; color: #D8E0EA }</style>"
+                  "<title>Theme page</title><h1>Theme page</h1>",
+        "/edge": "<style>body { margin: 0 } main { padding: 1px 16px; background: #1F2D3A; color: #fff }</style>"
+                 "<title>Edge page</title><main><h1>Edge page</h1>" + "<p>A line of the page.</p>" * 40 + "</main>",
+        "/scheme": "<meta name=color-scheme content=dark><title>Scheme page</title><h1>Scheme page</h1>",
+    }
 
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            body = ("<!doctype html>" + pages.get(self.path, "<title>Mutation page</title><h1>Mutation page</h1>")
+                    ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))

@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 
 /// Takes a web tab through a local server that isn't up yet, the page it serves once a terminal starts it, finding in
-/// that page, and an address that fails with its reason and Try Again.
+/// that page, and an address that fails with its reason and Try Again, and new web tabs through their first frames.
 final class PageTests: AppTestCase {
     /// The late page's favicon, a small orange square.
     private static let icon = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN4FqBBEmIY1TCqYfhqAADQeF4Q06foawAAAABJRU5ErkJggg=="
@@ -72,5 +72,150 @@ final class PageTests: AppTestCase {
         open("http://127.0.0.1:\(port)/")
         XCTAssertTrue(app.staticTexts["Signed in"].waitForExistence(timeout: 30),
                       "A page's cookie should last across a quit. \(app.debugDescription)")
+    }
+
+    /// A new web tab shows the canvas a terminal has until its first page arrives: the first after launch, beside four
+    /// live pages, and once every web tab has closed. In Dark no frame of it, or of a dark first page fading in, is
+    /// light, whether the page's color is its theme color, its top edge's or its color scheme's. A hosted Mac shows a
+    /// page's root color but draws none of its content, so the page whose color is only its top edge's is white there
+    /// below the strip, and only its row is checked.
+    func testANewWebTabNeverFlashesLight() throws {
+        try launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let newTab = window.buttons["New Tab"]
+        XCTAssertTrue(newTab.waitForExistence(timeout: 10), app.debugDescription)
+        let site = try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_PAGE"])
+        var light: [String] = []
+        func newWebTab(_ state: String, loading page: String, checksPage: Bool = true) throws {
+            newTab.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).click()
+            let item = try XCTUnwrap(listed("New Web Tab"), app.debugDescription)
+            let field = window.textFields.firstMatch
+            light += lightFrames("\(state) tab", in: window.frame, after: { item.click() }, until: { field.exists })
+            app.typeText(site + page)
+            let heading = app.webViews.staticTexts[page.capitalized + " page"].firstMatch
+            light += lightFrames("\(state) \(page) page", in: window.frame, checksPage: checksPage,
+                                 after: { self.app.typeKey(.return, modifierFlags: []) }, until: { heading.exists })
+            XCTAssertTrue(heading.exists, "The \(page) page should load. \(app.debugDescription)")
+        }
+        try newWebTab("first", loading: "theme")
+        save("new-web-tab-theme")
+        try newWebTab("live", loading: "scheme")
+        save("new-web-tab-scheme")
+        try newWebTab("live", loading: "theme")
+        try newWebTab("live", loading: "edge", checksPage: false)
+        save("new-web-tab-edge")
+        for _ in 0..<4 {
+            app.typeKey("2", modifierFlags: .command)
+            app.typeKey("w", modifierFlags: .command)
+        }
+        XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
+        try newWebTab("closed", loading: "scheme")
+        XCTAssertEqual(light, [], "In Dark, no frame of a new web tab or its dark first page should be light.")
+    }
+
+    /// Takes screenshots as fast as XCTest gives them from just before an action until a condition holds and half a
+    /// second after: on a thread of their own while XCTest waits for the app to settle after the action, then here.
+    /// Returns each frame whose strip row or page is mostly light, as its name and time, and keeps a shot of the first.
+    /// In Light, where light is right, it only acts and waits.
+    private func lightFrames(_ name: String, in frame: CGRect, checksPage: Bool = true, after action: () -> Void,
+                             until condition: () -> Bool) -> [String] {
+        guard UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" else {
+            action()
+            XCTAssertTrue(wait(timeout: 20, condition), app.debugDescription)
+            return []
+        }
+        let frames = Frames()
+        frames.start()
+        let start = ProcessInfo.processInfo.systemUptime
+        action()
+        var shots = frames.stop()
+        var end = start + 20
+        while ProcessInfo.processInfo.systemUptime < end {
+            shots.append((ProcessInfo.processInfo.systemUptime, XCUIScreen.main.screenshot()))
+            if shots.count % 5 == 0, end > ProcessInfo.processInfo.systemUptime + 0.5, condition() {
+                end = ProcessInfo.processInfo.systemUptime + 0.5
+            }
+        }
+        let screen = NSScreen.main?.frame ?? .zero
+        var light: [String] = []
+        for (time, shot) in shots {
+            guard let parts = Self.lightness(of: shot, in: frame, on: screen) else { continue }
+            if parts.row > 0.25 || checksPage && parts.page > 0.25 {
+                light.append(String(format: "%@ at %+.2f s: row %.0f%% light, page %.0f%%", name, time - start,
+                                    parts.row * 100, parts.page * 100))
+                if light.count == 1 {
+                    let attachment = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
+                    attachment.name = "mutation__light-\(name.replacingOccurrences(of: " ", with: "-"))__"
+                    attachment.lifetime = .keepAlways
+                    add(attachment)
+                }
+            }
+        }
+        print(String(format: "%@: %d frames over %.1f s, %d light", name, shots.count,
+                     (shots.last?.0 ?? start) - start, light.count))
+        return light
+    }
+
+    /// How much of the window's strip row, and of the page below it, is light, from 0 to 1.
+    private static func lightness(of shot: XCUIScreenshot, in frame: CGRect, on screen: CGRect)
+        -> (row: Double, page: Double)? {
+        guard let image = shot.image.cgImage(forProposedRect: nil, context: nil, hints: nil), screen.width > 0 else {
+            return nil
+        }
+        let (width, height) = (256, Int(256 * screen.height / screen.width))
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        let scale = Double(width) / screen.width
+        func share(from top: Double, to bottom: Double) -> Double {
+            var (count, light) = (0, 0)
+            for y in Int((frame.minY + top) * scale)..<Int((frame.minY + bottom) * scale) {
+                for x in Int((frame.minX + 8) * scale)..<Int((frame.maxX - 8) * scale) {
+                    let i = (y * width + x) * 4
+                    let luminance = (0.2126 * Double(pixels[i]) + 0.7152 * Double(pixels[i + 1])
+                        + 0.0722 * Double(pixels[i + 2])) / 255
+                    count += 1
+                    if luminance > 0.6 { light += 1 }
+                }
+            }
+            return count == 0 ? 0 : Double(light) / Double(count)
+        }
+        return (share(from: 6, to: 46), share(from: 60, to: frame.height - 8))
+    }
+}
+
+/// Screenshots of the screen, taken one after another on a thread of their own until stopped.
+private final class Frames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var shots: [(TimeInterval, XCUIScreenshot)] = []
+    private var isStopped = false
+    private let finished = DispatchSemaphore(value: 0)
+
+    func start() {
+        let screen = XCUIScreen.main
+        let thread = Thread { [self] in
+            while !lock.withLock({ isStopped }) {
+                let shot = screen.screenshot()
+                let time = ProcessInfo.processInfo.systemUptime
+                lock.withLock { shots.append((time, shot)) }
+            }
+            finished.signal()
+        }
+        // The test waits on it, so it runs at the test's own priority.
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    func stop() -> [(TimeInterval, XCUIScreenshot)] {
+        lock.withLock { isStopped = true }
+        finished.wait()
+        return lock.withLock { shots }
     }
 }
