@@ -230,18 +230,19 @@ import Thrush
         return true
     }
 
-    /// Moves a split onto another's edge, where it takes half that split's space, and focuses it.
-    package func move(_ id: UUID, onto target: UUID, at edge: SplitTree.Direction) {
-        tree.move(id, onto: target, at: edge)
+    /// Moves a split onto the edge of a group of splits, a split or a stack, where it takes half the group's space, and
+    /// focuses it.
+    package func move(_ id: UUID, beside group: Set<UUID>, at edge: SplitTree.Direction) {
+        tree.move(id, beside: group, at: edge)
         focus = id
         isMaximized = false
     }
 
-    /// Takes another tab's splits onto a split's edge, where they take half its space arranged as they were there,
-    /// and focuses the one that was focused there.
-    func take(_ other: Tab, onto target: UUID, at edge: SplitTree.Direction) {
+    /// Takes another tab's splits onto the edge of a group of splits, where they take half its space arranged as they
+    /// were there, and focuses the one that was focused there.
+    func take(_ other: Tab, beside group: Set<UUID>, at edge: SplitTree.Direction) {
         var tree = tree
-        tree.move(other.tree, onto: target, at: edge)
+        tree.move(other.tree, beside: group, at: edge)
         guard tree != self.tree else { return }
         splits.merge(other.splits) { $1 }
         self.tree = tree
@@ -553,22 +554,24 @@ import Thrush
         save()
     }
 
-    /// Moves a tab's splits onto the edge of a split in another tab, where they take half its space arranged as they
-    /// were, as dropping the tab there does. A window whose last tab leaves closes, with nothing for ⇧⌘T to bring back.
-    func move(_ tab: Tab, from source: Window, onto split: UUID, at edge: SplitTree.Direction, in target: Tab) {
-        guard tab !== target, target.tree.contains(split) else { return }
+    /// Moves a tab's splits onto the edge of a group of splits in another tab, where they take half its space arranged
+    /// as they were, as dropping the tab there does. A window whose last tab leaves closes, with nothing for ⇧⌘T to
+    /// bring back.
+    func move(_ tab: Tab, from source: Window, beside group: Set<UUID>, at edge: SplitTree.Direction, in target: Tab) {
+        guard tab !== target, !group.isEmpty, group.allSatisfy(target.tree.contains) else { return }
         remove(tab, from: source)
-        target.take(tab, onto: split, at: edge)
+        target.take(tab, beside: group, at: edge)
         save()
     }
 
-    /// Moves a split onto the edge of a split in its own tab or another, as dropping it there by its handle does.
-    func move(_ id: UUID, from tab: Tab, onto split: UUID, at edge: SplitTree.Direction, in target: Tab) {
-        guard target.tree.contains(split) else { return }
+    /// Moves a split onto the edge of a group of splits in its own tab or another, as dropping it there by its handle
+    /// does.
+    func move(_ id: UUID, from tab: Tab, beside group: Set<UUID>, at edge: SplitTree.Direction, in target: Tab) {
+        guard !group.isEmpty, group.allSatisfy(target.tree.contains) else { return }
         if tab === target {
-            tab.move(id, onto: split, at: edge)
+            tab.move(id, beside: group, at: edge)
         } else if let moved = tab.remove(id) {
-            target.take(Tab(moved), onto: split, at: edge)
+            target.take(Tab(moved), beside: group, at: edge)
         }
         save()
     }

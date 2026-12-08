@@ -124,16 +124,16 @@ import Testing
         let (front, other) = (workspace.windows[0], workspace.windows[1])
         let (target, beside, moved) = (front.tabs[0], front.tabs[1], other.tabs[0])
 
-        workspace.move(moved, from: other, onto: a, at: .down, in: target)
+        workspace.move(moved, from: other, beside: [a], at: .down, in: target)
         #expect(workspace.windows.map(\.id) == [front.id])
         #expect(target.tree.root == .stack(.vertical, [.init(node: .split(a), share: 0.5), .init(node: row.root, share: 0.5)]))
         #expect(target.focus == c && Set(target.splits.keys) == [a, b, c])
 
-        workspace.move(b, from: target, onto: d, at: .left, in: beside)
+        workspace.move(b, from: target, beside: [d], at: .left, in: beside)
         #expect(target.tree.splits == [a, c] && target.splits[b] == nil)
         #expect(beside.tree.splits == [b, d] && beside.focus == b && beside.splits[b] != nil)
 
-        workspace.move(c, from: target, onto: a, at: .up, in: target)
+        workspace.move(c, from: target, beside: [a], at: .up, in: target)
         #expect(target.tree.splits == [c, a] && target.focus == c)
         await workspace.saved()
     }

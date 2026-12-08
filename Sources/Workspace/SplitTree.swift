@@ -94,29 +94,6 @@ package struct SplitTree: Equatable, Codable, Sendable {
             return (ends.contains { isColumn ? $0.y < frame.midY : $0.x < frame.midX },
                     ends.contains { isColumn ? $0.y > frame.midY : $0.x > frame.midX })
         }
-
-        /// The split under a point, and the edge whose third of the split holds it, the nearest edge in a corner. The
-        /// middle third has no edge.
-        func edge(at point: CGPoint) -> (split: UUID, edge: Direction?)? {
-            guard let (id, frame) = splits.first(where: { $0.value.contains(point) }) else { return nil }
-            let distances: [(edge: Direction, distance: CGFloat)] = [
-                (.left, (point.x - frame.minX) / frame.width), (.right, (frame.maxX - point.x) / frame.width),
-                (.up, (point.y - frame.minY) / frame.height), (.down, (frame.maxY - point.y) / frame.height),
-            ]
-            let nearest = distances.min { $0.distance < $1.distance }!
-            return (id, nearest.distance < 1.0 / 3 ? nearest.edge : nil)
-        }
-    }
-
-    /// The half of a split's frame that another split dropped on its edge takes.
-    static func half(of frame: CGRect, toward edge: Direction) -> CGRect {
-        let (width, height) = (frame.width / 2, frame.height / 2)
-        return switch edge {
-        case .left: CGRect(x: frame.minX, y: frame.minY, width: width, height: frame.height)
-        case .right: CGRect(x: frame.minX + width, y: frame.minY, width: width, height: frame.height)
-        case .up: CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: height)
-        case .down: CGRect(x: frame.minX, y: frame.minY + height, width: frame.width, height: height)
-        }
     }
 
     private(set) var root: Node
@@ -144,7 +121,7 @@ package struct SplitTree: Equatable, Codable, Sendable {
     /// theirs.
     mutating func insert(_ tree: SplitTree, beside target: UUID, on axis: Axis, after: Bool = true) {
         guard contains(target), !tree.splits.contains(where: contains) else { return }
-        root = root.inserting(tree.root, beside: target, on: axis, after: after)
+        root = root.inserting(tree.root, beside: [target], on: axis, after: after)
     }
 
     /// Closes a split and shares its space among the rest of its stack, in proportion to what each had. A tab always
@@ -155,24 +132,54 @@ package struct SplitTree: Equatable, Codable, Sendable {
         return true
     }
 
-    /// Moves a split onto another's edge, where it takes half that split's space, as dropping it there by its handle
-    /// does.
-    mutating func move(_ id: UUID, onto target: UUID, at edge: Direction) {
+    /// Moves a split onto the edge of a group of splits, a split or a stack, where it takes half the group's space, as
+    /// dropping it there by its handle does.
+    mutating func move(_ id: UUID, beside group: Set<UUID>, at edge: Direction) {
         guard contains(id) else { return }
-        move(SplitTree(id), onto: target, at: edge)
+        move(SplitTree(id), beside: group, at: edge)
     }
 
-    /// Moves a tree's splits onto a split's edge, where they take half its space arranged as they are in `tree`, as
-    /// dropping a split or a tab there does. Any of them this tree holds leave their places first.
-    mutating func move(_ tree: SplitTree, onto target: UUID, at edge: Direction) {
-        guard !tree.contains(target) else { return }
+    /// Moves a tree's splits onto the edge of a group of splits, where they take half the group's space arranged as
+    /// they are in `tree`, as dropping a split or a tab there does. Any of them this tree holds leave their places
+    /// first, and the group is then the least of the tree that holds the rest of its splits.
+    mutating func move(_ tree: SplitTree, beside group: Set<UUID>, at edge: Direction) {
+        let staying = group.filter { !tree.contains($0) }
+        guard !staying.isEmpty, staying.allSatisfy(contains) else { return }
         var moved = self
         for id in tree.splits where moved.contains(id) {
             guard moved.remove(id) else { return }
         }
-        moved.insert(tree, beside: target, on: edge == .left || edge == .right ? .horizontal : .vertical,
-                     after: edge == .right || edge == .down)
+        moved.root = moved.root.inserting(tree.root, beside: staying, on: edge.axis, after: edge.isTrailing)
         self = moved
+    }
+
+    /// The groups of splits whose `edge` lies on the line of a split's `edge`, a divider or the tab's edge, from the
+    /// split out, each running further along the line than the one before. Each is a level a drop on that edge can
+    /// land beside. A stack across the line runs no further along it than its part there, so it adds none.
+    func levels(of id: UUID, at edge: Direction) -> [Set<UUID>] {
+        root.levels(of: id, at: edge)?.groups ?? []
+    }
+
+    /// The group a drop at a point lands beside, as its splits, and on which edge, with the splits placed at `tiles`.
+    /// Each edge's third of the split under the point holds the edge's levels in equal parts, the largest nearest the
+    /// line, and the middle third holds none. Where two edges' thirds meet in a corner, the larger group's part runs
+    /// on straight along its line, and between groups of a size the nearer edge's does.
+    func level(at point: CGPoint, in tiles: [UUID: CGRect]) -> (group: Set<UUID>, edge: Direction)? {
+        guard let (id, frame) = tiles.first(where: { $0.value.contains(point) }) else { return nil }
+        let distances: [(edge: Direction, distance: CGFloat)] = [
+            (.left, (point.x - frame.minX) / frame.width), (.right, (frame.maxX - point.x) / frame.width),
+            (.up, (point.y - frame.minY) / frame.height), (.down, (frame.maxY - point.y) / frame.height),
+        ]
+        var nearest: (group: Set<UUID>, edge: Direction, distance: CGFloat)?
+        for (edge, distance) in distances where distance < 1.0 / 3 {
+            let levels = levels(of: id, at: edge)
+            let part = min(Int(distance * 3 * CGFloat(levels.count)), levels.count - 1)
+            let group = levels[levels.count - 1 - part]
+            if let nearest, nearest.group.count > group.count
+                || nearest.group.count == group.count && nearest.distance <= distance { continue }
+            nearest = (group, edge, distance)
+        }
+        return nearest.map { ($0.group, $0.edge) }
     }
 
     /// Whether two trees hold the same splits in the same stacks, whatever share each has.
@@ -246,6 +253,14 @@ package struct SplitTree: Equatable, Codable, Sendable {
     }
 }
 
+extension SplitTree.Direction {
+    /// The axis of a stack whose parts meet on this edge.
+    var axis: SplitTree.Axis { self == .left || self == .right ? .horizontal : .vertical }
+
+    /// Whether this edge comes after the split on its axis.
+    var isTrailing: Bool { self == .right || self == .down }
+}
+
 extension SplitTree.Node {
     var splits: [UUID] {
         switch self {
@@ -264,21 +279,51 @@ extension SplitTree.Node {
         return parts.lazy.compactMap { $0.node.neighbor(takingSpaceOf: id) }.first
     }
 
-    fileprivate func inserting(_ new: Self, beside target: UUID, on axis: SplitTree.Axis, after: Bool) -> Self {
+    /// The node with `new` beside the least of it that holds every split of `group`, a node or a run of a stack's
+    /// parts, on `axis`, after it or before it, the two sharing that group's space half each.
+    fileprivate func inserting(_ new: Self, beside group: Set<UUID>, on axis: SplitTree.Axis, after: Bool) -> Self {
+        guard case .stack(let own, var parts) = self else { return paired(with: new, on: axis, after: after) }
+        let run = parts.indices.filter { !group.isDisjoint(with: parts[$0].node.splits) }
+        guard let first = run.first, let last = run.last else { return self }
+        if first == last, own != axis || !group.isSuperset(of: parts[first].node.splits) {
+            parts[first].node = parts[first].node.inserting(new, beside: group, on: axis, after: after)
+            return .stack(own, parts)
+        }
+        let share = parts[first...last].reduce(0) { $0 + $1.share }
+        if own == axis {
+            for index in first...last { parts[index].share /= 2 }
+            parts.insert(contentsOf: new.parts(on: axis, share: share / 2), at: after ? last + 1 : first)
+            return .stack(own, parts)
+        }
+        if first == 0, last == parts.count - 1 { return paired(with: new, on: axis, after: after) }
+        let held = Self.stack(own, parts[first...last].map { .init(node: $0.node, share: $0.share / share) })
+        parts.replaceSubrange(first...last, with: [.init(node: held.paired(with: new, on: axis, after: after), share: share)])
+        return .stack(own, parts)
+    }
+
+    /// A stack on `axis` of this node and `new`, after it or before it, half each.
+    private func paired(with new: Self, on axis: SplitTree.Axis, after: Bool) -> Self {
+        let old = parts(on: axis, share: 0.5), added = new.parts(on: axis, share: 0.5)
+        return .stack(axis, after ? old + added : added + old)
+    }
+
+    /// The levels of a split's edge in this tree, smallest first, and whether the edge's line still bounds the tree.
+    fileprivate func levels(of id: UUID,
+                            at edge: SplitTree.Direction) -> (groups: [Set<UUID>], isOnLine: Bool)? {
         switch self {
-        case .split(let id):
-            guard id == target else { return self }
-            let old = [SplitTree.Part(node: self, share: 0.5)], added = new.parts(on: axis, share: 0.5)
-            return .stack(axis, after ? old + added : added + old)
-        case .stack(let own, var parts):
-            if own == axis, let index = parts.firstIndex(where: { $0.node == .split(target) }) {
-                parts[index].share /= 2
-                parts.insert(contentsOf: new.parts(on: axis, share: parts[index].share), at: after ? index + 1 : index)
-                return .stack(own, parts)
+        case .split(let own):
+            return own == id ? ([[id]], true) : nil
+        case .stack(let axis, let parts):
+            for (index, part) in parts.enumerated() {
+                guard var (groups, isOnLine) = part.node.levels(of: id, at: edge) else { continue }
+                if isOnLine, axis != edge.axis {
+                    groups.append(Set(splits))
+                } else if isOnLine {
+                    isOnLine = index == (edge.isTrailing ? parts.count - 1 : 0)
+                }
+                return (groups, isOnLine)
             }
-            return .stack(own, parts.map {
-                SplitTree.Part(node: $0.node.inserting(new, beside: target, on: axis, after: after), share: $0.share)
-            })
+            return nil
         }
     }
 

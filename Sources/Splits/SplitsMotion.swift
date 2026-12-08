@@ -45,9 +45,9 @@ import SwiftUI
     /// The split whose handle shows for a moment, as focus moves to it or its chip flies back into it.
     private(set) var flashed: UUID?
     @ObservationIgnored private var flashing: Task<Void, Never>?
-    /// The glass over the half of a canvas a drop of what's in hand would take, the split it names, and whether it's
-    /// fading into its place as it lands. With Reduce Motion each new place has a new number, so the slab cross-fades
-    /// rather than gliding.
+    /// The glass over what a drop of what's in hand would fill, the split it names, and whether it's fading into its
+    /// place as it lands. With Reduce Motion each new place has a new number, so the slab cross-fades rather than
+    /// gliding.
     private(set) var slab: (id: Int, split: Split, frame: CGRect, isLanding: Bool)?
     @ObservationIgnored private var clock: FrameClock!
 
@@ -197,21 +197,19 @@ import SwiftUI
         }
     }
 
-    /// Fades the slab in over the half of `target`'s canvas a drop on its `edge` would take, with `split`'s icon and
-    /// title, or glides it there from another half. A trackpad ticks at each new half, as a divider's snap does.
-    func showSlab(_ split: Split, onto target: UUID, at edge: SplitTree.Direction) {
-        guard let layout, let frame = layout.tree.frames(in: layout.bounds, spacing: SplitsView.spacing).splits[target]
-        else { return hideSlab() }
-        let half = SplitTree.half(of: SplitsView.belowStrip(frame), toward: edge).insetBy(dx: 6, dy: 6)
-        guard slab?.frame != half || slab?.isLanding == true else { return }
+    /// Fades the slab in over `frame`, what a drop of what's in hand would fill, with `split`'s icon and title, or glides
+    /// it there from where it was. A trackpad ticks at each new place, as a divider's snap does.
+    func showSlab(_ split: Split, over frame: CGRect) {
+        let frame = frame.insetBy(dx: 6, dy: 6)
+        guard slab?.frame != frame || slab?.isLanding == true else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         guard let current = slab, !current.isLanding else {
-            return withAnimation(.easeOut(duration: 0.12)) { slab = ((slab?.id ?? 0) + 1, split, half, false) }
+            return withAnimation(.easeOut(duration: 0.12)) { slab = ((slab?.id ?? 0) + 1, split, frame, false) }
         }
         if Motion.reducesMotion {
-            withAnimation(.easeInOut(duration: 0.15)) { slab = (current.id + 1, split, half, false) }
+            withAnimation(.easeInOut(duration: 0.15)) { slab = (current.id + 1, split, frame, false) }
         } else {
-            withAnimation(Motion.animation(Motion.glide)) { slab?.frame = half }
+            withAnimation(Motion.animation(Motion.glide)) { slab?.frame = frame }
         }
     }
 

@@ -92,10 +92,10 @@ final class WorkspaceTests: AppTestCase {
                 && abs(self.rowY(between: second, and: third) - row) <= 2
         }, "A double-click where dividers meet should even both.")
 
-        // Dropping a split by its handle on another's edge moves it there with the keyboard, and leaves the window
-        // where it is, and a drop in the middle of a canvas puts it back.
+        // Dropping a split by its handle on the inner part of another's edge moves it there with the keyboard, and
+        // leaves the window where it is, and a drop in the middle of a canvas puts it back.
         let target = frame(of: third), placed = window.frame
-        handle(of: first).click(forDuration: 0.2, thenDragTo: point(x: target.maxX - target.width / 10, y: target.midY),
+        handle(of: first).click(forDuration: 0.2, thenDragTo: point(x: target.maxX - target.width / 4, y: target.midY),
                                 withVelocity: .slow, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait {
             let moved = self.frame(of: first), beside = self.frame(of: third)
@@ -112,6 +112,17 @@ final class WorkspaceTests: AppTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         XCTAssertEqual([first, second, third].map { frame(of: $0) }, arranged,
                        "A drop in the middle of a canvas should change nothing.")
+
+        // Nearer the window's edge, the same edge of the split above puts it beside the whole stack, at full height.
+        let above = frame(of: second)
+        handle(of: first).click(forDuration: 0.2, thenDragTo: point(x: above.maxX - 12, y: above.midY),
+                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(wait {
+            let moved = self.frame(of: first)
+            return moved.minX >= self.frame(of: second).maxX && moved.minX >= self.frame(of: third).maxX
+                && abs(moved.minY - self.frame(of: second).minY) <= 2 && abs(moved.maxY - self.frame(of: third).maxY) <= 2
+        }, "The split should take the trailing half of the whole stack.")
+        save("beside-stack")
 
         // ⌘T opens a tab with its own terminal, and ⌘1 comes back to the first with its keyboard where it was.
         app.typeKey("t", modifierFlags: .command)

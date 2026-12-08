@@ -713,7 +713,7 @@ import os
         /// the window, so the run lands the drop past the lift and the slab.
         private func move(_ id: UUID, onto target: UUID, at edge: SplitTree.Direction) -> Bool {
             let tree = window.selectedTab.tree
-            window.selectedTab.move(id, onto: target, at: edge)
+            window.selectedTab.move(id, beside: [target], at: edge)
             return window.selectedTab.tree != tree
         }
 

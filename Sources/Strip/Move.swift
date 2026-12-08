@@ -2,15 +2,16 @@ import AppKit
 import SwiftUI
 
 /// A tab pulled out of its strip, or a split by its handle, which the pointer carries as the chip over every window. A
-/// drop lands it in the strip under the pointer, on the edge of a split under it, in a window of its own off every
-/// window, or anywhere else back where it was, as Esc does.
+/// drop lands it in the strip under the pointer, beside a split or a stack of splits under it, in a window of its own
+/// off every window, or anywhere else back where it was, as Esc does.
 @MainActor final class Move {
     /// Where a drop lands.
     private enum Drop: Equatable {
         /// In the strip of the window with this controller, in the gap it opens.
         case strip(WindowController)
-        /// On the edge of a split in the tab the window with this controller shows, taking half its space.
-        case edge(WindowController, UUID, SplitTree.Direction)
+        /// On the edge of a group of splits in the tab the window with this controller shows, a split or a stack,
+        /// taking half its space, which is `slab`.
+        case edge(WindowController, Set<UUID>, SplitTree.Direction, slab: CGRect)
         /// In a window of its own.
         case window
     }
@@ -61,8 +62,8 @@ import SwiftUI
                 let point = Self.strip(pointer, in: window)
                 if point.y < StripMotion.height {
                     next = .strip(target)
-                } else if let (split, edge) = edge(at: point, in: target) {
-                    next = .edge(target, split, edge)
+                } else if let (group, edge, slab) = drop(at: point, in: target) {
+                    next = .edge(target, group, edge, slab: slab)
                 }
             }
         } else {
@@ -73,8 +74,8 @@ import SwiftUI
         case .strip(let target):
             target.strip.openGap(isPinned: split == nil && tab.isPinned,
                                  at: chip.chipFrame.midX - (target.window?.frame.minX ?? 0))
-        case .edge(let target, let id, let edge):
-            target.motion(of: target.model.selectedTab).showSlab(split ?? tab.focused, onto: id, at: edge)
+        case .edge(let target, _, _, let slab):
+            target.motion(of: target.model.selectedTab).showSlab(split ?? tab.focused, over: slab)
         default:
             break
         }
@@ -105,17 +106,17 @@ import SwiftUI
                 target.strip.sync(width: target.strip.width, landing: target.model.selection)
                 window.makeKeyAndOrderFront(nil)
             }
-        case .edge(let target, let id, let edge):
+        case .edge(let target, let group, let edge, _):
             let over = target.model.selectedTab
-            guard over.tree.contains(id) else { return cancel() }
+            guard group.allSatisfy(over.tree.contains) else { return cancel() }
             isDone = true
             chip.fade()
             target.motion(of: over).landSlab()
             if let split {
                 withAnimation(.easeOut(duration: 0.1)) { source.motion(of: tab).held = nil }
-                Workspace.shared.move(split.id, from: tab, onto: id, at: edge, in: over)
+                Workspace.shared.move(split.id, from: tab, beside: group, at: edge, in: over)
             } else {
-                Workspace.shared.move(tab, from: source.model, onto: id, at: edge, in: over)
+                Workspace.shared.move(tab, from: source.model, beside: group, at: edge, in: over)
             }
             target.window?.makeKeyAndOrderFront(nil)
         case .window:
@@ -160,20 +161,22 @@ import SwiftUI
         switch drop {
         case .strip(let over) where next != drop:
             over.strip.closeGap()
-        case .edge(let over, _, _):
-            if case .edge(over, _, _) = next { return }
+        case .edge(let over, _, _, _):
+            if case .edge(over, _, _, _) = next { return }
             over.motion(of: over.model.selectedTab).hideSlab()
         default:
             break
         }
     }
 
-    /// The edge of a split in the tab a window shows whose third holds a point in its strip, where a drop would put
-    /// what's in hand. A tab can't drop into itself, nor anything into a tab whose split is maximized.
-    private func edge(at point: CGPoint, in target: WindowController) -> (split: UUID, edge: SplitTree.Direction)? {
+    /// Where a drop at a point in a window's strip would put what's in hand, in the tab the window shows: beside a
+    /// group of its splits, on one of its edges, filling the slab. A tab can't drop into itself, nor anything into a
+    /// tab whose split is maximized.
+    private func drop(at point: CGPoint,
+                      in target: WindowController) -> (group: Set<UUID>, edge: SplitTree.Direction, frame: CGRect)? {
         let over = target.model.selectedTab
         guard split != nil || over !== tab, !over.isMaximized, let size = target.motion(of: over).size else { return nil }
-        return SplitsView.edge(for: split.map { SplitTree($0.id) } ?? tab.tree, at: point, in: over.tree,
+        return SplitsView.drop(for: split.map { SplitTree($0.id) } ?? tab.tree, at: point, in: over.tree,
                                bounds: CGRect(origin: .zero, size: size))
     }
 

@@ -105,7 +105,7 @@ struct SplitsMotionTests {
         let motion = SplitsMotion()
         motion.attach(to: window.contentView)
         motion.follow(tab, in: bounds, animated: true)
-        tab.move(bottom.id, onto: acrossColumns ? left.id : top.id, at: acrossColumns ? .down : .up)
+        tab.move(bottom.id, beside: [acrossColumns ? left.id : top.id], at: acrossColumns ? .down : .up)
         motion.follow(tab, in: bounds, animated: true)
 
         let final = tab.tree.frames(in: bounds, spacing: SplitsView.spacing).splits
@@ -124,7 +124,7 @@ struct SplitsMotionTests {
         let motion = SplitsMotion()
         motion.attach(to: window.contentView)
         motion.follow(tab, in: bounds, animated: true)
-        tab.move(second.id, onto: first.id, at: edge)
+        tab.move(second.id, beside: [first.id], at: edge)
         motion.follow(tab, in: bounds, animated: true)
 
         expectTiled(motion)

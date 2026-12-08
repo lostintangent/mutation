@@ -298,17 +298,17 @@ package struct SplitsView: View {
         move.cancel()
     }
 
-    /// The edge of another split whose third of its canvas holds a point, where a drop would put the splits `item`
-    /// arranges, which are a split of the tab or another tab's. An edge counts only if the drop there would change how
-    /// the splits are arranged and would leave no split narrower or shorter than the least a divider leaves it, unless
-    /// it already was.
-    static func edge(for item: SplitTree, at point: CGPoint, in tree: SplitTree,
-                     bounds: CGRect) -> (split: UUID, edge: SplitTree.Direction)? {
+    /// Where a drop at a point would put the splits `item` arranges, which are a split of the tab or another tab's:
+    /// beside the group of splits at the level under the point, on one of its edges, filling `frame`. Another split's
+    /// canvas holds the levels, and a level counts only if the drop there would change how the splits are arranged
+    /// and would leave no split narrower or shorter than the least a divider leaves it, unless it already was.
+    static func drop(for item: SplitTree, at point: CGPoint, in tree: SplitTree,
+                     bounds: CGRect) -> (group: Set<UUID>, edge: SplitTree.Direction, frame: CGRect)? {
         // The canvases tile the tab with no gap between them, so crossing a divider never drops the slab.
-        let tiles = SplitTree.Frames(splits: tree.frames(in: bounds, spacing: 0).splits.mapValues(belowStrip))
-        guard let under = tiles.edge(at: point), !item.contains(under.split), let edge = under.edge else { return nil }
+        let tiles = tree.frames(in: bounds, spacing: 0).splits.filter { !item.contains($0.key) }.mapValues(belowStrip)
+        guard let (group, edge) = tree.level(at: point, in: tiles) else { return nil }
         var moved = tree
-        moved.move(item, onto: under.split, at: edge)
+        moved.move(item, beside: group, at: edge)
         guard !moved.isArranged(like: tree) else { return nil }
         let before = tree.frames(in: bounds, spacing: spacing).splits.mapValues(belowStrip)
         let after = moved.frames(in: bounds, spacing: spacing).splits.mapValues(belowStrip)
@@ -318,7 +318,8 @@ package struct SplitsView: View {
             return frame.width < minimum(on: .horizontal) && frame.width < old.width - 1
                 || frame.height < minimum(on: .vertical) && frame.height < old.height - 1
         }
-        return shrinks ? nil : (under.split, edge)
+        guard !shrinks else { return nil }
+        return (group, edge, item.splits.compactMap { after[$0] }.reduce(CGRect.null) { $0.union($1) })
     }
 
     /// The point between canvases along a divider, beside each terminal before it, which fills it. `along` is where
