@@ -58,7 +58,7 @@ struct SplitsMotionTests {
         #expect(motion.canvases.map(\.id) == [first.id])
     }
 
-    @Test func aColumnGrowingAcrossTwoClosingSplitsLeavesNoGap() {
+    @Test(arguments: [false, true]) func aColumnGrowingAcrossTwoClosingSplitsLeavesNoGap(aFrameApart: Bool) {
         let left = Self.split(), top = Self.split(), bottom = Self.split(), right = Self.split()
         let tab = Tab(left)
         tab.insert(top, beside: left.id, on: .horizontal)
@@ -69,6 +69,7 @@ struct SplitsMotionTests {
         motion.follow(tab, in: bounds, animated: true)
         _ = tab.remove(top.id)
         motion.follow(tab, in: bounds, animated: true)
+        if aFrameApart { _ = motion.step(1.0 / 60) }
         _ = tab.remove(bottom.id)
         motion.follow(tab, in: bounds, animated: true)
 

@@ -167,10 +167,12 @@ import SwiftUI
     /// neighbor trims it only where it spans what's left of the canvas along that side, give or take a point, so one
     /// that grows across from beside it trims nothing above or below it. Each trims from where the others have
     /// reached, so one that follows another through the canvas, as a moved split's old neighbor follows it, trims past
-    /// it, and one that grows in from a side another has trimmed, as when a split moves across the axis, trims too.
+    /// it, and one that grows in from a side another has trimmed, as when a split moves across the axis, trims too. A
+    /// closing canvas drawn over it trims it as well, as one that closes partway through growing over it does.
     package func uncovered(_ canvas: Canvas) -> CGRect {
         let frame = canvas.frame.value
-        let neighbors = canvases.filter { !$0.isClosing }.map(\.frame.value)
+        let index = canvases.firstIndex { $0.id == canvas.id } ?? canvases.endIndex
+        let neighbors = canvases.indices.filter { !canvases[$0].isClosing || $0 > index }.map { canvases[$0].frame.value }
         var minX = frame.minX, maxX = frame.maxX, minY = frame.minY, maxY = frame.maxY
         var before: (CGFloat, CGFloat, CGFloat, CGFloat)
         repeat {
