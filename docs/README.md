@@ -56,7 +56,7 @@ Version one is everything the workflows need to be a daily driver, and nothing t
 
 Adding, arranging and closing tabs is where people feel a terminal most, so it gets the most care. [The design](design.md) specifies every motion.
 
-- **Adding.** A new tab grows into place from where it was asked for, and its neighbors make room for it. A tab opened from a link or a dev server's address lands beside the tab that opened it.
+- **Adding.** A new tab grows into place from where it was asked for, and its neighbors make room for it. A tab opened from a link or a dev server's address lands beside the tab that opened it. Tabs keep one width, and a row of more than the window holds scrolls, with the selected tab always in view.
 - **Arranging.** Dragging a tab lifts it, and its neighbors slide aside as it passes. Drop it in another window, drag it out to make a window of its own, or drop it on a tab's edge to split that tab. Splits move the same way by a handle, and a terminal keeps running through every move.
 - **Closing.** A closing tab shrinks away and its neighbors close the gap, without the strip jumping under the pointer, so closing several in a row hits each in turn. ⇧⌘T brings back the last closed tab. A closed terminal keeps running for a short while, so bringing it back returns it as it was, not a fresh one.
 - **Color.** Each tab takes a subtle tint in one of the theme's hues, drawn from its project, the nearest folder above it with a `.git`, so a project's tabs read as a group. Tab Color sets one by hand. A tab in the background shows quiet activity when output arrives, and a stronger mark when a command that ran for 10 s or more finishes, when a command fails or when the bell rings.
