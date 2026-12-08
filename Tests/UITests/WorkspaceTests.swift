@@ -143,16 +143,14 @@ final class WorkspaceTests: AppTestCase {
         XCTAssertTrue(splitDown.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(window.buttons["Maximize Split"].exists, "A tab of one split has nothing to maximize.")
         save("handle")
-        point(x: single.minX + 80, y: single.minY + 20).hover()
-        splitDown.click()
+        press(splitDown, reachingFrom: point(x: single.minX + 80, y: single.minY + 20))
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, "Split Down in the handle should split the tab.")
         let lower = try XCTUnwrap(visibleTerminals().map(\.frame).max { $0.minY < $1.minY })
         point(x: lower.minX + 60, y: lower.minY + 20).hover()
         let close = window.buttons["Close Split"]
         XCTAssertTrue(wait { close.exists && close.isHittable }, app.debugDescription)
         save("handle-below")
-        point(x: lower.minX + 80, y: lower.minY + 20).hover()
-        close.click()
+        press(close, reachingFrom: point(x: lower.minX + 80, y: lower.minY + 20))
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 && self.terminal(tab) != nil },
                       "Close Split in the handle should close its own split.")
         app.typeKey("1", modifierFlags: .command)
@@ -234,6 +232,16 @@ final class WorkspaceTests: AppTestCase {
         let close = app.windows.firstMatch.buttons["Close Split"]
         XCTAssertTrue(wait { close.exists && close.isHittable }, "The handle should show. \(app.debugDescription)")
         return grip
+    }
+
+    /// Shows a split's handle with the pointer at `reach`, then rests the pointer on one of its buttons until it shows
+    /// there and presses it. A press that comes before the handle knows the pointer is on it goes to the terminal.
+    private func press(_ button: XCUIElement, reachingFrom reach: XCUICoordinate) {
+        reach.hover()
+        XCTAssertTrue(wait { button.exists && button.isHittable }, "The handle should show. \(app.debugDescription)")
+        button.hover()
+        XCTAssertTrue(wait { button.exists && button.isHittable }, "The handle should show. \(app.debugDescription)")
+        button.click()
     }
 
     private func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
