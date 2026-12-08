@@ -187,12 +187,13 @@ final class StripTests: AppTestCase {
         save("split-off", of: XCUIScreen.main)
 
         // Its tab, dropped on the leading edge of the first window's tab beside it, joins that tab, and its emptied
-        // window closes.
+        // window closes. The drag starts on the tab's title, since a window as narrow as the split narrows its tab.
         let leading = own.midX > home.midX
-        at(own.minX + 160, own.minY + 26).click(forDuration: 0.3,
-                                                thenDragTo: at(leading ? home.minX + 30 : home.maxX - 30,
-                                                               home.minY + 150),
-                                                withVelocity: 600, thenHoldForDuration: 0.3)
+        let title = try XCTUnwrap(app.windows.allElementsBoundByIndex.first { $0.frame == own }?.staticTexts.firstMatch,
+                                  app.debugDescription).frame
+        at(title.midX, title.midY).click(forDuration: 0.3,
+                                         thenDragTo: at(leading ? home.minX + 30 : home.maxX - 30, home.minY + 150),
+                                         withVelocity: 600, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait { self.app.windows.count == 1 }, "The emptied window should close. \(app.debugDescription)")
         XCTAssertTrue(wait { joins(trailing: !leading) },
                       "The tab should join the first window's on its \(leading ? "leading" : "trailing") edge.")
