@@ -17,7 +17,7 @@ import SwiftUI
     static let tabsX = capsuleX + inset
     static let tabsY = capsuleY + inset
     static let tabHeight: CGFloat = 28
-    static let tabWidth: CGFloat = 160
+    static let tabWidth: CGFloat = 150
     static let leastTabWidth: CGFloat = 72
     /// The least width of a tab that shows its shortcut, which leaves its title room to read.
     static let shortcutWidth: CGFloat = 120
