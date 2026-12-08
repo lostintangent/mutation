@@ -469,6 +469,21 @@ An update never interrupts. The app looks at Mutation's releases when it opens a
 | Check for Updates | The system's alert says what it found: "Mutation is up to date", with the version, or that a newer one is downloading and installs when you quit |
 | What's New, in the Help menu | Opens the release's notes in a web tab |
 
+## The icon
+
+**The icon is the wood thrush of Mutation's mark, in Liquid Glass.** Three wings fan out behind it in russet, copper and gold, a mutation of thrushes in flight, and the prompt's white chevron sits on the front wing. The body is gold, with a cream breast, dark spots and an eye ring.
+
+![Mutation's icon in each of macOS's looks, at 400, 128 and 32 pt. In Default and Dark the thrush is in its own colors on forest green, darker in Dark. In Clear Light and Clear Dark it's frosted glass, and in Tinted Light and Tinted Dark it takes the tint, its three wings still separate panes.](icon.png)
+
+| Part | How it's made |
+| --- | --- |
+| The layers | Four groups of glass, back to front: the back wing, the middle wing, the body and the front wing. Each wing is a whole wing, so macOS lights its edge and casts its shadow on the one behind. The body's group holds the tail, the body, the breast, the spots, the beak and the eye, lit as one piece. The chevron is a layer of the front wing's group with its own lit edge. |
+| The ground | Forest green, `#21503F` to `#0E2A22` from top to bottom, and `#173A2E` to `#07140F` in Dark. It's the understory a wood thrush sings from, the complement of the bird's golds, and dark, as a terminal is. |
+| The colors | The mark's, with the tail and the beak a lighter brown, `#7C6652` and `#8A7460`, so they hold against the green |
+| Small sizes | At 32 pt the spots read as speckle and the chevron still shows. At 16 pt it's a gold and cream bird on green. |
+
+`Bundle/Mutation.icon` holds the groups in `icon.json` and each layer as an SVG on Icon Composer's 1024 pt canvas, and the build compiles it with `actool`. The board is drawn by Icon Composer's own renderer.
+
 ## Finder and the Dock
 
 | From | What happens |
