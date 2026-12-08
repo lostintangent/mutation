@@ -5,6 +5,10 @@ import WebKit
 
 /// A web split's page: WebKit's view of it, the address it was last asked for, and what it shows when that address
 /// doesn't load. WebKit forgets an address that never loaded, so the page keeps it to retry, show and save.
+///
+/// The view is WebKit's AppKit `WKWebView` rather than SwiftUI's `WebView`, because a `WebPage` can't do what a
+/// browser's tab needs: open a window a page asks for, such as a sign-in or a link into a new tab, save a download where
+/// the person keeps them, or say whether a page plays sound and mute it.
 @MainActor @Observable package final class Page: NSObject {
     enum Problem: Equatable {
         /// A local address whose server isn't up yet, which loads the moment it answers.
@@ -269,9 +273,10 @@ import WebKit
     }
 
     /// Paints the web view's own background, which shows wherever the page paints nothing, in the page's color. Above
-    /// a page at its top, under the strip, that's the row. WebKit offers no public way to set it, so this is one of the
-    /// app's two private calls, which docs/README.md names. On a macOS without it, the row shows WebKit's own gray or
-    /// white, and the page capture test fails on it.
+    /// a page at its top, under the strip, that's the row. SwiftUI's `WebView` hides that background publicly with
+    /// `webViewContentBackground(.hidden)`, but a `WKWebView` offers no public way to set it, so this is one of the app's
+    /// private calls, which docs/README.md names. On a macOS without it, the row shows WebKit's own gray or white, and
+    /// the page capture test fails on it.
     private func paintBehindPage() {
         let setBackgroundColor = Selector(("_setBackgroundColor:"))
         guard view.responds(to: setBackgroundColor) else { return }
@@ -482,6 +487,11 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     /// Shows a page's alert, confirmation or question in the system's alert as a sheet on its window, headed by the site
     /// that asks, as browsers do. Returns nil at once for a page that isn't showing, so a tab behind another never takes
     /// the window, and the page hears OK for an alert and Cancel otherwise.
+    ///
+    /// It's AppKit's alert, and the open panel above is AppKit's too, rather than SwiftUI's `alert` and `fileImporter`,
+    /// because WebKit asks with a call that waits for its answer, which an AppKit sheet gives back in place. SwiftUI's
+    /// would need the question kept as the page's state and its answer carried back to WebKit, and a sign-in's sheet,
+    /// which holds the page's web view alone, would need a SwiftUI view of its own to show them.
     private func ask(_ message: String, from frame: WKFrameInfo, buttons: [String],
                      field: NSTextField? = nil) async -> NSApplication.ModalResponse? {
         guard let window = showingWindow else { return nil }
