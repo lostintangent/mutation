@@ -62,6 +62,12 @@ import WebKit
     private(set) var icon: NSImage?
     private(set) var title = ""
     private(set) var isLoading = false
+    /// Whether the page has shown nothing yet, as an empty web tab hasn't. The canvas a terminal has covers it until its
+    /// first page's color is read, once that page has drawn or finished loading, so the page and its row come in
+    /// together, and the white WebKit shows before a view's first page never does.
+    private(set) var isEmpty = true
+    /// Whether a page has committed, so the next read of its color shows it.
+    @ObservationIgnored private var hasCommitted = false
     /// How far along the page's load is, from 0 to 1.
     private(set) var progress = 0.0
     private(set) var canGoBack = false
@@ -159,16 +165,14 @@ import WebKit
         }
         address = url
         problem = nil
-        if url == Self.blank {
-            // A blank page follows the Mac between Dark and Light.
-            view.loadHTMLString("<meta name=color-scheme content='light dark'>", baseURL: nil)
-        } else {
-            view.load(URLRequest(url: url))
-        }
+        // An empty web tab loads nothing, and shows the canvas until a page is asked for.
+        guard url != Self.blank else { return }
+        view.load(URLRequest(url: url))
     }
 
     /// Loads the address again, as waiting does until its server answers.
     func retry() {
+        guard address != Self.blank else { return }
         view.load(URLRequest(url: address))
     }
 
@@ -250,6 +254,7 @@ import WebKit
     /// at its top edge, so a page whose color is on an inner element or a sticky header shows it, else WebKit's own
     /// pick. A color in a form this doesn't read is left to WebKit.
     private func matchUnderPage() {
+        let shows = hasCommitted
         Task { [view] in
             let backgrounds = try? await view.callAsyncJavaScript("""
                 const colors = []
@@ -259,6 +264,7 @@ import WebKit
                 """, contentWorld: .defaultClient) as? [String]
             let edge = (backgrounds ?? []).first { !Self.isTransparent($0) }.flatMap(Self.color)
             background = view.themeColor ?? edge ?? view.underPageBackgroundColor
+            if shows { isEmpty = false }
         }
     }
 
@@ -385,6 +391,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
             address = url
         }
         problem = nil
+        hasCommitted = true
     }
 
     package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -410,6 +417,8 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
                          for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let page = Page(view: WebView(frame: .zero, configuration: configuration),
                         address: navigationAction.request.url ?? Self.blank)
+        // A window opened on no address is one its opener writes into, so it shows as WebKit draws it.
+        if page.address == Self.blank { page.isEmpty = false }
         // A window a sign-in opens goes beside the page the sign-in is for, since a sheet holds only one.
         let sheet = webView.window as? Sheet
         if sheet == nil, let width = windowFeatures.width?.doubleValue, let height = windowFeatures.height?.doubleValue,
@@ -532,8 +541,9 @@ extension Split {
     }
 }
 
-/// A page with the swipe back and forward and the find bar, and over it the glass canvas while its local server isn't
-/// up yet, which tries again until it answers, or after another failure, with its reason and Try Again.
+/// A page with the swipe back and forward and the find bar, and over it the glass canvas until its first page shows,
+/// which then fades out, or while its local server isn't up yet, which tries again until it answers, or after another
+/// failure, with its reason and Try Again.
 struct PageView: View {
     @Bindable var page: Page
     /// How far the strip reaches down over the page, which is nothing unless the page's split is at the window's top.
@@ -547,9 +557,14 @@ struct PageView: View {
                 strip = $0
             }
             .overlay {
-                if let problem = page.problem { notice(for: problem) }
+                if let problem = page.problem {
+                    notice(for: problem)
+                } else if page.isEmpty {
+                    EmptyCanvas()
+                }
             }
             .animation(.easeOut(duration: 0.15), value: page.problem)
+            .animation(.easeOut(duration: 0.15), value: page.isEmpty)
             .task(id: page.problem == .waiting ? page.address : nil) {
                 var tries = 0
                 while page.problem == .waiting {
