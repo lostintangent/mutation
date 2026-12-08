@@ -173,7 +173,7 @@ The 40 pt is the row's least gap, which always drags the window and zooms it on 
 
 1. The empty row closes to 8 pt.
 2. The host shortens, fading out at its end. In a tab of several splits, Maximize and Close leave once it's down to 60 pt. When the capsule is down to 200 pt the host goes, leaving back, forward, the page's icon and reload, 132 pt, so a page can always go back, open its address in the field and move by its icon.
-3. Last, the tabs' capsule gives up the rest, pinned tabs included. At the window's least width, 420 pt, a window that holds a page shows 32 pt of the selected tab.
+3. Last, the tabs' capsule gives up the rest, pinned tabs included, and once it's narrower than the selected tab it keeps that tab's leading end, so its icon shows. At the window's least width, 420 pt, a window that holds a page shows the selected tab's leading 32 pt.
 
 ## Tabs in motion
 
