@@ -134,7 +134,7 @@ package struct SplitTree: Equatable, Codable, Sendable {
 
     /// Moves a split onto the edge of a group of splits, a split or a stack, where it takes half the group's space, as
     /// dropping it there by its handle does.
-    mutating func move(_ id: UUID, beside group: Set<UUID>, at edge: Direction) {
+    package mutating func move(_ id: UUID, beside group: Set<UUID>, at edge: Direction) {
         guard contains(id) else { return }
         move(SplitTree(id), beside: group, at: edge)
     }

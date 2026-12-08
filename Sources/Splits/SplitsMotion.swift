@@ -48,7 +48,7 @@ import SwiftUI
     /// The glass over what a drop of what's in hand would fill, the split it names, and whether it's fading into its
     /// place as it lands. With Reduce Motion each new place has a new number, so the slab cross-fades rather than
     /// gliding.
-    private(set) var slab: (id: Int, split: Split, frame: CGRect, isLanding: Bool)?
+    package private(set) var slab: (id: Int, split: Split, frame: CGRect, isLanding: Bool)?
     @ObservationIgnored private var clock: FrameClock!
 
     init() {

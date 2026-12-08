@@ -4,7 +4,7 @@ import SwiftUI
 /// A tab pulled out of its strip, or a split by its handle, which the pointer carries as the chip over every window. A
 /// drop lands it in the strip under the pointer, beside a split or a stack of splits under it, in a window of its own
 /// off every window, or anywhere else back where it was, as Esc does.
-@MainActor final class Move {
+@MainActor package final class Move {
     /// Where a drop lands.
     private enum Drop: Equatable {
         /// In the strip of the window with this controller, in the gap it opens.
@@ -44,7 +44,7 @@ import SwiftUI
     }
 
     /// Takes a split in hand by its handle.
-    convenience init(_ split: Split, of tab: Tab, from source: WindowController) {
+    package convenience init(_ split: Split, of tab: Tab, from source: WindowController) {
         self.init(tab, split: split, from: source)
         chip.pickUp(tab, split: split, at: NSEvent.mouseLocation)
         withAnimation(Motion.animation(Motion.lift)) { source.motion(of: tab).held = split.id }
@@ -52,7 +52,7 @@ import SwiftUI
 
     /// Carries the chip to a point on the screen, and shows what a drop there would do: a gap in the strip under it, a
     /// slab over the edge of a split, or the small window off every window.
-    func drag(to pointer: CGPoint) {
+    package func drag(to pointer: CGPoint) {
         guard !isDone else { return }
         let window = windows.first { $0.isVisible && $0.frame.contains(pointer) }
         chip.move(to: pointer, offWindows: window == nil)
@@ -83,7 +83,7 @@ import SwiftUI
     }
 
     /// Lands what's in hand where the pointer let it go.
-    func end() {
+    package func end() {
         guard !isDone else { return }
         switch drop {
         case .strip(let target) where target === source && split == nil:

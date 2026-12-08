@@ -323,16 +323,12 @@ import os
                 // Each move twice, so the tab ends as it began: the bottom of the stack onto its top, then onto the
                 // bottom of the split beside the stack.
                 for _ in 0..<2 {
-                    await self.play("Move within column") {
-                        let stack = self.stack
-                        return self.move(stack.splits[1], onto: stack.splits[0], at: .up)
-                    }
+                    let stack = self.stack
+                    await self.move(stack.splits[1], onto: stack.splits[0], at: .up, as: "Move within column")
                 }
                 for _ in 0..<2 {
-                    await self.play("Move across columns") {
-                        let stack = self.stack
-                        return self.move(stack.splits[1], onto: stack.beside, at: .down)
-                    }
+                    let stack = self.stack
+                    await self.move(stack.splits[1], onto: stack.beside, at: .down, as: "Move across columns")
                 }
                 for _ in 0..<2 {
                     await self.play("Maximize") {
@@ -709,12 +705,54 @@ import os
             return (splits.map(\.key).filter { $0 != beside }, beside)
         }
 
-        /// Moves a split onto a target's edge, as dropping it there does. SwiftUI's gestures don't follow events sent to
-        /// the window, so the run lands the drop past the lift and the slab.
-        private func move(_ id: UUID, onto target: UUID, at edge: SplitTree.Direction) -> Bool {
-            let tree = window.selectedTab.tree
-            window.selectedTab.move(id, beside: [target], at: edge)
-            return window.selectedTab.tree != tree
+        /// Moves a split onto a target's edge by its handle, as a person does. Pick up split lifts it and carries the
+        /// chip, a step on each frame, into the target's third nearest the edge until the slab shows there, and the
+        /// moment named `name` lets go, which lands the slab and the split together. SwiftUI's gestures don't follow
+        /// events sent to the window, so the run drives the move the way the handle's drag does.
+        private func move(_ id: UUID, onto target: UUID, at edge: SplitTree.Direction, as name: String) async {
+            let tab = window.selectedTab
+            guard let controller = workspace.controller(of: window), let split = tab.splits[id],
+                  let from = frames.splits[id]
+            else { return failures.append("\(clockFormat.string(from: .now)) \(name)") }
+            var landed = tab.tree
+            landed.move(id, beside: [target], at: edge)
+            let start = screen(center(of: from)), end = screen(point(nearest: edge, of: target))
+            await play("Pick up split") {
+                let move = Move(split, of: tab, from: controller)
+                controller.move = move
+                await self.follow(over: 0.3) { progress in
+                    move.drag(to: CGPoint(x: start.x + (end.x - start.x) * progress,
+                                          y: start.y + (end.y - start.y) * progress))
+                }
+                return controller.motion(of: tab).slab?.isLanding == false
+            }
+            await play(name) {
+                guard let move = controller.move else { return false }
+                controller.move = nil
+                move.end()
+                return tab.tree == landed
+            }
+        }
+
+        /// The point in a split's third nearest its edge, below the strip, where a drop lands beside the split alone,
+        /// since each third holds its edge's levels with the largest nearest the line. A drop measures the splits with
+        /// no gap between them, so the run does too.
+        private func point(nearest edge: SplitTree.Direction, of id: UUID) -> CGPoint {
+            let bounds = nsWindow.contentView?.bounds ?? .zero
+            let frame = window.selectedTab.tree.frames(in: bounds, spacing: 0).splits[id] ?? .zero
+            let tile = frame.divided(atDistance: max(0, StripMotion.height - frame.minY), from: .minYEdge).remainder
+            let depth = 0.3
+            switch edge {
+            case .left: return CGPoint(x: tile.minX + tile.width * depth, y: tile.midY)
+            case .right: return CGPoint(x: tile.maxX - tile.width * depth, y: tile.midY)
+            case .up: return CGPoint(x: tile.midX, y: tile.minY + tile.height * depth)
+            case .down: return CGPoint(x: tile.midX, y: tile.maxY - tile.height * depth)
+            }
+        }
+
+        /// A point in the strip's coordinates, which run down from the window's top-left, on the screen.
+        private func screen(_ point: CGPoint) -> CGPoint {
+            nsWindow.convertPoint(toScreen: CGPoint(x: point.x, y: nsWindow.frame.height - point.y))
         }
 
         /// Drags the tab's divider by `distance`, a step on each frame, as its drag does. SwiftUI's gestures don't follow

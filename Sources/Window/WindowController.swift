@@ -22,7 +22,7 @@ import SwiftUI
     private(set) static var lastInput: TimeInterval = 0
     /// What a drag that started in the window holds, which Esc puts back instead of reaching the terminal. It stays
     /// until the drag ends, so the rest of a drag Esc ended does nothing.
-    var move: Move?
+    package var move: Move?
     private var markers: [UUID: Weak] = [:]
     private var monitor: Any?
     private var pendingFocus: UUID?

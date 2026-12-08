@@ -14,7 +14,7 @@ scripts/bench.sh -- --each 60
 - The palette opening, two letters typed into it, and Esc closing it, then opening again with each letter timed on its own.
 - Close several by clicking three times on one spot as each tab's close button slides under it, the tabs growing back, and Reopen three times.
 - Pin and Unpin.
-- Split, a divider drag, Even, a second Split and a corner drag, moving a split within its column and across columns and back, Maximize and restore, and Close split twice.
+- Split, a divider drag, Even, a second Split and a corner drag, picking a split up by its handle and dropping it on an edge within its column and across columns and back, Maximize and restore, and Close split twice.
 - Resize the window 320 pt narrower and back over 1.6 s, inside a live resize as dragging its edge makes one.
 - Summon the quick terminal with its hotkey and dismiss it, first cold, which starts its terminal and makes its sheet, then into the sheet already made.
 
