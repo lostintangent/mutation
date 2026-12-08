@@ -3,8 +3,8 @@ import XCTest
 
 /// Takes Mutation's strip through a progress ring, New Tab's click, chevron and secondary click, a tab that closes
 /// as its terminal's program ends, the location field over other tabs, opening a folder and running commands, a tab
-/// torn off into a window of its own and dropped back, tabs and splits dropped on edges and off every window, and a tab
-/// renamed in place.
+/// torn off into a window of its own and dropped back, tabs and splits dropped on edges and off every window, a row of
+/// more tabs than the window holds, and a tab renamed in place.
 final class StripTests: AppTestCase {
 
     func testNewTabAndTheLocationField() throws {
@@ -200,6 +200,63 @@ final class StripTests: AppTestCase {
         XCTAssertTrue(wait { joins(trailing: !leading) },
                       "The tab should join the first window's on its \(leading ? "leading" : "trailing") edge.")
         save("tab-on-other-window")
+    }
+
+    /// A row of more tabs than the window holds scrolls beside its pinned tab, fading where it runs past an end, and
+    /// keeps New Tab and the trailing end in the window down to its least width. A tab held at the row's faded end
+    /// scrolls it to the end.
+    func testAFullRow() throws {
+        try launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let newTab = window.buttons["New Tab"]
+        XCTAssertTrue(newTab.waitForExistence(timeout: 10), app.debugDescription)
+        let strip = window.coordinate(withNormalizedOffset: .zero)
+        let pinned = run("echo pinned")
+        strip.withOffset(CGVector(dx: 160, dy: 26)).rightClick()
+        try XCTUnwrap(shown("Pin Tab"), app.debugDescription).click()
+        app.typeKey("t", modifierFlags: .command)
+        let held = run("echo held", notIn: [pinned])
+        open("localhost:8999")
+        XCTAssertTrue(window.staticTexts["Waiting for localhost:8999"].waitForExistence(timeout: 20),
+                      app.debugDescription)
+        for _ in 0..<9 { app.typeKey("t", modifierFlags: .command) }
+        run("echo last", notIn: [pinned, held])
+        let inWindow = { newTab.frame.minX > window.frame.minX && newTab.frame.maxX < window.frame.maxX }
+        XCTAssertTrue(inWindow(), "New Tab should stay in the window. \(newTab.frame) in \(window.frame)")
+        save("row-at-end")
+
+        // ⌘2 scrolls the row back to the first tab after the pinned one, and ⌘6 to one between two fades.
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(wait { self.terminal(held) != nil }, app.debugDescription)
+        save("row-at-start")
+        app.typeKey("6", modifierFlags: .command)
+        save("row-in-middle")
+
+        // Held at the row's faded end, a tab scrolls the row to the end and lands last, where ⌘9 finds it.
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(wait { self.terminal(held) != nil }, app.debugDescription)
+        let end = newTab.frame.minX - window.frame.minX - 48
+        strip.withOffset(CGVector(dx: 210, dy: 26)).click(forDuration: 0.3,
+                                                         thenDragTo: strip.withOffset(CGVector(dx: end, dy: 26)),
+                                                         withVelocity: 600, thenHoldForDuration: 3)
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(wait { self.terminal(pinned) != nil }, app.debugDescription)
+        app.typeKey("9", modifierFlags: .command)
+        XCTAssertTrue(wait { self.terminal(held) != nil }, "The held tab should land last. \(app.debugDescription)")
+        save("held-to-end")
+
+        // Down to the window's least width, New Tab and the trailing end stay in the window.
+        for width: CGFloat in [696, 528, 420] {
+            let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: 2, dy: 0))
+            edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: width - window.frame.width, dy: 0)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(wait { abs(window.frame.width - width) <= 2 },
+                          "The window should narrow to \(width), not \(window.frame.width).")
+            XCTAssertTrue(inWindow(), "New Tab should stay in the window. \(newTab.frame) in \(window.frame)")
+            save("row-\(Int(width))")
+        }
     }
 
     /// A double-click on the selected tab's title turns it into a field with the title selected, so typing replaces
