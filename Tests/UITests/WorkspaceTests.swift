@@ -78,6 +78,17 @@ final class WorkspaceTests: AppTestCase {
         divider(after: frame(of: first)).doubleClick()
         XCTAssertTrue(wait { abs(self.frame(of: first).width - self.frame(of: second).width) <= 2 },
                       "A double-click should even the divider.")
+        // ⌃⌘→ gives the focused split one column more, which takes less than a column's width of the divider, and
+        // VoiceOver reads the divider as a stepper with the columns on each side.
+        let stepper = window.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Divider' AND value CONTAINS 'columns left'")).firstMatch
+        func columnsLeft() -> Int? { (stepper.value as? String)?.split(separator: " ").first.flatMap { Int($0) } }
+        let even = frame(of: first).width, columns = try XCTUnwrap(columnsLeft(), app.debugDescription)
+        app.typeKey(.rightArrow, modifierFlags: [.command, .control])
+        XCTAssertTrue(wait { (1...10).contains(self.frame(of: first).width - even) && columnsLeft() == columns + 1 },
+                      "⌃⌘→ should move the divider a column. \(even) pt and \(columns) columns became "
+                          + "\(frame(of: first).width) pt and \(stepper.value ?? "no value")")
+        save("stepped")
 
         // Where the right column's divider meets the middle one, a drag moves both and a double-click evens both.
         let width = frame(of: first).width, row = rowY(between: second, and: third)

@@ -179,6 +179,18 @@ struct WorkspaceCommands: Commands {
             Button("Focus Split Down", systemImage: Symbol.focusDown) { focus(.down) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 .disabled(!shown.neighbors.contains(.down))
+            Button("Move Divider Left", systemImage: Symbol.moveDividerLeft) { moveDivider(.left) }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .control])
+                .disabled(!shown.dividers.contains(.left))
+            Button("Move Divider Right", systemImage: Symbol.moveDividerRight) { moveDivider(.right) }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .control])
+                .disabled(!shown.dividers.contains(.right))
+            Button("Move Divider Up", systemImage: Symbol.moveDividerUp) { moveDivider(.up) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
+                .disabled(!shown.dividers.contains(.up))
+            Button("Move Divider Down", systemImage: Symbol.moveDividerDown) { moveDivider(.down) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
+                .disabled(!shown.dividers.contains(.down))
             Button(shown.isMaximized ? "Restore Split" : "Maximize Split",
                    systemImage: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
                 maximize()
@@ -264,6 +276,19 @@ struct WorkspaceCommands: Commands {
     private func focus(_ direction: SplitTree.Direction) {
         if let tab = window?.selectedTab, let next = neighbor(direction) { tab.focus = next }
     }
+
+    /// The divider of the focused split that ⌃⌘ and an arrow move, which a zoomed split covers.
+    private func divider(_ direction: SplitTree.Direction) -> SplitTree.Divider? {
+        guard let tab = window?.selectedTab, !tab.isMaximized else { return nil }
+        return tab.tree.divider(of: tab.focus, toward: direction)
+    }
+
+    /// Moves a divider of the focused split one of its columns or rows toward `direction`.
+    private func moveDivider(_ direction: SplitTree.Direction) {
+        guard let window, let divider = divider(direction) else { return }
+        let tab = window.selectedTab
+        workspace.controller(of: window)?.step(divider, of: tab, resizing: tab.focus, toward: direction)
+    }
 }
 
 /// What the menus show of the window in front and its tab, so the menu bar rebuilds only when what it shows changes.
@@ -273,8 +298,10 @@ struct MenuState: Equatable {
     var hasOtherTabs = false
     var canRename = false
     var isMuted = false
-    /// The directions from the focused split that have a split to focus.
+    /// The directions from the focused split that have a split to focus, and those with a divider to move, which a
+    /// maximized split covers.
     var neighbors: Set<SplitTree.Direction> = []
+    var dividers: Set<SplitTree.Direction> = []
     var isMaximized = false
     var canMaximize = false
     /// Whether the keyboard is in a terminal, the quick terminal's or the focused split, and that terminal's zoom.
@@ -301,7 +328,9 @@ struct MenuState: Equatable {
         hasOtherTabs = window.tabs.count > 1
         canRename = !tab.isPinned
         isMuted = tab.isMuted
-        neighbors = Set([.left, .right, .up, .down].filter { tab.tree.neighbor(of: tab.focus, toward: $0) != nil })
+        let directions: [SplitTree.Direction] = [.left, .right, .up, .down]
+        neighbors = Set(directions.filter { tab.tree.neighbor(of: tab.focus, toward: $0) != nil })
+        if !tab.isMaximized { dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil }) }
         isMaximized = tab.isMaximized
         canMaximize = tab.splits.count > 1
         if !isQuickShown { page = focused.page }
