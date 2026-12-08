@@ -8,7 +8,7 @@ import Thrush
 @MainActor struct TerminalSettingsTests {
     @Test func theFamilyPickerListsOnlyMonospacedFontsWithLetters() throws {
         let symbols = URL(filePath: #filePath).deletingLastPathComponent()
-            .appending(path: "../../Resources/Fonts/SymbolsNerdFontMono-Regular.ttf").standardizedFileURL
+            .appending(path: "../../Bundle/Resources/Fonts/SymbolsNerdFontMono-Regular.ttf").standardizedFileURL
         CTFontManagerRegisterFontsForURL(symbols as CFURL, .process, nil)
         defer { CTFontManagerUnregisterFontsForURL(symbols as CFURL, .process, nil) }
 

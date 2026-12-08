@@ -91,7 +91,7 @@ extension Theme {
     static let thrush = Theme("Thrush", dark: .dark, light: .light,
                               backing: (dark: rgb(0x1d2934), light: rgb(0xe8eef1)))
 
-    // The gallery's, in their authors' colors. Resources/Themes names the source of each and holds its license.
+    // The gallery's, in their authors' colors. Bundle/Resources/Themes names the source of each and holds its license.
 
     /// Mocha and Latte, from Catppuccin's port for Ghostty.
     static let catppuccin = Theme("Catppuccin",

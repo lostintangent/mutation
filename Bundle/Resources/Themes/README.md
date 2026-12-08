@@ -1,6 +1,6 @@
 # Themes
 
-Thrush's own light and dark themes are in the library. The gallery's other themes are in `App/Sources/ThrushApp/Design/Theme.swift`, in their authors' colors, read from the files below at the commits named. Glass's rule deepens any ink the window's glass would cost contrast as a theme loads, and Reduce Transparency and Increase Contrast draw the originals.
+Thrush's own light and dark themes are in the library. The gallery's other themes are in `Sources/Design/Theme.swift`, in their authors' colors, read from the files below at the commits named. Glass's rule deepens any ink the window's glass would cost contrast as a theme loads, and Reduce Transparency and Increase Contrast draw the originals.
 
 | Theme | Colors from | License |
 | --- | --- | --- |

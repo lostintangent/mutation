@@ -7,10 +7,11 @@ let package = Package(
     platforms: [.macOS("27.0")],
     dependencies: [.package(url: "https://github.com/lostintangent/thrush.git", branch: "main")],
     targets: [
+        // The app is everything in Sources but Main, the executable's own folder.
         .target(name: "Mutation", dependencies: [
             .product(name: "Thrush", package: "thrush"),
             .product(name: "ThrushServer", package: "thrush"),
-        ]),
+        ], path: "Sources", exclude: ["Main"]),
         // The executable runs as the app, its server or a server's terminal, and the bundle names it Mutation.
         .executableTarget(name: "Main", dependencies: [
             "Mutation",

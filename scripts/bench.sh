@@ -47,7 +47,7 @@ cp -R .build/benchmark/Mutation.app "$copy"
 rm -rf "$copy/Contents/Library/LaunchAgents"
 plutil -replace CFBundleIdentifier -string "$id" "$copy/Contents/Info.plist"
 codesign --remove-signature "$copy"
-codesign --sign - --options runtime --entitlements Mutation.entitlements "$copy"
+codesign --sign - --options runtime --entitlements Bundle/Mutation.entitlements "$copy"
 
 server=
 clean() {

@@ -27,7 +27,7 @@ TESTS = {source.stem.removesuffix("Tests").lower(): source
          for source in sorted((ROOT / "Tests/UITests").glob("*Tests.swift"))}
 # The bundle ID of the tests' copy of the app, which keeps its windows, settings and pages apart.
 E2E_APP = "dev.thrush.mutation.e2e"
-ENTITLEMENTS = ROOT / "Mutation.entitlements"
+ENTITLEMENTS = ROOT / "Bundle/Mutation.entitlements"
 # The desktop GitHub's image sets, and the picture a run shows in its place.
 BLACK = "/System/Library/Desktop Pictures/Solid Colors/Black.png"
 PICTURE = "/System/Library/Desktop Pictures/Sonoma.heic"

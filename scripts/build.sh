@@ -1,9 +1,10 @@
 #!/bin/bash
 # Build Mutation, or the same app with the benchmark scripts/bench.sh plays, and wrap it in Mutation.app in
-# .build/app or .build/benchmark. The package's Info.plist adds to the bundle's, Resources joins the bundle's,
-# Mutation.icon becomes its icon, and Mutation.entitlements signs it under the hardened runtime, as notarization
-# requires. A release names its Developer ID in CODESIGN_IDENTITY and its version in MUTATION_VERSION, and any other
-# build takes the version of the latest release it holds.
+# .build/app or .build/benchmark. Bundle holds the rest of the app: its Info.plist adds to the bundle's, Resources
+# joins the bundle's, the server's launchd plist goes where the app registers it as a login item, Mutation.icon becomes
+# its icon, and Mutation.entitlements signs it under the hardened runtime, as notarization requires. A release names
+# its Developer ID in CODESIGN_IDENTITY and its version in MUTATION_VERSION, and any other build takes the version of
+# the latest release it holds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 usage="Usage: scripts/build.sh app|benchmark"
@@ -32,7 +33,7 @@ hidden=$(jq -r '[.products[].targets[]] as $public | [.targets[].name | select(I
 import="^[[:space:]]*(@[^[:space:]]+[[:space:]]+)*([a-z]+[[:space:]]+)?import[[:space:]]+([a-z]+[[:space:]]+)?"
 end="([.;[:space:]]|$)"
 if grep -rnE --include='*.swift' -e "$import($hidden)$end" -e "@(testable|_spi).*import.*($modules)$end" \
-        Sources Benchmarks Tests || find Sources Benchmarks Tests Resources -type l -print | grep .; then
+        Sources Benchmarks Tests || find Sources Benchmarks Tests Bundle -type l -print | grep .; then
     echo "Mutation reaches Thrush other than through its products." >&2
     exit 1
 fi
@@ -42,13 +43,13 @@ mkdir -p "$out"
 stage=$(mktemp -d "$out/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/Mutation.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
 cp "$bin/$product" "$app/Contents/MacOS/Mutation"
-cp -R Resources/. "$app/Contents/Resources/"
-cp -R LaunchAgents "$app/Contents/Library/"
+cp -R Bundle/Resources/. "$app/Contents/Resources/"
+cp Bundle/dev.thrush.mutation.server.plist "$app/Contents/Library/LaunchAgents/"
 # actool turns the layered icon into Assets.car, which draws it in each of macOS's icon styles, and an .icns for
 # older readers.
-xcrun actool Mutation.icon --compile "$app/Contents/Resources" --platform macosx \
+xcrun actool Bundle/Mutation.icon --compile "$app/Contents/Resources" --platform macosx \
     --minimum-deployment-target "$minimum" --target-device mac --app-icon Mutation \
     --output-partial-info-plist "$stage/icon.plist" >/dev/null
 
@@ -71,7 +72,7 @@ info = dict(CFBundleDevelopmentRegion="en", CFBundleExecutable="Mutation", CFBun
             DTSDKName="macosx" + sdk, MutationGitCommit=commit, MutationWorktreeDirty=dirty == "true",
             MutationToolchain=toolchain)
 info.update(plistlib.loads(Path(icon).read_bytes()))
-info.update(plistlib.loads(Path("Info.plist").read_bytes()))
+info.update(plistlib.loads(Path("Bundle/Info.plist").read_bytes()))
 with open(path, "wb") as f:
     plistlib.dump(info, f)
 PY
@@ -79,8 +80,8 @@ if [[ -n "$(find "$app" \( -name '*.bundle' -o -name '*.metallib' \) -print -qui
     echo "Unexpected package or shader resource in the app." >&2
     exit 1
 fi
-codesign --force --sign "${CODESIGN_IDENTITY:--}" --options runtime --timestamp --entitlements Mutation.entitlements \
-    "$app" >/dev/null
+codesign --force --sign "${CODESIGN_IDENTITY:--}" --options runtime --timestamp \
+    --entitlements Bundle/Mutation.entitlements "$app" >/dev/null
 # Code nested in a bundle must be signed before the bundle, and the deep check fails on any left unsigned.
 codesign --verify --strict --deep "$app"
 # Two builds publish in turn, so neither moves its app into the other's.
