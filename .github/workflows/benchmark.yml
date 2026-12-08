@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# A dispatch on the same branch against the same base replaces the one before it, so a stale run doesn't hold a runner.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.base }}
+  cancel-in-progress: true
+
 jobs:
   benchmark:
     runs-on: xcode-27
