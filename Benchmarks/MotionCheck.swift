@@ -15,8 +15,8 @@ import WebKit
     struct Sample {
         /// When the display frame began, which the springs are timed by.
         var time = 0.0
-        /// When the run noted the frame, once the main thread had committed it, or at the next frame when a busy pass
-        /// never let it rest first. An input sent in the frame's pass shows in it, though the frame began before it.
+        /// When AppKit drew the frame, once it had laid out what the frame's tick changed and before it committed it. An
+        /// input sent after that shows in a later frame, even one sent in the same pass of the run loop.
         var noted = 0.0
         /// Each tab's leading edge and width as drawn, by tab.
         var tabs: [UUID: Span] = [:]
@@ -102,7 +102,7 @@ import WebKit
         var found: [(Rule, Double?)] = []
         // How far up the screen the sheet is, which everything in it slides with.
         let sheet: Track = samples.map { ($0.time, $0.sheet.map { ["sheet y": $0.frame.minY] } ?? [:]) }
-        // A sheet with no opacity shows nothing yet. A response counts frames by when they were committed.
+        // A sheet with no opacity shows nothing yet. A response counts frames by when AppKit drew them.
         let everything: Track = samples.indices.map { index in
             let sample = samples[index]
             var shared = ["selection x": sample.selection.x, "selection width": sample.selection.width, "capsule": sample.capsule]
@@ -244,11 +244,6 @@ import WebKit
     /// When the run sent each input of the moment that plays, a press, a key or a command.
     private static var inputs: [Double] = []
     private static var moment: (name: String, content: NSView, strip: StripMotion, splits: () -> SplitsMotion?)?
-    /// Where the terminals and pages showed in the last frame noted.
-    private static var views: [AnyHashable: CGRect] = [:]
-    /// Where the terminals and pages showed in the last frame before the run's last input, and where the places moved
-    /// splits leave lay as it sent it.
-    private static var atInput: (views: [AnyHashable: CGRect], places: [AnyHashable: CGRect])?
     /// Each moment's rules in the order they first played, with the worst each measured.
     private static var worst: [(moment: String, rule: Rule, value: Double)] = []
     /// How many plays a stall kept from timing their spring.
@@ -265,7 +260,6 @@ import WebKit
     static func input() {
         guard moment != nil else { return }
         inputs.append(CACurrentMediaTime())
-        atInput = (views, places())
     }
 
     /// Notes where every tab, canvas and the sheet are in the display frame that began at `time`, while a moment
@@ -281,12 +275,7 @@ import WebKit
         sample.capsule = strip.capsuleWidth
         var glass: [ObjectIdentifier: CGRect] = [:]
         note(content, in: content, into: &sample.canvases, glass: &glass)
-        // SwiftUI may run the splits' body for an input between frames, which moves their motion on, and lay out what
-        // it made only in the next frame. Until it does, the views are where the input found them, and so are the
-        // places, which it draws in the same layout.
-        let places = if let atInput, atInput.views == sample.canvases { atInput.places } else { places() }
-        views = sample.canvases
-        for (id, place) in places {
+        for (id, place) in places() {
             let shown = place.intersection(sample.bounds)
             if !shown.isEmpty { sample.canvases[id] = shown }
         }
@@ -313,7 +302,6 @@ import WebKit
         }
         samples.removeAll(keepingCapacity: true)
         inputs.removeAll(keepingCapacity: true)
-        atInput = nil
         self.moment = nil
     }
 

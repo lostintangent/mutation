@@ -840,8 +840,9 @@ import os
         /// Each time the main thread woke, until it slept again, with the processor time it used meanwhile.
         private var work: [(start: Double, end: Double, used: Double)] = []
         private var awake: (time: Double, used: Double)?
-        /// When the frame the run loop is drawing began, until it's noted.
+        /// When the frame AppKit is about to draw began, until it draws it.
         private var drawing: Double?
+        private var marker: Marker?
 
         /// One display frame: how many the display showed twice before the next, the main thread's processor and
         /// awake time, and the processor time of the app's other threads, all in seconds.
@@ -861,18 +862,17 @@ import os
                 MainActor.assumeIsolated { self?.observe(activity) }
             }
             CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
-            // A frame is noted once the run loop has drawn it, after AppKit and SwiftUI have laid out and committed
-            // what its tick changed, since SwiftUI lays out a change made between frames only in the next one.
-            let drawn = CFRunLoopObserverCreateWithHandler(
-                nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max
-            ) { [weak self] _, _ in
-                MainActor.assumeIsolated {
-                    guard let time = self?.drawing else { return }
-                    self?.drawing = nil
-                    MotionCheck.sample(at: time)
-                }
+            // A frame is noted as AppKit draws it, once it has laid out what the frame's tick changed and before it
+            // commits. An input later in the tick's pass shows only in a later commit, however soon the pass rests.
+            let marker = Marker(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+            marker.wantsLayer = true
+            marker.drawn = { [weak self] in
+                guard let time = self?.drawing else { return }
+                self?.drawing = nil
+                MotionCheck.sample(at: time)
             }
-            CFRunLoopAddObserver(CFRunLoopGetMain(), drawn, .commonModes)
+            window.contentView!.addSubview(marker)
+            self.marker = marker
             awake = (CACurrentMediaTime(), Self.used())
             let link = window.contentView!.displayLink(target: self, selector: #selector(tick(_:)))
             link.add(to: .main, forMode: .common)
@@ -883,6 +883,8 @@ import os
         func stop() {
             link?.invalidate()
             link = nil
+            marker?.removeFromSuperview()
+            marker = nil
         }
 
         func nextFrame() async {
@@ -917,11 +919,22 @@ import os
         @objc private func tick(_ link: CADisplayLink) {
             ticks.append((link.timestamp, Self.processUsed()))
             interval = link.duration
-            if let time = drawing { MotionCheck.sample(at: time) }
+            // A frame AppKit never drew showed the one before it again, so it isn't noted.
             drawing = CACurrentMediaTime()
+            marker?.needsDisplay = true
             let waiting = waiters
             waiters = []
             for waiter in waiting { waiter.resume() }
+        }
+
+        /// A point of the window that each tick marks for display, so AppKit tells the stopwatch when it draws the
+        /// frame. Clicks and VoiceOver pass over it.
+        private final class Marker: NSView {
+            var drawn: () -> Void = {}
+            override var wantsUpdateLayer: Bool { true }
+            override func updateLayer() { drawn() }
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+            override func isAccessibilityElement() -> Bool { false }
         }
 
         /// The frames between two times, starting with the frame that holds the start, since a moment's first change
