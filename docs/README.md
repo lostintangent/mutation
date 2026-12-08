@@ -68,8 +68,9 @@ A tab divides into splits, each a terminal or a web page. Creating and resizing 
 
 - **Creating.** ⌘D splits side by side and ⇧⌘D top and bottom, or drag a tab or a split to an edge. The new split opens from the divider's place as the old one gives way, and the old terminal's text reflows as it narrows, without stretching, flickering or jumping.
 - **Resizing.** Dragging a divider moves it with the pointer at the display's rate, and both sides reflow on every frame. A program hears its new size as the drag goes, at a pace it can follow, so Vim and Codex redraw smoothly and settle once at the end. Dividers snap gently to even splits, and double-clicking one evens them.
-- **Moving and maximizing.** Splits move by a handle, as tabs do. Maximize Split (⇧⌘↩) fills the tab with one split and Restore Split puts it back, and the others wait where they were.
-- **Focus.** The split that takes keys is clear at a glance, with its handle in the tab's tint and lighter glass, and the others step back without dimming their text. ⌥⌘ and an arrow moves focus between them, and so does a click.
+- **The handle.** Reaching for a terminal's top corner shows its handle, with Split Right, Split Down, Maximize Split and Close Split, and typing hides it. A page draws nothing on itself, so its Maximize and Close sit with its controls in the strip.
+- **Moving and maximizing.** Splits move by the handle, or a page by its icon in the strip, as tabs do, and a split can land beside one split or beside a whole stack of them. Maximize Split (⇧⌘↩) fills the tab with one split and Restore Split puts it back, and the others wait where they were.
+- **Focus.** The split that takes keys is clear at a glance, with lighter glass and a solid cursor, and the others step back without dimming their text. ⌥⌘ and an arrow moves focus between them, and so does a click.
 - **Closing.** A closing split gives its space back to its neighbors in one motion.
 
 Every motion is interruptible, keeps up with the pointer, and becomes a cross-fade with Reduce Motion.
