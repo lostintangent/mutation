@@ -74,13 +74,13 @@ From the leading edge, the strip holds the window buttons, one glass capsule wit
 | The first tab | 96 pt from the window's leading edge, where the system puts a toolbar's first item |
 | In full screen | The window buttons leave the row, so the tabs' capsule starts 8 pt from the window's leading edge and the first tab 12 pt. It travels there with Glide as the window enters and leaves full screen, and the row never keeps room for buttons that aren't there. |
 | A tab | 28 pt tall, 4 pt inside the capsule, 2 pt apart, a 16 pt icon and a 13 pt title |
-| A tab's width | 150 pt, selected or not, and 34 pt when pinned |
+| A tab's width | 140 pt, selected or not, and 34 pt when pinned |
 | A tab's shortcut | 12 pt in the tertiary label color at the tab's trailing end, 9 pt in |
 | New Tab | a glass capsule 36 pt tall and 60 pt wide, with `plus` in its leading 36 pt, a hairline 16 pt tall, and `chevron.down` at 9 pt in its trailing 24 pt |
 | The corner's capsule | 36 pt tall and 64 pt wide, regular glass, 8 pt from the window's trailing edge, with `command` in its leading half, a hairline 16 pt tall, and `gearshape` in its trailing half |
 | The trailing end | the row's last 200 pt, which the tabs' capsule and New Tab never enter: the corner's capsule, then 128 pt for what the selected tab offers, or the location field's 300 pt and its margins while it's open |
 
-**A tab never changes size because of selection.** Every tab is one width, so selecting moves only the selection, and the tab under the pointer stays under it. While the tabs fit they're 150 pt wide. Past that they all narrow together and share the row equally, down to 72 pt, and then the capsule scrolls under a fade at each end and keeps the selected tab in view. A swipe or the scroll wheel over the strip scrolls it. A title that doesn't fit fades out at its end.
+**A tab never changes size because of selection.** Every tab is one width, so selecting moves only the selection, and the tab under the pointer stays under it. While the tabs fit they're 140 pt wide. Past that they all narrow together and share the row equally, down to 72 pt, and then the capsule scrolls under a fade at each end and keeps the selected tab in view. A swipe or the scroll wheel over the strip scrolls it. A title that doesn't fit fades out at its end.
 
 **Shortcuts.** A tab shows the shortcut that selects it at its trailing end, ⌘1 through ⌘8 and ⌘9 on the last, as Mac window tabs do, so a row of short titles never looks empty. A pinned tab, a window's only tab, a tab past the eighth that isn't the last and a tab narrower than 120 pt show none.
 
