@@ -27,7 +27,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # codesign reads the identity from a keychain, and one of the job's own asks for no password.
+      # codesign reads the identity from a keychain, and one of the job's own asks for no password. An exported identity
+      # leaves out the certificates that issued it, so the keychain takes Apple's from apple.com.
       - name: Add the Developer ID to a keychain
         id: identity
         env:
@@ -44,14 +45,20 @@ jobs:
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
+          for issuer in DeveloperIDCA DeveloperIDG2CA; do
+            curl -fsSL "https://www.apple.com/certificateauthority/$issuer.cer" -o "$RUNNER_TEMP/$issuer.cer"
+            security import "$RUNNER_TEMP/$issuer.cer" -k "$keychain"
+          done
           base64 --decode <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
           security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / { print $2; exit }')
-          if [[ -z "$identity" ]]; then echo "::error::The certificate holds no Developer ID Application identity."; exit 1; fi
-          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          found=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / { print; exit }')
+          if [[ -z "$found" ]]; then echo "::error::The certificate holds no Developer ID Application identity."; exit 1; fi
+          echo "identity=$(awk '{ print $2 }' <<< "$found")" >> "$GITHUB_OUTPUT"
+          # The identity's name ends with its team, as in "Developer ID Application: Name (TEAMID)".
+          echo "team=$(sed -E 's/.*\(([^()]*)\)"$/\1/' <<< "$found")" >> "$GITHUB_OUTPUT"
       - name: Build the app and sign it under the hardened runtime
         env:
           CODESIGN_IDENTITY: ${{ steps.identity.outputs.identity }}
@@ -59,17 +66,16 @@ jobs:
           scripts/build.sh app
           codesign --display --verbose --entitlements - "$APP"
       # The app is notarized and stapled first, so the zip and the disk image both hold its ticket and open on a Mac
-      # without a connection. The disk image is notarized too, for the person who opens it.
+      # without a connection. The disk image is notarized too, for the person who opens it. The notary service takes the
+      # developer's Apple ID with an app-specific password, and the identity's team.
       - name: Notarize the app, then zip it and put it in a disk image beside a link to Applications
         env:
           IDENTITY: ${{ steps.identity.outputs.identity }}
-          KEY: ${{ secrets.NOTARY_API_KEY }}
-          KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
-          ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
+          TEAM: ${{ steps.identity.outputs.team }}
+          APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
         run: |
-          key="$RUNNER_TEMP/notary.p8"
-          (umask 077 && printf '%s\n' "$KEY" > "$key")
-          credentials=(--key "$key" --key-id "$KEY_ID" --issuer "$ISSUER")
+          credentials=(--apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APP_PASSWORD")
           # Notarizes the first file and staples its ticket to the second, unless this is a dry run.
           notarize() {
             [[ "$IDENTITY" != - ]] || return 0
