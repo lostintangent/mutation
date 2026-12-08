@@ -80,10 +80,10 @@ import Testing
     @Test func theQuickTerminalsSheetShowsOnceItHasOpacityAndSettlesWhereItRests() {
         let rest = CGRect(x: 8, y: 885, width: 2864, height: 729)
         func sheet(_ time: Double, _ offset: Double, _ opacity: Double) -> MotionCheck.Sample {
-            MotionCheck.Sample(time: time, bounds: bounds, sheet: (rest.offsetBy(dx: 0, dy: offset), opacity))
+            MotionCheck.Sample(time: time, noted: time, bounds: bounds, sheet: (rest.offsetBy(dx: 0, dy: offset), opacity))
         }
         // The hotkey orders the sheet in clear, a height above where it rests, and its first step shows it.
-        let samples = [MotionCheck.Sample(time: 0, bounds: bounds), sheet(0.25, 729, 0)]
+        let samples = [MotionCheck.Sample(bounds: bounds), sheet(0.25, 729, 0)]
             + [600.0, 300, 80, 6, 0.3, 0].enumerated().map { sheet(0.25 + Double($0.offset + 1) / 64, $0.element, 1) }
         let measured = MotionCheck.measure("Summon", samples, inputs: [0.2], reducesMotion: false)
         #expect(measured.first { $0.rule == .responds }?.value == 2)
@@ -97,5 +97,23 @@ import Testing
         #expect(MotionCheck.response(track, inputs: [0.05]) == 1)
         #expect(MotionCheck.response([(0, ["x": 0]), (0.02, ["x": 0, "y": 0])], inputs: [0.01]) == 1)
         #expect(MotionCheck.response([(0, ["x": 0]), (0.02, ["x": 0])], inputs: [0.01]) == nil)
+    }
+
+    @Test func aFrameCountsFromWhenItWasCommittedNotWhenItBegan() {
+        let canvas = ObjectIdentifier(NSObject.self)
+        func frame(_ time: Double, noted: Double, width: Double = 801) -> MotionCheck.Sample {
+            MotionCheck.Sample(time: time, noted: noted, canvases: [canvas: CGRect(x: 0, y: 0, width: width, height: 600)],
+                               bounds: bounds)
+        }
+        func response(_ samples: [MotionCheck.Sample], release: Double) -> Double? {
+            MotionCheck.measure("Close", samples, inputs: [0, release], reducesMotion: false).first { $0.rule == .responds }?.value
+        }
+        // A busy pass notes the press's frame only at the next tick, and the release goes out after that tick, in the
+        // pass whose commit shows the change. That's the next frame, though the frame began before the release.
+        #expect(response([frame(-0.01, noted: -0.01), frame(0.005, noted: 0.016), frame(0.015, noted: 0.040, width: 0)],
+                         release: 0.017) == 1)
+        // A release that goes out after its frame began, which commits without the change, missed that frame.
+        #expect(response([frame(-0.01, noted: -0.01), frame(0.012, noted: 0.030), frame(0.031, noted: 0.043, width: 0)],
+                         release: 0.016) == 2)
     }
 }

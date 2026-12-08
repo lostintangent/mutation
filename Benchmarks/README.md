@@ -50,7 +50,7 @@ A motion meets the bar when its worst frame's work is under 8.3 ms and it misses
 - A divider's edge overshoots by no more than half a point. A canvas that shows nowhere it showed the frame before, as a moved split's does where it lands, starts again there.
 - The grids start right under the strip, and below it the canvases never part by more than a divider's point and never overlap, but for a maximized split over the ones it covers. Each canvas counts only where it shows, inside the views that clip it, such as a new split's grid its divider is still uncovering, and the empty canvas a moved split leaves counts as one once SwiftUI has laid it out with the splits' views.
 - Selecting a tab moves no tab.
-- The press, key or command that starts a motion moves something in the next display frame, counted from the input to the first frame where a tab, the selection or a canvas has moved, or the quick terminal's sheet has moved or shows. A sheet the window server holds at no opacity doesn't show yet.
+- The press, key or command that starts a motion moves something in the next display frame, counted in frames the app commits after the input, up to the first where a tab, the selection or a canvas has moved, or the quick terminal's sheet has moved or shows. A sheet the window server holds at no opacity doesn't show yet.
 - With Reduce Motion no frame falls between where a thing began and where it ended.
 
 It reads only where things are, so how they look still takes a recording. The run moves a split the way a drop lands it, past the lift and the slab, so it can't check that a hover moves no canvas. A recording judges that: while a split is held over an edge, nothing changes outside the slab and its chip.

@@ -13,7 +13,11 @@ import WebKit
 @MainActor enum MotionCheck {
     /// Where the strip's tabs and the canvases that show were in one display frame, in points.
     struct Sample {
+        /// When the display frame began, which the springs are timed by.
         var time = 0.0
+        /// When the run noted the frame, once the main thread had committed it, or at the next frame when a busy pass
+        /// never let it rest first. An input sent in the frame's pass shows in it, though the frame began before it.
+        var noted = 0.0
         /// Each tab's leading edge and width as drawn, by tab.
         var tabs: [UUID: Span] = [:]
         var selection = Span(x: 0, width: 0)
@@ -98,7 +102,7 @@ import WebKit
         var found: [(Rule, Double?)] = []
         // How far up the screen the sheet is, which everything in it slides with.
         let sheet: Track = samples.map { ($0.time, $0.sheet.map { ["sheet y": $0.frame.minY] } ?? [:]) }
-        // A sheet with no opacity shows nothing yet.
+        // A sheet with no opacity shows nothing yet. A response counts frames by when they were committed.
         let everything: Track = samples.indices.map { index in
             let sample = samples[index]
             var shared = ["selection x": sample.selection.x, "selection width": sample.selection.width, "capsule": sample.capsule]
@@ -106,7 +110,7 @@ import WebKit
                 shared["sheet y"] = sheet.frame.minY
                 shared["sheet opacity"] = sheet.opacity
             }
-            return (sample.time, tabs[index].values.merging(edges[index].values) { $1 }.merging(shared) { $1 })
+            return (sample.noted, tabs[index].values.merging(edges[index].values) { $1 }.merging(shared) { $1 })
         }
         if let frame = response(everything, inputs: inputs) {
             found.append((.responds, frame))
@@ -149,8 +153,8 @@ import WebKit
         return found
     }
 
-    /// The display frame the first change showed in, counted from the run's last input before it, or nil when
-    /// nothing changed. A value that comes or goes is a change too.
+    /// The display frame the first change showed in, counted in frames committed after the run's last input before
+    /// it, or nil when nothing changed. A value that comes or goes is a change too.
     static func response(_ track: Track, inputs: [Double]) -> Double? {
         guard let start = track.first?.values,
               let changed = track.firstIndex(where: { frame in
@@ -268,7 +272,7 @@ import WebKit
     /// plays.
     static func sample(at time: Double = CACurrentMediaTime()) {
         guard let (_, content, strip, splits) = moment else { return }
-        var sample = Sample(time: time)
+        var sample = Sample(time: time, noted: CACurrentMediaTime())
         sample.bounds = content.bounds.divided(atDistance: StripMotion.height, from: .minYEdge).remainder
         for slot in strip.slots {
             sample.tabs[slot.id] = Span(x: slot.x.value - strip.scroll.value, width: slot.fadeWidth ?? slot.width.value)
