@@ -121,7 +121,7 @@ import Thrush
         controller.palette.typed = "before pasting"
         #expect(controller.palette.selectedRow?.setting == .asksBeforePasting)
         controller.palette.act()
-        #expect(!Setting.asksBeforePasting.isOn && controller.palette.isOpen)
+        #expect(!Setting.asksBeforePasting.isOn(in: TerminalSettings()) && controller.palette.isOpen)
     }
 
     /// The palette makes its panel ahead of time only once the app has gone a second without a key, click or scroll,

@@ -2,9 +2,9 @@ import AppKit
 import SwiftUI
 import Thrush
 
-/// The settings every terminal draws and types with, and whether closing one that's running a program or pasting
-/// several lines into one asks first, saved in the app's defaults like any Mac app's. A launch argument such as
-/// `-optionAsMeta left` sets one for a single run.
+/// The settings every terminal draws and types with, whether closing one that's running a program or pasting several
+/// lines into one asks first, and the quick terminal's hotkey and menu bar item, saved in the app's defaults like any
+/// Mac app's. A launch argument such as `-optionAsMeta left` sets one for a single run.
 struct TerminalSettings: DynamicProperty {
     @AppStorage("fontFamily") var fontFamily = ""
     @AppStorage("fontSize") var fontSize = 13.0
@@ -14,6 +14,9 @@ struct TerminalSettings: DynamicProperty {
     @AppStorage("shell") var shell = ""
     @AppStorage("asksBeforeClosing") var asksBeforeClosing = true
     @AppStorage("asksBeforePasting") var asksBeforePasting = true
+    /// The quick terminal's hotkey, as `Hotkey` names it, or none.
+    @AppStorage(QuickTerminal.hotkeyKey) var hotkey: String?
+    @AppStorage(QuickTerminal.menuBarItemKey) var showsMenuBarItem = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
     @Environment(\.colorSchemeContrast) private var contrast

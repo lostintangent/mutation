@@ -59,9 +59,9 @@ enum Setting: String, CaseIterable {
 
     var tooltip: String? { self == .hotkey ? "Works from any app. ⌃` is the usual choice." : nil }
 
-    /// What the row shows at its trailing end, and VoiceOver reads after its name.
-    @MainActor var value: String {
-        let settings = TerminalSettings()
+    /// What the row shows at its trailing end, and VoiceOver reads after its name. A view passes the settings it holds,
+    /// so it draws again as the value changes.
+    @MainActor func value(in settings: TerminalSettings) -> String {
         switch self {
         case .theme: return Gallery.shared.chosen.name
         case .font: return Self.title(ofFamily: settings.fontFamily)
@@ -70,10 +70,9 @@ enum Setting: String, CaseIterable {
             return TerminalSettings.metaChoices.first { $0.name == settings.metaChoice }?.title ?? "Off"
         case .hotkey:
             if QuickTerminal.shared.isRecordingHotkey { return "Type a hotkey" }
-            let hotkey = UserDefaults.standard.string(forKey: QuickTerminal.hotkeyKey).flatMap(Hotkey.init(rawValue:))
-            return hotkey?.description ?? "Record Hotkey"
+            return settings.hotkey.flatMap(Hotkey.init(rawValue:))?.description ?? "Record Hotkey"
         case .shell: return settings.shell.isEmpty ? Self.loginShellTitle : settings.shell
-        case .menuBarItem, .asksBeforeClosing, .asksBeforePasting: return isOn ? "On" : "Off"
+        case .menuBarItem, .asksBeforeClosing, .asksBeforePasting: return isOn(in: settings) ? "On" : "Off"
         }
     }
 
@@ -92,23 +91,23 @@ enum Setting: String, CaseIterable {
 
     // MARK: Switches
 
-    /// Whether a switch is on. Each is on until it's turned off.
-    var isOn: Bool {
-        guard let key = defaultsKey else { return false }
-        return UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    /// Whether a switch is on in `settings`. Each is on until it's turned off.
+    func isOn(in settings: TerminalSettings) -> Bool {
+        switch self {
+        case .menuBarItem: settings.showsMenuBarItem
+        case .asksBeforeClosing: settings.asksBeforeClosing
+        case .asksBeforePasting: settings.asksBeforePasting
+        default: false
+        }
     }
 
     func flip() {
-        guard let key = defaultsKey else { return }
-        UserDefaults.standard.set(!isOn, forKey: key)
-    }
-
-    private var defaultsKey: String? {
+        let settings = TerminalSettings()
         switch self {
-        case .menuBarItem: QuickTerminal.menuBarItemKey
-        case .asksBeforeClosing: "asksBeforeClosing"
-        case .asksBeforePasting: "asksBeforePasting"
-        default: nil
+        case .menuBarItem: settings.showsMenuBarItem.toggle()
+        case .asksBeforeClosing: settings.asksBeforeClosing.toggle()
+        case .asksBeforePasting: settings.asksBeforePasting.toggle()
+        default: break
         }
     }
 

@@ -9,10 +9,8 @@ struct SettingRow: View {
     let setting: Setting
     var title: AttributedString
     var inPalette = false
-    // A change to any setting, from this row or anywhere else, draws the row again.
+    // The row reads its value in these, so a change to it, from this row or anywhere else, draws the row again.
     private var settings = TerminalSettings()
-    @AppStorage(QuickTerminal.hotkeyKey) private var hotkey: String?
-    @AppStorage(QuickTerminal.menuBarItemKey) private var showsMenuBarItem = true
 
     init(setting: Setting, title: AttributedString? = nil, inPalette: Bool = false) {
         self.setting = setting
@@ -40,7 +38,7 @@ struct SettingRow: View {
         switch setting.kind {
         case .choice:
             HStack(spacing: 6) {
-                Text(setting.value)
+                Text(setting.value(in: settings))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(.secondary)
@@ -49,7 +47,7 @@ struct SettingRow: View {
                     .foregroundStyle(.tertiary)
             }
         case .toggle:
-            Toggle(setting.title, isOn: .constant(setting.isOn))
+            Toggle(setting.title, isOn: .constant(setting.isOn(in: settings)))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
@@ -64,7 +62,7 @@ struct SettingRow: View {
                 step("plus", by: 1)
             }
         case .hotkey:
-            HotkeyChip(hotkey: hotkey.flatMap(Hotkey.init(rawValue:)))
+            HotkeyChip(hotkey: settings.hotkey.flatMap(Hotkey.init(rawValue:)))
         }
     }
 
@@ -114,12 +112,16 @@ extension View {
 
 private struct SettingAccessibility: ViewModifier {
     let setting: Setting
+    // VoiceOver reads the value in these, so it hears a change as the row draws it.
+    private var settings = TerminalSettings()
+
+    init(setting: Setting) { self.setting = setting }
 
     func body(content: Content) -> some View {
         let element = content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(setting.title)
-            .accessibilityValue(setting.value)
+            .accessibilityValue(setting.value(in: settings))
             .accessibilityAddTraits(setting.kind == .toggle ? .isToggle : [])
         if setting.kind == .size {
             element.accessibilityAdjustableAction { direction in

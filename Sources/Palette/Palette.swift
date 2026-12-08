@@ -306,7 +306,7 @@ import Observation
     /// The keyboard stays in the field, so VoiceOver says the row the selection lands on, and a switch's new value.
     private func announce(_ row: Row) {
         guard NSWorkspace.shared.isVoiceOverEnabled, let field else { return }
-        let value = row.setting?.value ?? (row.isOn ? "On" : row.detail)
+        let value = row.setting?.value(in: TerminalSettings()) ?? (row.isOn ? "On" : row.detail)
         NSAccessibility.post(element: field, notification: .announcementRequested, userInfo: [
             .announcement: [row.title, value].compactMap { $0 }.joined(separator: ", "),
             .priority: NSAccessibilityPriorityLevel.high.rawValue,

@@ -3,7 +3,7 @@ import XCTest
 
 /// Takes Mutation's Settings, the list under the gear, through Option as Meta and the font size with a terminal
 /// open, which follows each change as it's made, and zooms one split from the keyboard. Then it quits and opens the app
-/// again to find them all kept. It also names the shell new terminals start.
+/// again to find them all kept, and flips a switch. It also names the shell new terminals start.
 final class SettingsTests: AppTestCase {
 
     func testOpenTerminalsFollowSettings() throws {
@@ -57,6 +57,13 @@ final class SettingsTests: AppTestCase {
         XCTAssertTrue(wait { self.app.windows.count == 0 }, app.debugDescription)
         openSettings()
         XCTAssertEqual(app.windows.count, 1, "⌘, should open a window for Settings. \(app.debugDescription)")
+
+        // A switch flips where it's clicked.
+        let pasting = setting("Ask before pasting several lines")
+        pasting.click()
+        XCTAssertTrue(wait { pasting.value as? String == "Off" }, "A click should flip the switch. \(app.debugDescription)")
+        pasting.click()
+        XCTAssertTrue(wait { pasting.value as? String == "On" }, app.debugDescription)
         closeSettings()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
     }
