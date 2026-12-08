@@ -342,6 +342,7 @@ A split lands beside one split or beside a whole stack of them, at any depth of 
 - **Straight along the line.** A stack's part runs straight along its line rather than meeting the split's other edges at the corners, so it's unbroken past every split that shares the line. Running down the window's edge, the slab holds still from split to split.
 - **What the slab shows.** It covers exactly what the drop fills, across every divider inside it. Half a split stops at that split's dividers, and a stack's runs its full length, so the slab alone tells the two apart.
 - **What a drop takes.** Half of what it lands beside, which is what the slab covers. Beside the whole tab that's half the tab, and the splits that make room keep their shares among themselves. A double click on the new divider evens them.
+- **Without the split in hand.** Levels and halves are measured on the tab as it will be once the split in hand has left. Beside the stack it came from, it takes half of what's left of that stack. When it's the only split on its side of a divider, the other side fills that room once it leaves, so the slab can run over the split's own place, which is where the drop will reach.
 
 The middle of a canvas still means nothing, and the strip's gap stays above the strip. Between levels the slab glides with the alignment tick, and with Reduce Motion it cross-fades, as between edges.
 
