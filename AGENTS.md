@@ -4,7 +4,7 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 
 ## Layout
 
-- [`Sources/Mutation`](Sources/Mutation) is the app, in folders that follow the spec's nouns: `Window`, `Strip`, `Splits`, `Workspace`, `Palette`, `Settings`, `QuickTerminal` and `Design`.
+- [`Sources/Mutation`](Sources/Mutation) is the app, in folders that follow the spec's nouns: `Window`, `Strip`, `Splits`, `Workspace`, `Palette`, `Settings`, `Quick` and `Design`.
 - [`Sources/Main`](Sources/Main) is the executable, which also runs the bundled server when launchd starts it.
 - [`Tests/MutationTests`](Tests/MutationTests) holds the unit tests, and [`Tests/UITests`](Tests/UITests) the UI tests that drive the app as a person does.
 - [`Benchmarks`](Benchmarks) is `MutationBench`, the app's benchmark, which [Measuring Mutation](Benchmarks/README.md) explains.
