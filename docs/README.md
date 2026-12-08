@@ -111,7 +111,7 @@ Every motion is interruptible, keeps up with the pointer, and becomes a cross-fa
 - A command palette (⇧⌘P) for every action, open tab, and favorite or recent folder.
 - Settings in a list under the gear in the strip's corner, and in the palette, saved like any Mac app's.
 - New Mutation Tab Here in Finder's Services menu, and folders dropped on the Dock icon open in a new tab.
-- Full VoiceOver, keyboard navigation and Dynamic Type for the chrome.
+- Full VoiceOver and Full Keyboard Access for the chrome. macOS gives apps no system text size, so ⌘+ and ⌘− size a terminal's text and the system's Zoom magnifies the chrome.
 
 ## Later
 
