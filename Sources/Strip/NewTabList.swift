@@ -143,6 +143,11 @@ struct Hairline: View {
 
 /// Holds the keyboard while the list is open, for Up, Down, Return and Esc, and closes the list on a click outside it
 /// or once something else takes the keyboard. A click on New Tab only closes it, so the chevron opens and closes it.
+///
+/// It's an AppKit responder rather than SwiftUI focus state, though a focusable view gets every key the list takes on
+/// macOS 27.2, ⌃P and ⌃N included. `FocusState` makes the window's whole hosting view the first responder, so the
+/// palette, which gives the keyboard back to what had it, would give it to that view rather than the focused split.
+/// It also hands over the keyboard a frame after the list appears, where `makeFirstResponder` does it in the same one.
 private struct Keyboard: NSViewRepresentable {
     let list: NewTabList
 

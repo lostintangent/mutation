@@ -306,7 +306,8 @@ struct SettingsList: View {
 }
 
 /// Holds the keyboard while the list is open, and closes the list on a click outside it or once something else takes
-/// the keyboard. A click on the gear only closes it, so the gear opens and closes it.
+/// the keyboard. A click on the gear only closes it, so the gear opens and closes it. It's an AppKit responder rather
+/// than SwiftUI focus state for the reasons New Tab's list's is.
 private struct Keyboard: NSViewRepresentable {
     let list: SettingsList
 

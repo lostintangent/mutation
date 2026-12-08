@@ -5,6 +5,10 @@ import SwiftUI
 /// lands, with the title selected, so typing replaces it. Return or the keyboard going elsewhere keeps what's typed,
 /// and Escape puts the title back. An empty field gives the tab back its focused split's title, which the field shows
 /// as its placeholder.
+///
+/// It's an AppKit field because it takes the keyboard in the frame it appears. A SwiftUI `TextField` handed the
+/// keyboard through `FocusState` took it a frame later in offscreen probes on macOS 27.2, and that frame's work nearly
+/// doubled the main-thread time renaming costs.
 struct TitleField: NSViewRepresentable {
     let tab: Tab
 

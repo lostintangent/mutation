@@ -332,6 +332,12 @@ private struct LocationField: View {
     /// The field's text. It takes the keyboard as it lands in the window, with its text selected, ahead of a split the
     /// keyboard was on its way to. It opens what it holds on Return, or in a split on ⌥Return, and closes on Esc, or
     /// once the keyboard goes elsewhere and stays there.
+    ///
+    /// It's an AppKit field because it takes ↑ and ↓ as the commands the input method and the person's key bindings
+    /// leave, so they still choose among an input method's candidates while Japanese or Chinese is being composed, and
+    /// ⌃P and ⌃N move through the list too. SwiftUI's `onKeyPress` sees a key before the input method does, and a
+    /// `TextField` passes on no move commands. A `TextField` handed the keyboard through `FocusState` also took it a
+    /// frame later than `makeFirstResponder` on macOS 27.2.
     private struct Field: NSViewRepresentable {
         let text: String
         let open: (String, Bool) -> Void
