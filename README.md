@@ -2,7 +2,7 @@
 
 # Mutation
 
-A Mac terminal you'll want to use every day. Mutation is a beautiful, fast canvas for deep work, with your terminals and the pages they serve side by side in tabs and splits of Liquid Glass, and every terminal still running when you quit.
+Mutation is a beautiful, fast workspace for deep work, with your terminals and the pages they serve side by side in tabs and splits of Liquid Glass. It's a Mac terminal you'll want to use every day.
 
 <p>
 <picture>
