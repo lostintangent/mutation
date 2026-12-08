@@ -22,7 +22,8 @@ import WebKit
         set { (view as? WebView)?.menuItems = newValue }
     }
 
-    /// A web view whose menu ends with the split's items, as a terminal's does, and which says when its page plays sound.
+    /// A web view whose menu and VoiceOver's actions end with the split's items, as a terminal's do, and which says when
+    /// its page plays sound.
     final class WebView: WKWebView {
         var menuItems: (@MainActor () -> [NSMenuItem])?
         /// The page the view shows, which a script's message names only by its view.
@@ -33,6 +34,17 @@ import WebKit
             guard let items = menuItems?(), !items.isEmpty else { return }
             menu.addItem(.separator())
             items.forEach(menu.addItem)
+        }
+
+        /// The split's items are VoiceOver's custom actions on the page too, as they are on a terminal.
+        override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+            let actions = (menuItems?() ?? []).compactMap { item -> NSAccessibilityCustomAction? in
+                guard let action = item.action, !item.isSeparatorItem else { return nil }
+                return NSAccessibilityCustomAction(name: item.title) {
+                    NSApplication.shared.sendAction(action, to: item.target, from: item)
+                }
+            }
+            return (super.accessibilityCustomActions() ?? []) + actions
         }
 
         /// Whether the page plays sound someone could hear, muted by the app or not. WebKit's public API says only
