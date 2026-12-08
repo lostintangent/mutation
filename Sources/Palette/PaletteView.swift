@@ -285,8 +285,14 @@ struct Hues: View {
     }
 }
 
-/// The field, which takes the keyboard as it lands in the window. ↑ and ↓ move the selection, Return runs it, ⌥Return
-/// runs it as a split, and Esc closes the palette, as the keyboard leaving it does.
+/// The field, which takes the keyboard as it lands in the window. ↑ and ↓, or ⌃P and ⌃N, move the selection, Return
+/// runs it, ⌥Return runs it as a split, and Esc closes the palette, as the keyboard leaving it does.
+///
+/// It's an AppKit field because it takes those keys as the commands the input method and the person's key bindings
+/// leave, so ↑ and ↓ still choose among an input method's candidates while Japanese or Chinese is being composed.
+/// SwiftUI's `onKeyPress` sees a key before the input method does, and a `TextField` passes on no move commands. Handing
+/// a `TextField` the keyboard through `FocusState` also took 10 to 22 ms of main-thread time on macOS 27.2, against
+/// 3.5 ms for `makeFirstResponder`, in the frame the palette opens.
 private struct Field: NSViewRepresentable {
     let palette: Palette
 
