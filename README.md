@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/Mutation-logo.png" alt="The Mutation mark, a spotted wood thrush with three golden wings and a terminal chevron in the front one" width="240"></p>
+
 # Mutation
 
 A native Mac terminal of glass tabs and splits, whose terminals keep running when you quit.
