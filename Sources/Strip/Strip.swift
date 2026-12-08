@@ -166,7 +166,7 @@ private struct TabSlot: View {
             .background { if isHovered && !isSelected { Capsule().fill(.primary.opacity(0.07)) } }
             .clipShape(Capsule())
             .overlay {
-                if isRenaming { Capsule().stroke(Color.accentColor.opacity(0.75), lineWidth: 3).padding(-1.5) }
+                if isRenaming { Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 3) }
             }
             .opacity(slot.ink.value * (motion.lifted == slot.id ? 0 : 1))
             .offset(x: slot.x.value)
