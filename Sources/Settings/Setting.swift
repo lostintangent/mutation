@@ -184,7 +184,8 @@ enum Setting: String, CaseIterable {
     }
 
     /// Picks any shell that runs in the system's open panel, as a sheet on the key window, starting where Homebrew puts
-    /// the shells it installs.
+    /// the shells it installs. It's AppKit's panel because SwiftUI's file importer has no way to keep a link's path, as
+    /// `resolvesAliases` does below.
     @MainActor private static func chooseShell() {
         let panel = NSOpenPanel()
         panel.message = "Choose the shell new terminals start."
