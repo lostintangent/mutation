@@ -95,25 +95,28 @@ struct WorkspaceCommands: Commands {
             Button("Actual Size", systemImage: Symbol.actualSize) { zoom(by: nil) }
                 .keyboardShortcut("0")
                 .disabled(shown.zoom == 0)
-            // A page's commands act on the window's page, which the quick terminal's sheet covers while it shows.
-            if let page = shown.page {
-                Divider()
-                Button("Back", systemImage: Symbol.back, action: page.goBack)
-                    .disabled(!page.canGoBack)
-                    .keyboardShortcut("[")
-                Button("Forward", systemImage: Symbol.forward, action: page.goForward)
-                    .disabled(!page.canGoForward)
-                    .keyboardShortcut("]")
-                Button("Reload Page", systemImage: Symbol.reload, action: page.reload)
-                    .keyboardShortcut("r")
-                // A terminal finds with its own bar, which takes ⌘F when no menu item does.
-                Button("Find in Page", systemImage: Symbol.find) { page.find(.showFindInterface) }
-                    .keyboardShortcut("f")
-                Button("Find Next", systemImage: Symbol.findNext) { page.find(.nextMatch) }
-                    .keyboardShortcut("g")
-                Button("Find Previous", systemImage: Symbol.findPrevious) { page.find(.previousMatch) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-            }
+            Divider()
+            // A page's commands act on the window's page, which the quick terminal's sheet covers while it shows. Over
+            // a terminal they stay in the menu, disabled.
+            Button("Back", systemImage: Symbol.back) { shown.page?.goBack() }
+                .disabled(shown.page?.canGoBack != true)
+                .keyboardShortcut("[")
+            Button("Forward", systemImage: Symbol.forward) { shown.page?.goForward() }
+                .disabled(shown.page?.canGoForward != true)
+                .keyboardShortcut("]")
+            Button("Reload Page", systemImage: Symbol.reload) { shown.page?.reload() }
+                .disabled(shown.page == nil)
+                .keyboardShortcut("r")
+            // Find acts on a terminal too, since a disabled item would still take ⌘F and ⌘G from its find bar.
+            Button("Find", systemImage: Symbol.find) { find(.showFindInterface) }
+                .keyboardShortcut("f")
+                .disabled(!shown.canFind)
+            Button("Find Next", systemImage: Symbol.findNext) { find(.nextMatch) }
+                .keyboardShortcut("g")
+                .disabled(!shown.canFind)
+            Button("Find Previous", systemImage: Symbol.findPrevious) { find(.previousMatch) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(!shown.canFind)
             Divider()
             Button(Palette.command, systemImage: Symbol.palette) {
                 window.map { workspace.controller(of: $0)?.palette.toggle() }
@@ -196,6 +199,15 @@ struct WorkspaceCommands: Commands {
         return split
     }
 
+    /// Finds in the focused page, or in the terminal with the keyboard, whose find bar takes the standard Find menu's
+    /// actions through the responder chain.
+    private func find(_ action: NSTextFinder.Action) {
+        if let page = shown.page { return page.find(action) }
+        let item = NSMenuItem()
+        item.tag = action.rawValue
+        NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: item)
+    }
+
     /// Zooms the focused terminal in or out by `step` points, or back to the Settings size without one.
     private func zoom(by step: Double?) {
         guard let terminal else { return }
@@ -254,9 +266,7 @@ struct WorkspaceCommands: Commands {
     }
 }
 
-/// What the menus show of the window in front and its tab. The menu bar rebuilds whole each time the commands read a
-/// change, and a tab switch, a move or a divider's drag changes what this is made from far more often than it changes
-/// what the menus show. So the commands read only this, which `Workspace` keeps and changes only when the menus do.
+/// What the menus show of the window in front and its tab, so the menu bar rebuilds only when what it shows changes.
 struct MenuState: Equatable {
     var hasWindow = false
     /// Whether the window has another tab to show or move.
@@ -270,8 +280,10 @@ struct MenuState: Equatable {
     /// Whether the keyboard is in a terminal, the quick terminal's or the focused split, and that terminal's zoom.
     var hasTerminal = false
     var zoom = 0.0
-    /// The focused split's page, whose commands the menus show while no quick terminal covers it.
+    /// The focused split's page, which the page commands act on while no quick terminal covers it.
     var page: Page?
+    /// Whether the keyboard is in a page or a terminal, which both find.
+    var canFind: Bool { page != nil || hasTerminal }
 
     init() {}
 

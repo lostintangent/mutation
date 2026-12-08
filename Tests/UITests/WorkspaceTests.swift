@@ -56,6 +56,13 @@ final class WorkspaceTests: AppTestCase {
         app.typeKey(.leftArrow, modifierFlags: [.command, .option])
         first = run("echo left", in: first)
 
+        // The menu's Find takes ⌘F to the terminal with the keyboard, whose find bar Esc puts away.
+        app.typeKey("f", modifierFlags: .command)
+        let find = window.searchFields.firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "⌘F should show the terminal's find bar. \(app.debugDescription)")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(find.waitForNonExistence(timeout: 10), "Esc should put the find bar away.")
+
         // Dragging the divider moves it with the pointer, and a double-click evens it. Both hold the divider a quarter
         // of the way down, clear of where the right column's divider meets it.
         let left = frame(of: first)
