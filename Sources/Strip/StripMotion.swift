@@ -18,9 +18,6 @@ import SwiftUI
     static let tabsY = capsuleY + inset
     static let tabHeight: CGFloat = 28
     static let tabWidth: CGFloat = 140
-    static let leastTabWidth: CGFloat = 72
-    /// The least width of a tab that shows its shortcut, which leaves its title room to read.
-    static let shortcutWidth: CGFloat = 120
     static let pinnedWidth: CGFloat = 34
     static let tabSpacing: CGFloat = 2
     /// What the line after the pinned tabs adds to the gap there.
@@ -30,10 +27,10 @@ import SwiftUI
     static let newTabWidth: CGFloat = 60
     /// The corner's capsule, which holds Settings' button and the palette's.
     static let cornerWidth: CGFloat = 64
-    /// The row's end the tabs and New Tab never enter: the corner's capsule, then what the selected tab offers.
-    static let trailing: CGFloat = 200
     /// How far what the selected tab offers ends from the window's trailing edge, past the corner's capsule.
     static let offeredInset = spacing + cornerWidth + spacing
+    /// The least empty row between New Tab and what the trailing end starts with, which always drags the window.
+    static let leastGap: CGFloat = 40
     /// The location field's width at the trailing end.
     static let fieldWidth: CGFloat = 300
     /// How far a pressed tab travels before it lifts.
@@ -101,8 +98,10 @@ import SwiftUI
     private(set) var torn: UUID?
     /// The gap the strip opens for a tab in hand over it.
     @ObservationIgnored private(set) var gap: Gap?
-    /// Whether the pointer is over the strip, or left it under half a second ago, which shows a page's controls.
-    private(set) var isPointerNear = false
+    /// How wide the row keeps what the selected tab offers at its trailing end: a page's capsule in a window that holds
+    /// a page in any tab or split, and a local address's globe in a window of only terminals. It widens on Slide as
+    /// the window's first page opens and narrows as its last one closes.
+    private(set) var offerWidth = SpringValue(0)
     /// How wide the location field draws, which is 0 while it's closed. It grows out of the trailing end on Glide as
     /// it opens and goes back into it as it closes, and the tabs make room for it on the same spring.
     private(set) var field = SpringValue(0)
@@ -117,7 +116,6 @@ import SwiftUI
     @ObservationIgnored private var pointer: CGPoint?
     /// Set when a tab arrives until the pointer moves, so a second click on New Tab can't close the new tab.
     @ObservationIgnored private var quiet = false
-    @ObservationIgnored private var leaving: Task<Void, Never>?
     /// The pressed tab, where the press was, how far into the tab, and the tab the window showed before it.
     @ObservationIgnored private var press: (id: UUID, point: CGPoint, grab: Double, shown: UUID)?
     @ObservationIgnored private var clock: FrameClock!
@@ -148,23 +146,30 @@ import SwiftUI
 
     // MARK: Geometry
 
-    /// The most width the tabs take before they scroll: the row less the window buttons, New Tab and the trailing end,
-    /// which makes room for the location field while it's open.
-    var room: Double { room(field: field.target) }
+    /// The most width the tabs take before they scroll: the row less the window buttons, New Tab and what the trailing
+    /// end keeps, which is the least gap, what the selected tab offers and the corner's capsule, or the location field
+    /// while it's open. On a short row the tabs keep one tab's width while the gap closes and what's offered shortens
+    /// to its least, and then give up the rest.
+    var room: Double { room(field: field.target, offer: offerWidth.target) }
 
-    private func room(field: Double) -> Double {
-        let trailing = max(Self.trailing, Self.spacing + field + Self.offeredInset)
-        return max(0, width - Self.capsuleX - 2 * Self.inset - Self.spacing - Self.newTabWidth - trailing)
+    private func room(field: Double, offer: Double) -> Double {
+        let row = width - Self.capsuleX - 2 * Self.inset - Self.spacing - Self.newTabWidth
+        let kept = max(Self.leastGap + offer, Self.spacing + field) + Self.offeredInset
+        let least = Self.spacing + min(offer, PageControls.compactWidth) + Self.offeredInset
+        return max(0, row - kept, min(Self.tabWidth, row - least) - field)
     }
 
+    /// The room the tabs have now, beside the field and what's offered as wide as they draw.
+    private var shownRoom: Double { room(field: field.value, offer: offerWidth.value) }
+
     /// How wide the capsule draws now, which leaves room for the field as wide as it draws.
-    package var capsuleWidth: Double { Self.capsule(around: min(content.value, room(field: field.value))) }
+    package var capsuleWidth: Double { Self.capsule(around: min(content.value, shownRoom)) }
 
     /// The capsule's width around tabs this wide, whose padding closes with them, so a window whose only tab is in
     /// hand keeps no sliver of glass.
     private static func capsule(around tabs: Double) -> Double { max(0, tabs) + min(max(0, tabs), 2 * inset) }
     /// How far the tabs can scroll now.
-    var scrollLimit: Double { max(0, content.value - room(field: field.value)) }
+    var scrollLimit: Double { max(0, content.value - shownRoom) }
     var newTabX: Double { Self.capsuleX + capsuleWidth + Self.spacing }
 
     /// Where a tab is going, in the strip's coordinates, which is where it takes clicks.
@@ -245,10 +250,10 @@ import SwiftUI
         slot.id == (wash.value < 0.5 ? selectionFrom : selection)
     }
 
-    /// The number ⌘ selects a tab with, 1 through 8 or 9 for the last, which the tab shows at its end while it's wide enough.
-    /// A pinned tab and a window's only tab show none.
+    /// The number ⌘ selects a tab with, 1 through 8 or 9 for the last, which the tab shows at its end. A pinned tab,
+    /// a window's only tab and a tab pulled off the strip show none.
     func shortcut(_ slot: Slot) -> Int? {
-        guard !slot.isPinned, !hasOneTab, slot.width.target >= Self.shortcutWidth,
+        guard !slot.isPinned, !hasOneTab, slot.id != torn,
               let index = window.tabs.firstIndex(where: { $0.id == slot.id }) else { return nil }
         return index < 8 ? index + 1 : index == window.tabs.count - 1 ? 9 : nil
     }
@@ -279,6 +284,15 @@ import SwiftUI
                 }
             }
             if reduces { field.jump(to: fieldWidth) } else { field.move(to: fieldWidth, on: Motion.glide) }
+        }
+        let offer = window.holdsPage ? PageControls.width : Self.capsuleHeight
+        let offering = offerWidth.target != offer
+        if offering {
+            if reduces || slots.isEmpty {
+                offerWidth.jump(to: offer)
+            } else {
+                offerWidth.move(to: offer, on: Motion.slide)
+            }
         }
         guard !slots.isEmpty else {
             slots = window.tabs.map { Slot($0) }
@@ -364,7 +378,7 @@ import SwiftUI
         }
         let resized = width != self.width
         if resized { self.width = width }
-        if changed || sliding {
+        if changed || sliding || offering {
             relayout(Motion.slide)
         } else if selected || located {
             relayout(Motion.glide)
@@ -391,9 +405,6 @@ import SwiftUI
         let pinned = live.count { $0.isPinned } + (gap?.isPinned == true ? 1 : 0)
         let unpinned = count - pinned
         let separator = pinned > 0 && unpinned > 0 ? Self.hairline : 0
-        let shared = (room - Double(pinned) * Self.pinnedWidth - Self.tabSpacing * Double(max(0, count - 1)) - separator)
-            / Double(max(1, unpinned))
-        let fitted = max(Self.leastTabWidth, min(Self.tabWidth, shared))
 
         var x = 0.0
         var afterPinned = false
@@ -401,7 +412,7 @@ import SwiftUI
         func next(isPinned: Bool) -> (x: Double, width: Double) {
             if afterPinned, !isPinned { x += separator }
             afterPinned = isPinned
-            let place = (x: x, width: isPinned ? Self.pinnedWidth : fitted)
+            let place = (x: x, width: Double(isPinned ? Self.pinnedWidth : Self.tabWidth))
             x += place.width + Self.tabSpacing
             return place
         }
@@ -447,28 +458,10 @@ import SwiftUI
 
     // MARK: The pointer
 
-    private var isPointerOnStrip: Bool {
-        guard let pointer else { return false }
-        return pointer.y >= 0 && pointer.y <= Self.height
-    }
-
     /// Follows the pointer over the strip, or nil once it leaves.
     package func pointerMoved(to point: CGPoint?) {
         if let point, point != pointer { quiet = false }
         pointer = point
-        if isPointerOnStrip {
-            leaving?.cancel()
-            leaving = nil
-            if !isPointerNear { isPointerNear = true }
-        } else if isPointerNear, leaving == nil {
-            // Passing through the strip on the way to a tab doesn't flicker a page's controls.
-            leaving = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(0.5))
-                guard !Task.isCancelled, let self else { return }
-                self.isPointerNear = false
-                self.leaving = nil
-            }
-        }
         updateHover()
     }
 
@@ -648,7 +641,7 @@ import SwiftUI
 
     private var isMoving: Bool {
         selectionX.isMoving || selectionWidth.isMoving || wash.isMoving || content.isMoving || scroll.isMoving
-            || field.isMoving || lift.isMoving
+            || field.isMoving || offerWidth.isMoving || lift.isMoving
             || slots.contains { $0.x.isMoving || $0.width.isMoving || $0.ink.isMoving }
     }
 
@@ -667,6 +660,7 @@ import SwiftUI
         if content.isMoving { content.step(seconds) }
         if scroll.isMoving { scroll.step(seconds) }
         if field.isMoving { field.step(seconds) }
+        if offerWidth.isMoving { offerWidth.step(seconds) }
         if lift.isMoving {
             lift.step(seconds)
             if !lift.isMoving, held == nil { lifted = nil }

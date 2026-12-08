@@ -309,6 +309,9 @@ import Thrush
     /// How many tabs are pinned, which always come first.
     var pinnedCount: Int { tabs.prefix { $0.isPinned }.count }
 
+    /// Whether a page is open in any tab or split, which keeps room for a page's capsule at the strip's trailing end.
+    var holdsPage: Bool { tabs.contains { $0.splits.values.contains { $0.page != nil } } }
+
     /// Puts a tab after the selected one, or at `index`, and selects it. A pinned tab stays among the pinned ones,
     /// and any other after them.
     func insert(_ tab: Tab, at index: Int? = nil) {

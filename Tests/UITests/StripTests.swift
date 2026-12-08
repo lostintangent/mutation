@@ -78,7 +78,7 @@ final class StripTests: AppTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
         app.typeText("/tmp")
         XCTAssertEqual(field.value as? String, "/tmp", "⌘L's field should take the keyboard.")
-        // The tabs narrow to make room for the field, which covers none of them.
+        // The tabs scroll aside to make room for the field, which covers none of them.
         save("field-beside-tabs")
         // What's typed right after Return reaches the tab it opens, before the tab has even drawn.
         step += 1
@@ -189,7 +189,7 @@ final class StripTests: AppTestCase {
         save("split-off", of: XCUIScreen.main)
 
         // Its tab, dropped on the leading edge of the first window's tab beside it, joins that tab, and its emptied
-        // window closes. The drag starts on the tab's title, since a window as narrow as the split narrows its tab.
+        // window closes. The drag starts on the tab's title, wherever the window put it.
         let leading = own.midX > home.midX
         let title = try XCTUnwrap(app.windows.allElementsBoundByIndex.first { $0.frame == own }?.staticTexts.firstMatch,
                                   app.debugDescription).frame

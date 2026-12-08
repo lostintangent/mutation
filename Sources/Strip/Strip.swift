@@ -57,12 +57,14 @@ struct Strip: View {
         let pinned: [Bool]
         let selection: UUID
         let isLocating: Bool
+        let holdsPage: Bool
 
         @MainActor init(window: Window) {
             tabs = window.tabs.map(\.id)
             pinned = window.tabs.map(\.isPinned)
             selection = window.selection
             isLocating = window.isLocating
+            holdsPage = window.holdsPage
         }
     }
 }

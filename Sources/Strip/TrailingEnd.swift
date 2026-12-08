@@ -17,18 +17,11 @@ struct TrailingEnd: View {
         let check = Check(window: window, isKey: windowState == .key, showsAddress: !window.isLocating && split.page == nil)
         ZStack(alignment: .trailing) {
             if case .page(let page) = split.content, !window.isLocating {
-                // A page's controls stay in sight while the row has room for all of them and 120 pt of empty row to
-                // drag the window by. On a shorter row they wait for the pointer to come to the strip, or show while
-                // the page loads.
-                let tab = window.selectedTab
-                let isShown = room >= PageControls.width(in: tab) + 120 || motion.isPointerNear || page.isLoading
-                PageControls(page: page, split: split, tab: tab, controller: controller, room: room) {
+                PageControls(page: page, split: split, tab: window.selectedTab, controller: controller, room: room) {
                     (window.isLocating, window.isEditingAddress) = (true, true)
                 }
-                    .opacity(isShown ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.15), value: isShown)
-                    .transition(.opacity)
-                    .id(split.id)
+                .transition(.opacity)
+                .id(split.id)
             } else if let offered, !window.isLocating {
                 LocalAddressButton(address: offered) { inSplit in
                     Workspace.shared.open(Location(offered), in: window, inSplit: inSplit)
@@ -127,8 +120,9 @@ private struct LocalAddressButton: View {
 
 /// Back, forward, the page's icon and address and reload, in one glass capsule, with the page's loading along its
 /// bottom. In a tab of several splits the page's own split's buttons follow, since a page draws nothing on itself, and
-/// a drag on its icon moves its split.
-private struct PageControls: View {
+/// a drag on its icon moves its split. On a short row the address shortens, the split's buttons leave, and then the
+/// address goes, leaving the icon, which still opens the field and moves the split.
+struct PageControls: View {
     let page: Page
     let split: Split
     let tab: Tab
@@ -139,47 +133,58 @@ private struct PageControls: View {
     /// Whether a drag on the icon has the split in hand.
     @GestureState private var isMoving = false
 
-    /// The widest the capsule gets in `tab`, with its split's buttons when it has several, and the narrowest it gets
-    /// with the address.
-    static func width(in tab: Tab) -> CGFloat { tab.splits.count > 1 ? 333 : 268 }
+    /// The capsule's width, which the row keeps for it, the narrowest it gets with the address, and how wide it is
+    /// without it.
+    static let width: CGFloat = 268
     static let narrowest: CGFloat = 200
+    static let compactWidth = 4 * controlWidth + 2 * padding
+    private static let controlWidth: CGFloat = 30
+    private static let padding: CGFloat = 6
+    /// How much the split's buttons widen the capsule where the row has room past its least gap, and the least the
+    /// address keeps past the compact capsule beside them before they leave.
+    private static let splitButtonsWidth = 2 * controlWidth + 5
+    private static let leastAddress: CGFloat = 60
 
     var body: some View {
         let many = tab.splits.count > 1
-        let isCompact = room < Self.narrowest + (many ? Self.width(in: tab) - 268 : 0)
+        let wide = Self.width + Self.splitButtonsWidth
+        let width = many && room + StripMotion.spacing - StripMotion.leastGap >= wide ? wide : min(Self.width, room)
+        let isCompact = room < Self.narrowest
+        let showsSplitButtons = many && width - Self.compactWidth - Self.splitButtonsWidth >= Self.leastAddress
         HStack(spacing: 0) {
             control("Back", "chevron.left", enabled: page.canGoBack, action: page.goBack)
             control("Forward", "chevron.right", enabled: page.canGoForward, action: page.goForward)
-            if !isCompact {
-                Button(action: showsField) {
-                    HStack(spacing: 6) {
-                        // The icon is the split's grip, which takes its own press ahead of the address's.
-                        PageIcon(page: page)
-                            .contentShape(Rectangle())
-                            .pointerStyle(.grabIdle)
-                            .gesture(moving)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Strip.space)) } action: {
-                                controller.strip.pageIconFrame = $0
-                            }
+            Button(action: showsField) {
+                HStack(spacing: 6) {
+                    // The icon is the split's grip, which takes its own press ahead of the address's.
+                    PageIcon(page: page)
+                        .contentShape(Rectangle())
+                        .pointerStyle(.grabIdle)
+                        .gesture(moving)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Strip.space)) } action: {
+                            controller.strip.pageIconFrame = $0
+                        }
+                    if !isCompact {
                         Text(page.site)
                             .font(.system(size: 13, weight: .medium))
                             .fadesOut()
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help(page.address.absoluteString)
-                // Named for what it does, so it doesn't read as the strip's button for a local address.
-                .accessibilityLabel("Address")
-                .accessibilityValue(page.address.absoluteString)
+                .frame(minWidth: isCompact ? Self.controlWidth : nil,
+                       maxWidth: isCompact ? Self.controlWidth : .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(page.address.absoluteString)
+            // Named for what it does, so it doesn't read as the strip's button for a local address.
+            .accessibilityLabel("Address")
+            .accessibilityValue(page.address.absoluteString)
             if page.isLoading {
                 control("Stop", "xmark", enabled: true, action: page.stop)
             } else {
                 control("Reload", "arrow.clockwise", enabled: true, action: page.reload)
             }
-            if many {
+            if showsSplitButtons {
                 Rectangle().fill(.primary.opacity(0.14)).frame(width: 1, height: 16).frame(width: 5)
                 ForEach([Split.Action.maximize, .close], id: \.self) { action in
                     control(action.title(in: tab), action.symbol(in: tab), enabled: true) {
@@ -188,8 +193,9 @@ private struct PageControls: View {
                 }
             }
         }
-        .padding(.horizontal, 6)
-        .frame(width: isCompact ? nil : min(Self.width(in: tab), room), height: StripMotion.capsuleHeight)
+        .padding(.horizontal, Self.padding)
+        .frame(width: isCompact ? nil : width, height: StripMotion.capsuleHeight)
+        .animation(Motion.animation(Motion.slide), value: width == wide)
         .overlay(alignment: .bottomLeading) { Progress(page: page) }
         .clipShape(Capsule())
         .surface(Capsule())
@@ -238,7 +244,7 @@ private struct PageControls: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
-                .frame(width: 30, height: StripMotion.capsuleHeight)
+                .frame(width: Self.controlWidth, height: StripMotion.capsuleHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

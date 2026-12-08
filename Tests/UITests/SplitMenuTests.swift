@@ -48,8 +48,6 @@ final class SplitMenuTests: AppTestCase {
         // keyboard. Maximize Split there fills the tab with the page, and Restore Split brings the terminal back.
         let page = app.webViews.firstMatch, window = app.windows.firstMatch
         page.click()
-        // On a row this short the page's controls show once the pointer comes to the strip.
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0)).withOffset(CGVector(dx: 0, dy: 26)).hover()
         let maximize = window.buttons["Maximize Split"]
         XCTAssertTrue(maximize.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(window.buttons["Close Split"].exists, app.debugDescription)

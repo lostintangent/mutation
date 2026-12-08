@@ -37,7 +37,7 @@ import Thrush
         #expect(!strip.endPress())
     }
 
-    @Test func aResizeRerunsOnlyTheTabsItMoves() {
+    @Test func aResizeMovesNoTab() {
         let (window, _) = Self.window(tabs: 3)
         let strip = StripMotion(window: window)
         strip.sync(width: 900)
@@ -46,9 +46,37 @@ import Thrush
             for slot in strip.slots { _ = (slot.x, slot.width) }
         } onChange: { moved.isSet = true }
         strip.sync(width: 880)
-        #expect(!moved.isSet, "Tabs at their full width keep their places as the window narrows.")
         strip.sync(width: 500)
-        #expect(moved.isSet, "Tabs narrow once the row has no room for them.")
+        #expect(!moved.isSet, "Tabs keep their places as the window narrows, and scroll once the row is short.")
+        #expect(strip.scrollLimit > 0)
+    }
+
+    /// Tabs keep their width and scroll, so New Tab, what the trailing end offers and the corner's capsule always show,
+    /// with the least gap before what's offered. A window that holds a page keeps room for a page's capsule whichever
+    /// tab is selected, and one of only terminals keeps room for a local address's globe.
+    @Test func theRowKeepsRoomForWhatTheTrailingEndOffers() {
+        let (window, tabs) = Self.window(tabs: 12)
+        let strip = StripMotion(window: window)
+        func kept(_ width: CGFloat) -> CGFloat {
+            strip.sync(width: width)
+            return width - strip.newTabFrame.maxX
+        }
+        #expect(kept(1000) == StripMotion.leastGap + StripMotion.capsuleHeight + StripMotion.offeredInset)
+
+        window.insert(Tab(Split(id: UUID(), content: .page(Page(URL(string: "about:blank")!)))))
+        #expect(kept(1000) == StripMotion.leastGap + PageControls.width + StripMotion.offeredInset)
+        window.selection = tabs[0].id
+        #expect(kept(1000) == StripMotion.leastGap + PageControls.width + StripMotion.offeredInset)
+
+        // On a short row the tabs keep one tab while the gap closes and the page's capsule shortens to its least, and
+        // then give up the rest.
+        #expect(kept(696) == StripMotion.leastGap + PageControls.width + StripMotion.offeredInset)
+        #expect(strip.capsuleFrame.width == StripMotion.tabWidth + 2 * StripMotion.inset)
+        #expect(kept(528) == StripMotion.spacing + PageControls.compactWidth + StripMotion.offeredInset)
+        #expect(strip.capsuleFrame.width == StripMotion.tabWidth + 2 * StripMotion.inset)
+        #expect(kept(420) == StripMotion.spacing + PageControls.compactWidth + StripMotion.offeredInset)
+        #expect(strip.capsuleFrame.width > 2 * StripMotion.inset)
+        #expect(strip.slots.allSatisfy { $0.width.target == StripMotion.tabWidth })
     }
 
     @Test func aScrollMovesTheTabsAsFarAsTheyGo() {
@@ -71,9 +99,6 @@ import Thrush
         let strip = StripMotion(window: window)
         strip.sync(width: 3000)
         #expect(strip.slots.map { strip.shortcut($0) } == [nil, 2, 3, 4, 5, 6, 7, 8, nil, nil, 9])
-
-        strip.sync(width: 1200)
-        #expect(strip.slots.allSatisfy { strip.shortcut($0) == nil })
 
         let (one, _) = Self.window(tabs: 1)
         let alone = StripMotion(window: one)
@@ -109,11 +134,13 @@ import Thrush
         window.isLocating = true
         strip.sync(width: 900)
         walk("open")
-        #expect(strip.slots.map(\.width.value).allSatisfy { $0 < widths[0] })
+        #expect(strip.slots.map(\.width.value) == widths)
+        #expect(strip.scroll.value > 0)
         window.isLocating = false
         strip.sync(width: 900)
         walk("close")
         #expect(strip.slots.map(\.width.value) == widths)
+        #expect(strip.scroll.value == 0)
         #expect(strip.field.value == 0)
     }
 

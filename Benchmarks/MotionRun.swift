@@ -276,8 +276,8 @@ import os
             await round {
                 await self.play("Close several", for: 1.2) {
                     let count = window.tabs.count
-                    // The rest close up at once, and narrowed tabs widen as they do, so each click goes to the close
-                    // button of the second tab wherever it is then.
+                    // The rest close up at once, so each click goes to the close button of the second tab wherever it
+                    // is then.
                     for _ in 0..<3 {
                         guard let slot = self.strip.slots.first(where: { $0.id == window.tabs[1].id }) else { return false }
                         await self.click(self.strip.closeFrame(of: slot))
