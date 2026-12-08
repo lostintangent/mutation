@@ -108,7 +108,7 @@ struct WorkspaceCommands: Commands {
                 .disabled(shown.page == nil)
                 .keyboardShortcut("r")
             // Find acts on a terminal too, since a disabled item would still take ⌘F and ⌘G from its find bar.
-            Button("Find", systemImage: Symbol.find) { find(.showFindInterface) }
+            Button("Find…", systemImage: Symbol.find) { find(.showFindInterface) }
                 .keyboardShortcut("f")
                 .disabled(!shown.canFind)
             Button("Find Next", systemImage: Symbol.findNext) { find(.nextMatch) }
