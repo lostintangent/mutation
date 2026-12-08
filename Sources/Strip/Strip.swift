@@ -230,9 +230,14 @@ private struct LiftedTab: View {
     var body: some View {
         if let id = motion.lifted, let slot = motion.slots.first(where: { $0.id == id }) {
             let lift = motion.lift.value
-            let x = motion.held == id ? motion.heldX : slot.x.value
+            let isHeld = motion.held == id
+            let x = isHeld ? motion.heldX : slot.x.value
+            // In hand it shows its title alone. Dropped, it lands as its place draws it, hovered under the pointer.
+            let isHovered = motion.hover == id
             Chip(tint: slot.tab.shownColor, width: slot.width.value, alignment: slot.isPinned ? .center : .leading, lift: lift) {
-                TabLabel(tab: slot.tab, isPinned: slot.isPinned, isSelected: true, showsClose: false)
+                TabLabel(tab: slot.tab, isPinned: slot.isPinned, isSelected: true,
+                         showsClose: isHovered && motion.canClose(slot), shortcut: isHeld ? nil : motion.shortcut(slot),
+                         isHovered: isHovered, circlesSound: isHovered && motion.hoversSound)
             }
             .scaleEffect(Motion.reducesMotion ? 1 : 1 + 0.04 * lift)
             .offset(x: StripMotion.tabsX + x - motion.scrolled(isPinned: slot.isPinned), y: StripMotion.tabsY)

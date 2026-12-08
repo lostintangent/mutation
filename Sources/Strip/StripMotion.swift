@@ -34,7 +34,7 @@ import SwiftUI
     /// The location field's width at the trailing end.
     static let fieldWidth: CGFloat = 300
     /// How far tabs fade out where they run past an end of their capsule.
-    static let fade: CGFloat = 24
+    package static let fade: CGFloat = 24
     /// How fast a tab held at a faded end scrolls the row toward it, in points a second, once it's that far in.
     static let heldScrollSpeed: Double = 480
     /// How far a pressed tab travels before it lifts.

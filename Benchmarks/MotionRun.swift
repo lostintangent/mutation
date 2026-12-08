@@ -220,9 +220,11 @@ import os
                 self.strip.pointerMoved(to: nil)
             }
             await round {
-                // Two tabs apart among those in view, since the row scrolls once its tabs outgrow it.
+                // Two tabs apart among those clear of the row's faded ends, since selecting a tab under a fade
+                // scrolls the row to show it, which Select doesn't play.
+                let clear = self.strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
                 let shown = self.strip.slots.indices.filter {
-                    self.strip.capsuleFrame.contains(self.strip.frame(of: self.strip.slots[$0]))
+                    clear.contains(self.strip.frame(of: self.strip.slots[$0]))
                 }
                 let first = shown.first ?? 0
                 for index in [first, min(first + 3, shown.last ?? 0)] {
