@@ -83,30 +83,37 @@ private struct TabsCapsule: View {
     }
 }
 
-/// Every tab and the selection, clipped to the capsule, with a fade at an end the tabs scroll past.
+/// Every tab and the selection, clipped to the capsule. The pinned tabs and their line hold its leading end and the
+/// rest scroll beside them, fading out at an end they run past.
 private struct TabsLayer: View {
     let motion: StripMotion
 
     var body: some View {
-        let scroll = motion.scroll.value
+        let fades = motion.fades
         ZStack(alignment: .topLeading) {
-            SelectionFill(motion: motion)
-            ForEach(motion.slots) { slot in
-                TabSlot(slot: slot, motion: motion)
+            SelectionFill(motion: motion, start: fades.start)
+            ZStack(alignment: .topLeading) {
+                ForEach(motion.slots.filter(\.isPinned)) { TabSlot(slot: $0, motion: motion) }
+                PinnedHairline(motion: motion)
             }
-            PinnedHairline(motion: motion)
+            .offset(x: -motion.scrolled(isPinned: true))
+            .inCapsule(of: motion)
+            ZStack(alignment: .topLeading) {
+                ForEach(motion.slots.filter { !$0.isPinned }) { TabSlot(slot: $0, motion: motion) }
+            }
+            .offset(x: -motion.scroll.value)
+            .inCapsule(of: motion)
+            .mask(alignment: .leading) { Color.black.padding(.leading, fades.start) }
         }
-        .offset(x: -scroll)
-        .padding(StripMotion.inset)
-        .frame(width: motion.capsuleWidth, height: StripMotion.capsuleHeight, alignment: .topLeading)
         .clipShape(Capsule())
         .mask {
             HStack(spacing: 0) {
+                Color.black.frame(width: fades.start)
                 LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: scroll > 0.5 ? 16 : 0)
+                    .frame(width: fades.leading)
                 Color.black
                 LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: scroll < motion.scrollLimit - 0.5 ? 16 : 0)
+                    .frame(width: fades.trailing)
             }
         }
         .offset(x: StripMotion.capsuleX, y: StripMotion.capsuleY)
@@ -116,18 +123,31 @@ private struct TabsLayer: View {
 }
 
 /// The selected tab's brighter fill, washed with its tint, which glides between tabs. A window's only tab has none, and
-/// it fades in as a second tab opens.
+/// it fades in as a second tab opens. Resting on a tab that scrolls, it hides under the pinned tabs as its tab does,
+/// and from `start` on, where that tab shows.
 private struct SelectionFill: View {
     let motion: StripMotion
+    let start: Double
 
     var body: some View {
         let selected = motion.slots.first { $0.id == motion.selection }
         let hidden = motion.lifted != nil && motion.lifted == motion.selection
+        let scrolls = !motion.selectsPinned && !motion.selectionX.isMoving
         TabFill(from: motion.washFrom, to: selected?.tab.shownColor, wash: motion.wash.value)
             .animation(.easeInOut(duration: 0.15)) { $0.opacity(motion.hasOneTab ? 0 : 1) }
             .frame(width: max(0, motion.selectionWidth.value), height: StripMotion.tabHeight)
-            .offset(x: motion.selectionX.value)
+            .offset(x: motion.selectionX.value - motion.scrolled(isPinned: motion.selectsPinned))
             .opacity(selected == nil || hidden ? 0 : 1)
+            .inCapsule(of: motion)
+            .mask(alignment: .leading) { Color.black.padding(.leading, scrolls ? start : 0) }
+    }
+}
+
+extension View {
+    /// Sets tabs inside the capsule, as wide as it draws.
+    fileprivate func inCapsule(of motion: StripMotion) -> some View {
+        padding(StripMotion.inset)
+            .frame(width: motion.capsuleWidth, height: StripMotion.capsuleHeight, alignment: .topLeading)
     }
 }
 
@@ -202,7 +222,7 @@ private struct LiftedTab: View {
                 TabLabel(tab: slot.tab, isPinned: slot.isPinned, isSelected: true, showsClose: false)
             }
             .scaleEffect(Motion.reducesMotion ? 1 : 1 + 0.04 * lift)
-            .offset(x: StripMotion.tabsX + x - motion.scroll.value, y: StripMotion.tabsY)
+            .offset(x: StripMotion.tabsX + x - motion.scrolled(isPinned: slot.isPinned), y: StripMotion.tabsY)
             .allowsHitTesting(false)
         }
     }

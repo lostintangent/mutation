@@ -79,6 +79,63 @@ import Thrush
         #expect(strip.slots.allSatisfy { $0.width.target == StripMotion.tabWidth })
     }
 
+    /// Pinned tabs hold the capsule's leading end as the rest scroll beside them, and a tab scrolled under them takes
+    /// no clicks there. The selected tab shows whole, clear of a faded end, and where the capsule is too short for
+    /// that the fades give way.
+    @Test func pinnedTabsHoldTheLeadingEndAsTheRestScroll() {
+        let (window, tabs) = Self.window(tabs: 12)
+        tabs[0].isPinned = true
+        tabs[1].isPinned = true
+        window.selection = tabs[11].id
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let pinned = strip.frame(of: strip.slots[0])
+        #expect(pinned.minX == StripMotion.tabsX)
+        #expect(strip.frame(of: strip.slots[11]).maxX == strip.capsuleFrame.maxX - StripMotion.inset)
+
+        window.selection = tabs[6].id
+        strip.sync(width: 900)
+        while strip.step(1.0 / 120) {}
+        let fades = strip.fades
+        #expect(fades.leading == StripMotion.fade && fades.trailing == StripMotion.fade)
+        #expect(strip.frame(of: strip.slots[0]) == pinned)
+        let start: CGFloat = StripMotion.capsuleX + fades.start
+        #expect(strip.frame(of: strip.slots[6]).minX == start + StripMotion.fade)
+        #expect(strip.frame(of: strip.slots[5]).minX < pinned.maxX)
+        #expect(strip.slot(at: CGPoint(x: pinned.midX, y: pinned.midY))?.id == tabs[0].id)
+        #expect(strip.slot(at: CGPoint(x: start - 1, y: pinned.midY)) == nil)
+        #expect(strip.slot(at: CGPoint(x: start + 1, y: pinned.midY))?.id == tabs[5].id)
+
+        strip.sync(width: 540)
+        while strip.step(1.0 / 120) {}
+        let narrow = strip.fades
+        let selected = strip.frame(of: strip.slots[6])
+        #expect(narrow.leading < StripMotion.fade)
+        #expect(strip.frame(of: strip.slots[0]) == pinned)
+        #expect(selected.minX >= StripMotion.capsuleX + narrow.start + narrow.leading)
+        #expect(selected.maxX <= strip.capsuleFrame.maxX - narrow.trailing)
+    }
+
+    /// A tab held within 24 pt of a faded end scrolls the row toward it, and passes the tabs it scrolls past.
+    @Test func aTabHeldAtAFadedEndScrollsTheRow() {
+        let (window, tabs) = Self.window(tabs: 12)
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let start = strip.frame(of: strip.slots[1])
+        strip.press(strip.slots[1], at: CGPoint(x: start.midX, y: start.midY))
+        strip.sync(width: 900)
+        strip.drag(to: CGPoint(x: strip.capsuleFrame.maxX - 10, y: start.midY))
+        for _ in 0..<480 { _ = strip.step(1.0 / 120) }
+        #expect(strip.scroll.value == strip.scrollLimit)
+        #expect(window.tabs.last?.id == tabs[1].id)
+
+        strip.drag(to: CGPoint(x: strip.capsuleFrame.minX + 10, y: start.midY))
+        for _ in 0..<480 { _ = strip.step(1.0 / 120) }
+        #expect(strip.scroll.value == 0)
+        #expect(window.tabs.first?.id == tabs[1].id)
+        #expect(strip.endPress())
+    }
+
     @Test func aScrollMovesTheTabsAsFarAsTheyGo() {
         let (window, tabs) = Self.window(tabs: 12)
         let strip = StripMotion(window: window)
@@ -121,7 +178,7 @@ import Thrush
                 let capsule = StripMotion.capsuleX + strip.capsuleWidth
                 #expect(strip.newTabX + StripMotion.newTabWidth < field, "\(step) frame \(frame)")
                 for slot in strip.slots {
-                    let maxX = StripMotion.tabsX + slot.x.value - strip.scroll.value + slot.width.value
+                    let maxX = StripMotion.tabsX + slot.x.value - strip.scrolled(isPinned: false) + slot.width.value
                     #expect(min(maxX, capsule) < field, "\(step) frame \(frame)")
                     if slot.id == window.selection {
                         #expect(maxX <= capsule - StripMotion.inset + 0.5, "\(step) frame \(frame)")

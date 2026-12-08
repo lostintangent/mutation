@@ -26,6 +26,9 @@ struct TrailingEnd: View {
                 LocalAddressButton(address: offered) { inSplit in
                     Workspace.shared.open(Location(offered), in: window, inSplit: inSplit)
                 }
+                // In full only beside the row's least gap.
+                .frame(maxWidth: max(room + StripMotion.spacing - StripMotion.leastGap, StripMotion.capsuleHeight),
+                       alignment: .trailing)
                 .transition(.opacity)
             }
             // The field stays while it closes, and goes once it's back in the trailing end and faded.
@@ -82,8 +85,8 @@ extension TrailingEnd {
     }
 }
 
-/// A local address as a glass button with `globe` and its host and port, or the globe alone when the row is short of
-/// room. A click opens it in a tab beside this one, and an Option-click in a split.
+/// A local address as a glass button with `globe` and its host and port, or the globe alone where the row has no room
+/// for them. A click opens it in a tab beside this one, and an Option-click in a split.
 private struct LocalAddressButton: View {
     let address: URL
     let open: (_ inSplit: Bool) -> Void

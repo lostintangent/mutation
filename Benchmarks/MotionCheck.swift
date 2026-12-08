@@ -269,9 +269,11 @@ import WebKit
         var sample = Sample(time: time, noted: CACurrentMediaTime())
         sample.bounds = content.bounds.divided(atDistance: StripMotion.height, from: .minYEdge).remainder
         for slot in strip.slots {
-            sample.tabs[slot.id] = Span(x: slot.x.value - strip.scroll.value, width: slot.fadeWidth ?? slot.width.value)
+            sample.tabs[slot.id] = Span(x: slot.x.value - strip.scrolled(isPinned: slot.isPinned),
+                                        width: slot.fadeWidth ?? slot.width.value)
         }
-        sample.selection = Span(x: strip.selectionX.value - strip.scroll.value, width: strip.selectionWidth.value)
+        sample.selection = Span(x: strip.selectionX.value - strip.scrolled(isPinned: strip.selectsPinned),
+                                width: strip.selectionWidth.value)
         sample.capsule = strip.capsuleWidth
         var glass: [ObjectIdentifier: CGRect] = [:]
         note(content, in: content, into: &sample.canvases, glass: &glass)

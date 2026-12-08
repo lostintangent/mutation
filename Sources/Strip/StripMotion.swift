@@ -33,6 +33,10 @@ import SwiftUI
     static let leastGap: CGFloat = 40
     /// The location field's width at the trailing end.
     static let fieldWidth: CGFloat = 300
+    /// How far tabs fade out where they run past an end of their capsule.
+    static let fade: CGFloat = 24
+    /// How fast a tab held at a faded end scrolls the row toward it, in points a second, once it's that far in.
+    static let heldScrollSpeed: Double = 480
     /// How far a pressed tab travels before it lifts.
     static let liftDistance: CGFloat = 4
     /// How far past the strip, above or below it or past the window's side, a dragged tab leaves the capsule.
@@ -46,7 +50,7 @@ import SwiftUI
         package var width = SpringValue(0)
         /// How much of its icon and title show, which fade as it opens and closes.
         var ink: SpringValue
-        var isPinned: Bool
+        package internal(set) var isPinned: Bool
         var isClosing = false
         /// The width a closing tab keeps while it fades in place, with Reduce Motion, as the rest move at once.
         package var fadeWidth: Double?
@@ -74,7 +78,13 @@ import SwiftUI
     private(set) var wash = SpringValue(1)
     /// How wide the tabs are together, which the capsule wraps up to the room it has.
     private(set) var content = SpringValue(0)
+    /// How far the tabs after the pinned ones have scrolled.
     package private(set) var scroll = SpringValue(0)
+    /// Where the tabs after the pinned ones begin, past the pinned tabs and their line, which hold the capsule's
+    /// leading end.
+    private(set) var lead = SpringValue(0)
+    /// Whether the selected tab is pinned, which says how far the fill has scrolled.
+    package private(set) var selectsPinned = false
     private(set) var width: Double = 0
     /// The tab under the pointer, which shows its close button.
     private(set) var hover: UUID?
@@ -91,6 +101,8 @@ import SwiftUI
     /// The tab a person is dragging, and where.
     private(set) var held: UUID?
     private(set) var heldX: Double = 0
+    /// Where the pointer holds the held tab.
+    private var heldPoint = CGPoint.zero
     /// The tab that lifted last, and how far it's lifted, which falls back to nothing after a drop.
     private(set) var lifted: UUID?
     private(set) var lift = SpringValue(0)
@@ -148,19 +160,41 @@ import SwiftUI
 
     /// The most width the tabs take before they scroll: the row less the window buttons, New Tab and what the trailing
     /// end keeps, which is the least gap, what the selected tab offers and the corner's capsule, or the location field
-    /// while it's open. On a short row the tabs keep one tab's width while the gap closes and what's offered shortens
-    /// to its least, and then give up the rest.
-    var room: Double { room(field: field.target, offer: offerWidth.target) }
+    /// while it's open. On a short row the tabs keep the pinned tabs and one more while the gap closes and what's
+    /// offered shortens to its least, and then give up the rest.
+    var room: Double { room(field: field.target, offer: offerWidth.target, lead: lead.target) }
 
-    private func room(field: Double, offer: Double) -> Double {
+    private func room(field: Double, offer: Double, lead: Double) -> Double {
         let row = width - Self.capsuleX - 2 * Self.inset - Self.spacing - Self.newTabWidth
         let kept = max(Self.leastGap + offer, Self.spacing + field) + Self.offeredInset
         let least = Self.spacing + min(offer, PageControls.compactWidth) + Self.offeredInset
-        return max(0, row - kept, min(Self.tabWidth, row - least) - field)
+        return max(0, row - kept, min(lead + Self.tabWidth, row - least) - field)
     }
 
     /// The room the tabs have now, beside the field and what's offered as wide as they draw.
-    private var shownRoom: Double { room(field: field.value, offer: offerWidth.value) }
+    private var shownRoom: Double { room(field: field.value, offer: offerWidth.value, lead: lead.value) }
+
+    /// How far tabs have scrolled as they draw, pinned or not, or where they're going with `going`. The pinned tabs
+    /// hold the capsule's leading end, and scroll only as far as a row too short for them and one more tab needs.
+    package func scrolled(isPinned: Bool, going: Bool = false) -> Double {
+        let scroll = going ? scroll.target : scroll.value
+        guard isPinned else { return scroll }
+        let lead = going ? lead.target : lead.value
+        return min(scroll, max(0, lead + Self.tabWidth - (going ? room : shownRoom)))
+    }
+
+    /// Where the tabs after the pinned ones begin in the capsule as they draw, and how far they fade at each end they
+    /// run past. A fade grows in over the first 24 pt of scroll, and gives way where the capsule is too short to show
+    /// the selected tab whole between two.
+    var fades: (start: Double, leading: Double, trailing: Double) {
+        let pinned = scrolled(isPinned: true)
+        let start = lead.value - pinned
+        let fade = fadeWidth(around: capsuleWidth - start)
+        return (start, min(fade, scroll.value - pinned), min(fade, max(0, scrollLimit - scroll.value)))
+    }
+
+    /// How far tabs fade in a scrolling part of the capsule this wide.
+    private func fadeWidth(around width: Double) -> Double { min(Self.fade, max(0, (width - Self.tabWidth) / 2)) }
 
     /// How wide the capsule draws now, which leaves room for the field as wide as it draws.
     package var capsuleWidth: Double { Self.capsule(around: min(content.value, shownRoom)) }
@@ -174,7 +208,8 @@ import SwiftUI
 
     /// Where a tab is going, in the strip's coordinates, which is where it takes clicks.
     package func frame(of slot: Slot) -> CGRect {
-        CGRect(x: Self.tabsX + slot.x.target - scroll.target, y: Self.tabsY, width: slot.width.target, height: Self.tabHeight)
+        CGRect(x: Self.tabsX + slot.x.target - scrolled(isPinned: slot.isPinned, going: true), y: Self.tabsY,
+               width: slot.width.target, height: Self.tabHeight)
     }
 
     /// Where the tabs show, with the capsule's padding, where they're going.
@@ -186,8 +221,8 @@ import SwiftUI
     /// Where the gap for a tab in hand is going.
     var gapFrame: CGRect? {
         guard let gap else { return nil }
-        return CGRect(x: Self.tabsX + gap.place.x - scroll.target, y: Self.tabsY, width: gap.place.width,
-                      height: Self.tabHeight)
+        return CGRect(x: Self.tabsX + gap.place.x - scrolled(isPinned: gap.isPinned, going: true), y: Self.tabsY,
+                      width: gap.place.width, height: Self.tabHeight)
     }
 
     var newTabFrame: CGRect {
@@ -210,13 +245,14 @@ import SwiftUI
         return point.x < frame.minX + Self.capsuleHeight ? .newTab : .newTabList
     }
 
-    /// The tab under a point, by where tabs are going.
+    /// The tab under a point, by where tabs are going. A tab scrolled under the pinned ones takes no clicks there.
     func slot(at point: CGPoint) -> Slot? {
         let visible = capsuleFrame.insetBy(dx: Self.inset, dy: 0)
         guard visible.contains(point) else { return nil }
+        let start = Self.capsuleX + lead.target - scrolled(isPinned: true, going: true)
         return slots.first {
             let frame = frame(of: $0)
-            return !$0.isClosing && frame.minX <= point.x && point.x < frame.maxX
+            return !$0.isClosing && frame.minX <= point.x && point.x < frame.maxX && ($0.isPinned || point.x >= start)
         }
     }
 
@@ -330,6 +366,7 @@ import SwiftUI
                     changed = true
                 }
                 if slot.isPinned != tab.isPinned {
+                    carry(&slot.x, from: slot.isPinned)
                     slot.isPinned = tab.isPinned
                     changed = true
                 }
@@ -433,7 +470,10 @@ import SwiftUI
                 if hasOneTab, count > 1 {
                     selectionX.jump(to: slot.x.value)
                     selectionWidth.jump(to: slot.width.value)
+                } else if slot.isPinned != selectsPinned {
+                    carry(&selectionX, from: selectsPinned)
                 }
+                selectsPinned = slot.isPinned
                 go(self, \.selectionX, place.x)
                 go(self, \.selectionWidth, place.width)
             }
@@ -442,13 +482,23 @@ import SwiftUI
         if hasOneTab != (count < 2) { hasOneTab = count < 2 }
         let total = max(0, x - Self.tabSpacing)
         go(self, \.content, total)
+        go(self, \.lead, Double(pinned) * (Self.pinnedWidth + Self.tabSpacing) + separator)
 
-        // The selected tab stays in view when the tabs scroll.
+        // The selected tab stays in view when the tabs scroll, clear of a faded end. The pinned tabs scroll only as
+        // far as a short row needs, so a pinned tab asks the row to scroll only then.
         let visible = min(content.target, room)
+        let pinnedLimit = max(0, lead.target + Self.tabWidth - room)
         var offset = scroll.target
         if let slot = live.first(where: { $0.id == selection }) {
-            offset = min(offset, slot.x.target)
-            offset = max(offset, slot.x.target + slot.width.target - visible)
+            let x = slot.x.target, end = x + slot.width.target
+            if slot.isPinned {
+                if x < pinnedLimit { offset = min(offset, x) }
+                offset = max(offset, end - visible)
+            } else {
+                let fade = fadeWidth(around: visible + 2 * Self.inset - lead.target + pinnedLimit)
+                offset = min(offset, pinnedLimit + max(0, x + Self.inset - lead.target - fade))
+                offset = max(offset, end + fade - Self.inset - visible)
+            }
         }
         go(self, \.scroll, min(max(0, offset), max(0, total - visible)))
         updateHover()
@@ -491,7 +541,8 @@ import SwiftUI
 
     /// A press on a tab, which selects it and may become a drag.
     func press(_ slot: Slot, at point: CGPoint) {
-        press = (slot.id, point, point.x - (Self.tabsX + slot.x.value - scroll.value), window.selection)
+        press = (slot.id, point, point.x - (Self.tabsX + slot.x.value - scrolled(isPinned: slot.isPinned)),
+                 window.selection)
         window.selection = slot.id
     }
 
@@ -511,11 +562,12 @@ import SwiftUI
             updateHover()
             clock.start()
         }
+        heldPoint = point
         // A tab stays among its own, pinned or not.
         let group = slots.filter { !$0.isClosing && $0.isPinned == slot.isPinned }
         guard let first = group.first, let last = group.last else { return nil }
         let width = slot.width.target
-        heldX = min(max(first.x.target, point.x - Self.tabsX + scroll.value - press.grab),
+        heldX = min(max(first.x.target, point.x - Self.tabsX + scrolled(isPinned: slot.isPinned) - press.grab),
                     last.x.target + last.width.target - width)
         // Past the window's side too, so a tab dragged straight across into a window beside it leaves its strip.
         if point.y < -Self.tearDistance || point.y > Self.height + Self.tearDistance || point.x < -Self.tearDistance
@@ -540,7 +592,20 @@ import SwiftUI
             window.move(slot.tab, to: to)
             sync(width: self.width)
         }
+        if heldScroll != 0 { clock.start() }
         return nil
+    }
+
+    /// How fast the row scrolls under a held tab within 24 pt of a faded end, toward that end, or zero. It speeds up
+    /// as the tab goes further in.
+    private var heldScroll: Double {
+        guard let held, let slot = slots.first(where: { $0.id == held }), !slot.isPinned else { return 0 }
+        let minX = Self.tabsX + heldX - scroll.value, maxX = minX + slot.width.value
+        let start = Self.capsuleX + lead.value - scrolled(isPinned: true) + Self.fade
+        let end = Self.capsuleX + capsuleWidth - Self.fade
+        let leading = scroll.value > scrolled(isPinned: true) ? min(1, max(0, start - minX) / Self.fade) : 0
+        let trailing = scroll.value < scrollLimit ? min(1, max(0, maxX - end) / Self.fade) : 0
+        return (trailing - leading) * Self.heldScrollSpeed
     }
 
     /// Takes a tab out of the capsule as the handle of its only split lifts it, as a drag off the strip does.
@@ -554,8 +619,8 @@ import SwiftUI
     /// the press. When that was this tab, the window shows the one that would take its place had it closed, and a
     /// window's only tab leaves it showing nothing.
     private func tear(_ slot: Slot, shown: UUID) -> (tab: Tab, frame: CGRect, scale: Double, grab: CGPoint) {
-        let frame = CGRect(x: Self.tabsX + heldX - scroll.value, y: Self.tabsY, width: slot.width.value,
-                           height: Self.tabHeight)
+        let frame = CGRect(x: Self.tabsX + heldX - scrolled(isPinned: slot.isPinned), y: Self.tabsY,
+                           width: slot.width.value, height: Self.tabHeight)
         let torn = (tab: slot.tab, frame: frame, scale: Motion.reducesMotion ? 1 : 1 + 0.04 * lift.value,
                     grab: CGPoint(x: frame.minX + (press?.grab ?? 0), y: press?.point.y ?? frame.midY))
         self.torn = slot.id
@@ -595,7 +660,8 @@ import SwiftUI
         let opened = gap.map { $0.place.width + Self.tabSpacing } ?? 0
         let index = shown.indices.count { i in
             let shift = i >= (gap?.index ?? shown.count) ? opened : 0
-            return Self.tabsX + shown[i].x.target - shift + shown[i].width.target / 2 - scroll.target < x
+            let scrolled = scrolled(isPinned: shown[i].isPinned, going: true)
+            return Self.tabsX + shown[i].x.target - shift + shown[i].width.target / 2 - scrolled < x
         }
         let pinned = shown.count { $0.isPinned }
         return isPinned ? min(index, pinned) : max(index, pinned)
@@ -637,16 +703,27 @@ import SwiftUI
         return true
     }
 
+    /// Keeps a place where it shows as it moves between the pinned tabs and the rest, which scroll apart.
+    private func carry(_ place: inout SpringValue, from isPinned: Bool) {
+        let shift = scrolled(isPinned: !isPinned) - scrolled(isPinned: isPinned)
+        if shift != 0 { place.start(at: place.value + shift, velocity: place.velocity) }
+    }
+
     // MARK: Frames
 
     private var isMoving: Bool {
         selectionX.isMoving || selectionWidth.isMoving || wash.isMoving || content.isMoving || scroll.isMoving
-            || field.isMoving || offerWidth.isMoving || lift.isMoving
+            || lead.isMoving || field.isMoving || offerWidth.isMoving || lift.isMoving || heldScroll != 0
             || slots.contains { $0.x.isMoving || $0.width.isMoving || $0.ink.isMoving }
     }
 
     /// Moves everything one frame on, and returns whether anything still moves.
     func step(_ seconds: Double) -> Bool {
+        let speed = heldScroll
+        if speed != 0 {
+            scroll.jump(to: min(max(0, scroll.value + speed * seconds), scrollLimit))
+            drag(to: heldPoint)
+        }
         for slot in slots {
             if slot.x.isMoving { slot.x.step(seconds) }
             if slot.width.isMoving { slot.width.step(seconds) }
@@ -659,6 +736,7 @@ import SwiftUI
         if wash.isMoving { wash.step(seconds) }
         if content.isMoving { content.step(seconds) }
         if scroll.isMoving { scroll.step(seconds) }
+        if lead.isMoving { lead.step(seconds) }
         if field.isMoving { field.step(seconds) }
         if offerWidth.isMoving { offerWidth.step(seconds) }
         if lift.isMoving {
