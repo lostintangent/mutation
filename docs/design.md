@@ -1,6 +1,6 @@
-# Thrush for Mac design
+# Mutation's design
 
-**Thrush for Mac is one sheet of glass with one row of controls on it.** The terminal's canvas is the window, lit faintly by whatever is behind it, and it runs edge to edge under a single strip of Liquid Glass that holds the window buttons, the tabs, New Tab, Settings and the palette's button. There's no title bar, no second row and no status bar. [The spec](README.md) says what the app does, and this document says how it looks and moves.
+**Mutation is one sheet of glass with one row of controls on it.** The terminal's canvas is the window, lit faintly by whatever is behind it, and it runs edge to edge under a single strip of Liquid Glass that holds the window buttons, the tabs, New Tab, Settings and the palette's button. There's no title bar, no second row and no status bar. [The spec](README.md) says what the app does, and this document says how it looks and moves.
 
 ![A terminal tab in Dark and Light. One strip of glass holds the window buttons, four tabs with their shortcuts, New Tab, and Settings and the palette in a capsule at the corner, over a canvas that takes a soft wash of color from the desktop behind it.](window.png)
 
@@ -17,7 +17,7 @@ Four rules shape the rest.
 
 The canvas is three layers. At the back is the system's under-window material, `NSVisualEffectView` with `.underWindowBackground`, blending behind the window and always active. Over it the theme's background draws at 70% opacity. The grid draws on top, fully opaque: text, a cell's own background, the selection, find's matches and the cursor. A default background a program sets with OSC 11 is opaque too, since the program chose its inks against that color. A web page is opaque and its colors are its own.
 
-[Glass in Thrush](../design/glass.md) keeps the library's grid opaque because a window showing through at 92% made text hard to read. The material is why this glass reads where that didn't. Both halves below sit over the same window of 13 pt text in the opposite appearance, which is the worst thing a desktop puts behind a terminal.
+[Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) keeps the library's grid opaque because a window showing through at 92% made text hard to read. The material is why this glass reads where that didn't. Both halves below sit over the same window of 13 pt text in the opposite appearance, which is the worst thing a desktop puts behind a terminal.
 
 ![The same listing drawn twice over a window of text, in Dark and in Light. On the left, with the background at 92% and no material, the text behind shows through between the terminal's own lines. On the right, at 70% over the system material, the canvas is one even color.](glass.png)
 
@@ -42,7 +42,7 @@ Thrush's Dark comes through unchanged. In Light the two white inks sit at 4.5:1 
 
 A split that doesn't take keys draws its background at 86%, as [focus](#focus) describes.
 
-**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and the strip's glass becomes the theme's opaque backing with its outline, the treatment [Glass in Thrush](../design/glass.md) gives Latest.
+**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and the strip's glass becomes the theme's opaque backing with its outline, the treatment [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) gives Latest.
 
 ![The same window in Dark and Light with Reduce Transparency. The canvas is the theme's opaque background, and the tabs' capsule, New Tab and the corner's capsule are opaque with an outline.](reduce-transparency.png)
 
@@ -200,7 +200,7 @@ The tab keeps `globe` and shows the address's host as its title. In a split too 
 
 ![A page that hasn't loaded. In Dark the canvas shows a spinner over "Waiting for localhost:5173". In Light it shows a failure: a triangle, "Can't open staging.acme.dev", the reason and Try Again.](waiting.png)
 
-A terminal waits on the same canvas as a page when the server already runs as many terminals as it allows, each with a window or a running program. Under the spinner it says "Waiting for a free terminal" and, 4 pt below, wrapped at 360 pt, "Thrush is running as many terminals as it can. Close one, and this one starts." It starts the moment another terminal closes.
+A terminal waits on the same canvas as a page when the server already runs as many terminals as it allows, each with a window or a running program. Under the spinner it says "Waiting for a free terminal" and, 4 pt below, wrapped at 360 pt, "Mutation is running as many terminals as it can. Close one, and this one starts." It starts the moment another terminal closes.
 
 ⌘F shows the system's find bar along the page's top, below the strip, since WebKit's public find reports no count and highlights only one match, so it can't drive the terminal's find bar. Safari's Develop menu inspects the page, since an app can't open the Web Inspector itself.
 
@@ -339,11 +339,11 @@ A command that's still running has no bar to click, and one that printed nothing
 
 ## Notifications
 
-A terminal asks for attention three ways: its program rings the bell, its program posts a notification with OSC 9 or OSC 777, or a command that ran for 10 s or more ends. A command that fails sooner asks more quietly, with its tab's mark alone. What the app does depends only on whether the split is in front of you, which means its tab is selected, no maximized split covers it, its window is key and Thrush is the active app.
+A terminal asks for attention three ways: its program rings the bell, its program posts a notification with OSC 9 or OSC 777, or a command that ran for 10 s or more ends. A command that fails sooner asks more quietly, with its tab's mark alone. What the app does depends only on whether the split is in front of you, which means its tab is selected, no maximized split covers it, its window is key and Mutation is the active app.
 
 | What happened | In front of you | Anywhere else |
 | --- | --- | --- |
-| **The bell** | The system's alert sound, at most once a second | The tab's Bell mark. With Thrush active, the alert sound as well. With another app active, a notification. |
+| **The bell** | The system's alert sound, at most once a second | The tab's Bell mark. With Mutation active, the alert sound as well. With another app active, a notification. |
 | **A program's notification** | Nothing | The tab's Bell mark and a notification |
 | **A long command ended** | Nothing | The tab's Finished or Failed mark and a notification |
 | **A shorter command failed** | Nothing | The tab's Failed mark, with no notification |
@@ -392,15 +392,15 @@ The quick terminal is one terminal that's a keystroke away from any app. It's a 
 | The sheet | 8 pt inside the screen's sides and 6 pt under the menu bar, with the window's 16 pt corners, its shadow and its canvas. It floats over every app and every full-screen space. |
 | Its height | 45% of the screen's at first. Its bottom edge drags to resize it, and it keeps the height per screen. |
 | The hotkey | None until Settings records one, since any default would take a key from another app. Its row's tooltip in Settings says ⌃\` is the usual choice. It works from any app. The app in front stays in front, and has the keyboard back when the sheet leaves. |
-| The menu bar item | Thrush's mark as a template image. A click summons the sheet, as Quick Terminal in the palette does, and a Control-click or right-click offers Settings and Quit. Settings can hide it. |
-| The terminal | Starts in the home folder the first time and keeps running while the sheet is away, as any Thrush terminal does. When its program ends, the sheet leaves and a new one starts behind it, so a summon never finds it empty. |
+| The menu bar item | Mutation's mark as a template image. A click summons the sheet, as Quick Terminal in the palette does, and a Control-click or right-click offers Settings and Quit. Settings can hide it. |
+| The terminal | Starts in the home folder the first time and keeps running while the sheet is away, as any of the app's terminals does. When its program ends, the sheet leaves and a new one starts behind it, so a summon never finds it empty. |
 
 | Moment | What moves | Reduce Motion |
 | --- | --- | --- |
 | **Summon** with the hotkey, the item or the palette | The sheet slides down from under the menu bar by its own height as it fades in. Settle. Its text is already there, and it takes the keyboard in the first frame, so typing never waits for the motion. | It fades in over 0.15 s |
 | **Dismiss** with the hotkey, the item, ⌘W or a click in another window | It slides back up and fades in 0.2 s, and the app that had the keyboard has it again | It fades out |
 
-![The top of a screen in Dark and Light with a browser in front. The quick terminal hangs under the menu bar across the screen's width, a sheet of the window's glass with one terminal and no strip, and Thrush's item sits among the menu bar's own.](quick-terminal.png)
+![The top of a screen in Dark and Light with a browser in front. The quick terminal hangs under the menu bar across the screen's width, a sheet of the window's glass with one terminal and no strip, and Mutation's item sits among the menu bar's own.](quick-terminal.png)
 
 ## The command palette
 
@@ -460,20 +460,20 @@ A paste goes straight to a program that has turned bracketed paste on, since it 
 
 ## Updates
 
-An update never interrupts. The app looks at Thrush's releases when it opens and once a day, downloads a newer one in the background and installs it when the app quits, so the next launch is the new version. Nothing asks, and no window opens.
+An update never interrupts. The app looks at Mutation's releases when it opens and once a day, downloads a newer one in the background and installs it when the app quits, so the next launch is the new version. Nothing asks, and no window opens.
 
 | When | What shows |
 | --- | --- |
-| An update is ready | Check for Updates in the Thrush menu becomes Restart to Update, and the palette lists it. One notification, the system's, says "Thrush 0.14 is ready" and "It installs when you quit. Restart now and every terminal keeps running.", with a Restart button. It's sent once for a version. |
+| An update is ready | Check for Updates in the Mutation menu becomes Restart to Update, and the palette lists it. One notification, the system's, says "Mutation 0.14 is ready" and "It installs when you quit. Restart now and every terminal keeps running.", with a Restart button. It's sent once for a version. |
 | Restart to Update | The app quits and opens again as the new version, with every window, tab and split where it was and every terminal still running. It never asks about running programs, as Quit doesn't. |
-| Check for Updates | The system's alert says what it found: "Thrush is up to date", with the version, or that a newer one is downloading and installs when you quit |
+| Check for Updates | The system's alert says what it found: "Mutation is up to date", with the version, or that a newer one is downloading and installs when you quit |
 | What's New, in the Help menu | Opens the release's notes in a web tab |
 
 ## Finder and the Dock
 
 | From | What happens |
 | --- | --- |
-| New Thrush Tab Here, in Finder's Services menu for a folder or a file | A tab opens in the folder, or in the file's folder, in the window used last, and Thrush comes forward. With no window open, one opens. |
+| New Mutation Tab Here, in Finder's Services menu for a folder or a file | A tab opens in the folder, or in the file's folder, in the window used last, and Mutation comes forward. With no window open, one opens. |
 | Folders dropped on the Dock icon | The same, with a tab for each and the last one selected. Nothing dropped is ever run. |
 | The Dock icon's menu | New Window and New Tab, then the favorites and recents New Tab's list shows |
 
@@ -481,7 +481,7 @@ The tab arrives as any new tab does, at the end of the capsule. The Dock icon's 
 
 ## Settings
 
-Settings is a list in the window, with no window of its own. `gearshape` in [the corner's capsule](#the-strip) opens it, and so do ⌘,, Settings in the Thrush menu, Settings in the menu bar item's menu and Settings in the palette. It's the app's glass list, the one New Tab's chevron opens, at the strip's other end. It hangs 6 pt under the capsule with their trailing edges together, 340 pt wide, and stays 8 pt inside the window, scrolling when the window is shorter than it. It sits in the window's corner so the terminals it changes stay in view beside it.
+Settings is a list in the window, with no window of its own. `gearshape` in [the corner's capsule](#the-strip) opens it, and so do ⌘,, Settings in the Mutation menu, Settings in the menu bar item's menu and Settings in the palette. It's the app's glass list, the one New Tab's chevron opens, at the strip's other end. It hangs 6 pt under the capsule with their trailing edges together, 340 pt wide, and stays 8 pt inside the window, scrolling when the window is shorter than it. It sits in the window's corner so the terminals it changes stay in view beside it.
 
 ![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Nine rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey on a chip, and three switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its chip reads “Type a hotkey” inside an accent ring.](settings.png)
 
@@ -507,7 +507,7 @@ A row is 30 pt tall, as in New Tab's list, with a 16 pt symbol in the secondary 
 
 **The preview is your own terminals.** On Theme's page and Font's, every terminal in every window redraws in the selected choice in the same frame, as [the list of themes](#themes) does. ↑ and ↓ preview at once. The pointer previews a row once it has rested there for 0.1 s, so crossing the list on the way to a row flashes nothing, and the terminals go back to the one in use when it leaves the page. A click or Return keeps the choice and goes back to the rows, and going back any other way keeps the one you had. Font Size redraws every terminal on each step. Every change is made as it's shown, with nothing to save and nothing waiting for the list to close.
 
-**Opening and closing.** The list fades in over 0.12 s, as New Tab's does. ⌘, opens it with its first row selected, and the gear opens it with none selected until the pointer or an arrow reaches one, so a stray key changes nothing. With no window open, ⌘, opens one first, and from the menu bar item Thrush comes forward with it. Esc on the rows, ⌘,, the gear or a click anywhere else closes it. Going to a page and back, the rows cross-fade in 0.12 s while the list's height travels with Glide and its top and trailing edges stay put. With Reduce Motion the height changes at once. A terminal's cursor goes hollow while the list is open.
+**Opening and closing.** The list fades in over 0.12 s, as New Tab's does. ⌘, opens it with its first row selected, and the gear opens it with none selected until the pointer or an arrow reaches one, so a stray key changes nothing. With no window open, ⌘, opens one first, and from the menu bar item Mutation comes forward with it. Esc on the rows, ⌘,, the gear or a click anywhere else closes it. Going to a page and back, the rows cross-fade in 0.12 s while the list's height travels with Glide and its top and trailing edges stay put. With Reduce Motion the height changes at once. A terminal's cursor goes hollow while the list is open.
 
 **Keys and VoiceOver.** ↑ and ↓ move the selection, Return acts on a row, → opens a choice as Return does, and typing selects the row that starts with what's typed, as in a menu. VoiceOver hears a list named Settings. A row reads its name and its value, “Font, SF Mono”, a switch is a switch, and on a page the choice in use reads as selected. With Reduce Transparency or Increase Contrast the list is the theme's opaque backing with its outline, as the strip is.
 
@@ -515,7 +515,7 @@ A row is 30 pt tall, as in New Tab's list, with a 16 pt symbol in the secondary 
 
 [The palette finds every setting too](#the-command-palette), for whoever would sooner type its name.
 
-**Secure Keyboard Entry** is a checked item in the Thrush menu under Settings, as it is in Terminal, with `lock.shield`, and it's saved like a setting. While it's on and Thrush has the keys, in a window or the quick terminal's sheet, macOS keeps every other app from reading what's typed. It turns off whenever Thrush loses the keys, so no other app inherits it.
+**Secure Keyboard Entry** is a checked item in the Mutation menu under Settings, as it is in Terminal, with `lock.shield`, and it's saved like a setting. While it's on and Mutation has the keys, in a window or the quick terminal's sheet, macOS keeps every other app from reading what's typed. It turns off whenever Mutation loses the keys, so no other app inherits it.
 
 ## What this needs from Thrush
 

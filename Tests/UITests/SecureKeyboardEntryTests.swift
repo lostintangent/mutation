@@ -2,19 +2,20 @@ import AppKit
 import Carbon
 import XCTest
 
-/// Turns on Secure Keyboard Entry in the Thrush menu and follows it as the keys move: on while Thrush has them, off
+/// Turns on Secure Keyboard Entry in the Mutation menu and follows it as the keys move: on while Mutation has them, off
 /// while TextEdit does, on while the quick terminal's sheet has them with TextEdit still in front, off once the sheet
-/// gives them back, still on when Thrush opens again, and off once it's turned off. The system says whether any app
+/// gives them back, still on when Mutation opens again, and off once it's turned off. The system says whether any app
 /// holds secure input, so the test reads it from its own process.
 final class SecureKeyboardEntryTests: AppTestCase {
     func testSecureKeyboardEntryFollowsTheKeys() throws {
-        XCTAssertFalse(IsSecureEventInputEnabled(), "Another app holds secure input, so Thrush's can't be told apart.")
+        XCTAssertFalse(IsSecureEventInputEnabled(),
+                       "Another app holds secure input, so Mutation's can't be told apart.")
         try launch(["-quickTerminalHotkey", "50 ⌃`"])
         defer { app.terminate() }
 
         toggle()
-        XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should turn on while Thrush has the keys.")
-        thrushMenu.click()
+        XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should turn on while Mutation has the keys.")
+        appMenu.click()
         XCTAssertTrue(app.menuItems["Secure Keyboard Entry"].waitForExistence(timeout: 5), app.debugDescription)
         save("menu", of: XCUIScreen.main)
         app.typeKey(.escape, modifierFlags: [])
@@ -30,7 +31,7 @@ final class SecureKeyboardEntryTests: AppTestCase {
         document.typeText("Front")
         XCTAssertTrue(wait { !IsSecureEventInputEnabled() }, "It should turn off while another app has the keys.")
 
-        // The quick terminal's sheet takes the keys without bringing Thrush in front of TextEdit.
+        // The quick terminal's sheet takes the keys without bringing Mutation in front of TextEdit.
         textEdit.typeKey("`", modifierFlags: .control)
         let sheet = app.dialogs["Quick Terminal"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), app.debugDescription)
@@ -43,21 +44,21 @@ final class SecureKeyboardEntryTests: AppTestCase {
         XCTAssertTrue(wait { !sheet.exists }, "The hotkey should send the sheet away. \(app.debugDescription)")
         XCTAssertTrue(wait { !IsSecureEventInputEnabled() }, "It should turn off once the quick terminal lets go.")
 
-        // It's saved, so Thrush opens with it on.
+        // It's saved, so Mutation opens with it on.
         app.terminate()
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should still be on after Thrush opens again.")
+        XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should still be on after Mutation opens again.")
 
         toggle()
-        XCTAssertTrue(wait { !IsSecureEventInputEnabled() }, "It should turn off with Thrush in front.")
+        XCTAssertTrue(wait { !IsSecureEventInputEnabled() }, "It should turn off with Mutation in front.")
     }
 
-    private var thrushMenu: XCUIElement { app.menuBars.menuBarItems.element(boundBy: 1) }
+    private var appMenu: XCUIElement { app.menuBars.menuBarItems.element(boundBy: 1) }
 
-    /// Chooses Secure Keyboard Entry in the Thrush menu.
+    /// Chooses Secure Keyboard Entry in the Mutation menu.
     private func toggle() {
-        thrushMenu.click()
+        appMenu.click()
         let item = app.menuItems["Secure Keyboard Entry"]
         XCTAssertTrue(item.waitForExistence(timeout: 5), app.debugDescription)
         item.click()

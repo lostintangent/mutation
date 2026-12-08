@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's theme gallery through design.md's Themes. The list opens from the View menu and from the
+/// Takes Mutation's theme gallery through design.md's Themes. The list opens from the View menu and from the
 /// palette's Theme command on the theme in use, and the selection previews each theme on the open terminals. Return
 /// keeps one, and Esc, ⇧⌘P and a click outside put back the one you had. A theme with only a dark appearance turns
 /// the app dark while it's in use, which shows on a Mac in Light. The theme kept outlasts a relaunch. Opening Settings

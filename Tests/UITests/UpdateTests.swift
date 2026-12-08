@@ -1,16 +1,16 @@
 import AppKit
 import XCTest
 
-/// Updates Thrush for Mac from a feed the runner serves, whose latest release is this app a version later, both signed
-/// by one throwaway identity. The update downloads in the background, the Thrush menu offers Restart to Update, and the
-/// app quits, takes the new version's place and opens again, with its terminal still running on the server the older
-/// app left. Then Check for Updates says it's up to date. The app runs its own server here, as it does for a person,
-/// rather than the runner's.
+/// Updates Mutation from a feed the runner serves, whose latest release is this app a version later, both signed by one
+/// throwaway identity. The update downloads in the background, the Mutation menu offers Restart to Update, and the app
+/// quits, takes the new version's place and opens again, with its terminal still running on the server the older app
+/// left. Then Check for Updates says it's up to date. The app runs its own server here, as it does for a person, rather
+/// than the runner's.
 final class UpdateTests: AppTestCase {
     func testRestartToUpdateKeepsTheTerminalRunning() throws {
         let env = ProcessInfo.processInfo.environment
-        let bundle = URL(fileURLWithPath: try XCTUnwrap(env["THRUSH_APP"]))
-        let version = try XCTUnwrap(env["THRUSH_UPDATE"])
+        let bundle = URL(fileURLWithPath: try XCTUnwrap(env["MUTATION_APP"]))
+        let version = try XCTUnwrap(env["MUTATION_UPDATE"])
         let info = bundle.appending(path: "Contents/Info.plist")
         let identifier = try XCTUnwrap(NSDictionary(contentsOf: info)?["CFBundleIdentifier"] as? String)
         app = XCUIApplication(url: bundle)
@@ -19,7 +19,7 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
         let shell = try process(after: "before")
 
-        // The update downloads in the background, and the Thrush menu offers it.
+        // The update downloads in the background, and the Mutation menu offers it.
         XCTAssertTrue(menu(offers: "Restart to Update", timeout: 90), "The update should be ready. \(app.debugDescription)")
         save("update-ready", of: XCUIScreen.main)
         let before = Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).map(\.processIdentifier))
@@ -41,7 +41,7 @@ final class UpdateTests: AppTestCase {
         // The new version is the latest, and Check for Updates says so.
         XCTAssertTrue(menu(offers: "Check for Updates…", timeout: 10), app.debugDescription)
         app.menuItems["Check for Updates…"].click()
-        XCTAssertTrue(app.staticTexts["Thrush is up to date"].waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Mutation is up to date"].waitForExistence(timeout: 20), app.debugDescription)
         save("update-up-to-date", of: XCUIScreen.main)
         app.buttons["OK"].firstMatch.click()
     }
@@ -60,10 +60,10 @@ final class UpdateTests: AppTestCase {
         return try XCTUnwrap(shell.isEmpty ? nil : shell)
     }
 
-    /// Opens the Thrush menu until it offers `title`, and leaves it open.
+    /// Opens the Mutation menu until it offers `title`, and leaves it open.
     private func menu(offers title: String, timeout: TimeInterval) -> Bool {
         wait(timeout: timeout) {
-            self.app.menuBars.menuBarItems["Thrush"].click()
+            self.app.menuBars.menuBarItems["Mutation"].click()
             if self.app.menuItems[title].waitForExistence(timeout: 2) { return true }
             self.app.typeKey(.escape, modifierFlags: [])
             Thread.sleep(forTimeInterval: 2)

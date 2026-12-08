@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's favorites and recents through the location field, a tab's menu, New Tab's list and Clear
+/// Takes Mutation's favorites and recents through the location field, a tab's menu, New Tab's list and Clear
 /// Recents, and a local address a terminal prints through the strip's button and the field.
 final class LocationTests: AppTestCase {
 

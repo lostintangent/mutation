@@ -1,4 +1,4 @@
-name: App benchmark
+name: Benchmark
 
 # Plays the app's benchmark on a hosted Mac. A hosted Mac is slower and busier than the reference Mac, so a run here
 # judges a change against what came before it, never the bars themselves. With a base, the job builds both apps and
@@ -35,11 +35,12 @@ jobs:
       - name: Build the app, and the base's
         run: |
           sysctl -n machdep.cpu.brand_string hw.ncpu; sw_vers -productVersion
-          scripts/build-app.sh benchmark mac > "$RUNNER_TEMP/build-head.log" 2>&1 || { tail -40 "$RUNNER_TEMP/build-head.log"; exit 1; }
+          scripts/build.sh benchmark > "$RUNNER_TEMP/build-head.log" 2>&1 ||
+            { tail -40 "$RUNNER_TEMP/build-head.log"; exit 1; }
           if [[ -n "$BASE" ]]; then
             commit=$(git rev-parse --verify --quiet "origin/$BASE^{commit}" || git rev-parse --verify "$BASE^{commit}")
             git worktree add --detach "$RUNNER_TEMP/base" "$commit"
-            (cd "$RUNNER_TEMP/base" && scripts/build-app.sh benchmark mac) > "$RUNNER_TEMP/build-base.log" 2>&1 ||
+            (cd "$RUNNER_TEMP/base" && scripts/build.sh benchmark) > "$RUNNER_TEMP/build-base.log" 2>&1 ||
               { tail -40 "$RUNNER_TEMP/build-base.log"; exit 1; }
           fi
       # The hosted image turns on Reduce Transparency and Reduce Motion and leaves the desktop black, as a person's
@@ -61,7 +62,7 @@ jobs:
               if [[ "$app" == base ]]; then folder=$RUNNER_TEMP/base; fi
               echo "::group::The $app app, round $round"
               rm -f "$folder/.build/benchmarks/app.json"
-              (cd "$folder" && scripts/bench-app.sh --no-build) || status=1
+              (cd "$folder" && scripts/bench.sh --no-build) || status=1
               cp "$folder/.build/benchmarks/app.json" "$RUNNER_TEMP/reports/$app-$round.json" || status=1
               echo "::endgroup::"
             done
@@ -96,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: app-benchmark-${{ github.run_id }}
+          name: benchmark-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/reports/
             ${{ runner.temp }}/build-*.log

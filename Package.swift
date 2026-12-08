@@ -1,29 +1,29 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
-// Thrush for Mac takes Thrush as any app would, through its library products alone.
+// Mutation takes Thrush as any app would, through its library products alone, and follows Thrush's main branch.
 let package = Package(
-    name: "ThrushApp",
+    name: "Mutation",
     platforms: [.macOS("27.0")],
-    dependencies: [.package(name: "thrush", path: "..")],
+    dependencies: [.package(url: "https://github.com/lostintangent/thrush.git", branch: "main")],
     targets: [
-        // The library's module is Thrush, so the app's is ThrushApp. Its executable is ThrushDesktop, as its bundle ID
-        // is, and its bundle names the executable Thrush.
-        .target(name: "ThrushApp", dependencies: [
+        .target(name: "Mutation", dependencies: [
             .product(name: "Thrush", package: "thrush"),
             .product(name: "ThrushServer", package: "thrush"),
         ]),
-        .executableTarget(name: "ThrushDesktop", dependencies: [
-            "ThrushApp",
+        // The executable runs as the app, its server or a server's terminal, and the bundle names it Mutation.
+        .executableTarget(name: "Main", dependencies: [
+            "Mutation",
             .product(name: "ThrushServer", package: "thrush"),
-        ], path: "Sources/Main"),
-        // The same app with its benchmark, which plays every motion and times its frames, so Thrush.app ships none of it.
-        .executableTarget(name: "ThrushAppBench", dependencies: [
-            "ThrushApp",
+        ]),
+        // The same app with its benchmark, which plays every motion and times its frames, so Mutation.app ships none of
+        // it.
+        .executableTarget(name: "MutationBench", dependencies: [
+            "Mutation",
             .product(name: "Thrush", package: "thrush"),
             .product(name: "ThrushServer", package: "thrush"),
-        ], path: "Benchmarks"),
-        .testTarget(name: "ThrushAppTests", dependencies: ["ThrushApp", "ThrushAppBench"]),
+        ], path: "Benchmarks", exclude: ["README.md"]),
+        .testTarget(name: "MutationTests", dependencies: ["Mutation", "MutationBench"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's command palette back to the last tab and the one before, through an action, a folder opened
+/// Takes Mutation's command palette back to the last tab and the one before, through an action, a folder opened
 /// as a split, a tab in another window and a toggle, and closes it with Esc, ⇧⌘P and a click outside. Its captures are
 /// the two frames of design.md's palette.png.
 final class PaletteTests: AppTestCase {

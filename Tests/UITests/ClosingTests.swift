@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's close sheet through a tab running a program: Esc keeps it, Return closes it, ⇧⌘T brings it
+/// Takes Mutation's close sheet through a tab running a program: Esc keeps it, Return closes it, ⇧⌘T brings it
 /// back still running, and Don’t ask again stops the asking until Settings turns it back on. Then the window's close
 /// button asks for the window, a tab at its prompt closes at once, and Quit and Close All Terminals asks with Cancel
 /// as its default.

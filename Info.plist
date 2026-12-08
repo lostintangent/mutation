@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- scripts/build-app.sh adds these to the bundle's Info.plist. The fonts in Resources/Fonts are the app's own, so
-     terminals draw Nerd Font icons. macOS asks the user on Thrush's behalf when a program in one of its terminals wants
-     something private, and shows the matching string. A web tab is a browser, so it loads any page. The app quarantines
-     only what a page downloads, never what its terminals write. Thrush takes a folder dropped on its Dock icon without
-     ever becoming the app that opens folders, and Finder's Services menu offers New Thrush Tab Here for a folder or a
-     file. -->
+     terminals draw Nerd Font icons. macOS asks the user on Mutation's behalf when a program in one of its terminals
+     wants something private, and shows the matching string. A web tab is a browser, so it loads any page. The app
+     quarantines only what a page downloads, never what its terminals write. Mutation takes a folder dropped on its Dock
+     icon without ever becoming the app that opens folders, and Finder's Services menu offers New Mutation Tab Here for
+     a folder or a file. -->
 <plist version="1.0">
 <dict>
 	<key>ATSApplicationFontsPath</key>
@@ -26,7 +26,7 @@
 		</dict>
 	</array>
 	<key>CFBundleIdentifier</key>
-	<string>dev.thrush.desktop</string>
+	<string>dev.thrush.mutation</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>NSAppTransportSecurity</key>
@@ -37,43 +37,43 @@
 		<true/>
 	</dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>A program running in Thrush would like to control another app.</string>
+	<string>A program running in Mutation would like to control another app.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>A program running in Thrush would like to record your Mac's audio.</string>
+	<string>A program running in Mutation would like to record your Mac's audio.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>A program running in Thrush would like to use Bluetooth.</string>
+	<string>A program running in Mutation would like to use Bluetooth.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>A program running in Thrush would like to use your calendars.</string>
+	<string>A program running in Mutation would like to use your calendars.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>A program or a page in Thrush would like to use the camera.</string>
+	<string>A program or a page in Mutation would like to use the camera.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>A program running in Thrush would like to use your contacts.</string>
+	<string>A program running in Mutation would like to use your contacts.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>A program running in Thrush would like to find and reach devices on your local network.</string>
+	<string>A program running in Mutation would like to find and reach devices on your local network.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>A program or a page in Thrush would like to use your location.</string>
+	<string>A program or a page in Mutation would like to use your location.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>A program or a page in Thrush would like to use your location.</string>
+	<string>A program or a page in Mutation would like to use your location.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>A program or a page in Thrush would like to use the microphone.</string>
+	<string>A program or a page in Mutation would like to use the microphone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>A program running in Thrush would like to use your photos.</string>
+	<string>A program running in Mutation would like to use your photos.</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>A program running in Thrush would like to use your reminders.</string>
+	<string>A program running in Mutation would like to use your reminders.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>A program running in Thrush would like to use speech recognition.</string>
+	<string>A program running in Mutation would like to use speech recognition.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>New Thrush Tab Here</string>
+				<string>New Mutation Tab Here</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>newTabHere</string>
 			<key>NSPortName</key>
-			<string>Thrush</string>
+			<string>Mutation</string>
 			<key>NSRequiredContext</key>
 			<dict/>
 			<key>NSSendFileTypes</key>
@@ -83,6 +83,6 @@
 		</dict>
 	</array>
 	<key>NSSystemAdministrationUsageDescription</key>
-	<string>A program running in Thrush would like to make changes that need an administrator.</string>
+	<string>A program running in Mutation would like to make changes that need an administrator.</string>
 </dict>
 </plist>

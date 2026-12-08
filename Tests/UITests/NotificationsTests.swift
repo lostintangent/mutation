@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes what the shell's command marks give Thrush for Mac: marks on tabs nobody is looking at, for a long command
+/// Takes what the shell's command marks give Mutation: marks on tabs nobody is looking at, for a long command
 /// that finishes, one that fails, the bell, a program's notification and output, each of which goes as its tab comes
 /// in front, and Select Output.
 final class NotificationsTests: AppTestCase {

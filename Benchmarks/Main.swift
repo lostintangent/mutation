@@ -1,4 +1,4 @@
-import ThrushApp
+import Mutation
 import ThrushServer
 
 /// The app with its benchmark runs as the app does, and plays the motion or launch run its arguments ask for.
@@ -10,7 +10,7 @@ enum Main {
             Server.serve()
         } else {
             MotionRun.installIfRequested()
-            ThrushApp.main()
+            MutationApp.main()
         }
     }
 }

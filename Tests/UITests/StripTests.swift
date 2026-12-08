@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's strip through a progress ring, New Tab's click, chevron and secondary click, a tab that closes
+/// Takes Mutation's strip through a progress ring, New Tab's click, chevron and secondary click, a tab that closes
 /// as its terminal's program ends, the location field over other tabs, opening a folder and running commands, a tab
 /// torn off into a window of its own and dropped back, tabs and splits dropped on edges and off every window, and a tab
 /// renamed in place.

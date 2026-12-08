@@ -1,0 +1,50 @@
+name: CI
+
+# Mutation follows Thrush's main branch, so a daily run also catches a change there that breaks the app.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "**.png"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "**.png"
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+
+# Every push to main runs to completion, and a newer push waits rather than cancelling it.
+# A newer pull request push supersedes the running check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      LIBDISPATCH_COOPERATIVE_POOL_STRICT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the Thrush it builds with
+        run: swift package resolve && swift package show-dependencies
+      - name: Build and test
+        run: |
+          swift build
+          swift test
+      # Only a dispatched UI run drives the UI tests.
+      - name: Package the app and the benchmark, and compile the UI tests
+        run: |
+          scripts/build.sh app
+          scripts/build.sh benchmark
+          python3 -B scripts/ui-test.py --build-only

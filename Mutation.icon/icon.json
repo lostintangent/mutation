@@ -1,0 +1,5 @@
+{
+  "fill" : { "automatic-gradient" : "extended-srgb:0.17000,0.16000,0.52000,1.00000" },
+  "groups" : [ { "layers" : [ { "image-name" : "prompt.svg", "name" : "prompt" } ] } ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

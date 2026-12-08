@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// What every test of Thrush for Mac does as a person would: open the app against the test's server, type a command
+/// What every test of Mutation does as a person would: open the app against the test's server, type a command
 /// into the terminal with the keyboard, find a terminal by what it printed, open an address from ⌘L, wait for the app to
 /// catch up, and keep a shot along the way.
 @MainActor class AppTestCase: XCTestCase {
@@ -9,12 +9,12 @@ import XCTest
     /// Counts the test's commands, so each one's marker is its own and an earlier run's line never answers.
     var step = 0
 
-    /// Opens Thrush for Mac against the test's server, with any arguments of the test's own, and waits for its window's
+    /// Opens Mutation against the test's server, with any arguments of the test's own, and waits for its window's
     /// first terminal.
     func launch(_ arguments: [String] = []) throws {
         let env = ProcessInfo.processInfo.environment
-        app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(env["THRUSH_APP"])))
-        app.launchArguments = ["-server", try XCTUnwrap(env["THRUSH_SERVER"])] + arguments
+        app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(env["MUTATION_APP"])))
+        app.launchArguments = ["-server", try XCTUnwrap(env["MUTATION_SERVER"])] + arguments
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
@@ -113,7 +113,7 @@ import XCTest
         Thread.sleep(forTimeInterval: 0.4)
         let shot = (subject ?? app.windows.firstMatch).screenshot()
         let attachment = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
-        attachment.name = "thrush-e2e__app-\(name)__"
+        attachment.name = "mutation__\(name)__"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

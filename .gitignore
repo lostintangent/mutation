@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+.DS_Store
+# The app follows Thrush's main branch, so each fresh build resolves it again.
+Package.resolved
+/Packages/
+__pycache__/

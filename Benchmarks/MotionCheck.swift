@@ -1,6 +1,6 @@
 import AppKit
 import MetalKit
-import ThrushApp
+import Mutation
 import WebKit
 
 /// Holds the motions the benchmark plays to what [the design](../../docs/app/design.md) says of them. While a

@@ -1,0 +1,66 @@
+name: UI tests
+
+# Drives the UI tests on a hosted Mac, one after another, each named for its file in Tests/UITests. Each passes or
+# fails on its own line of the summary, and the captures, recordings and logs stay with the run.
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: >-
+          The tests to run, such as "workspace page", or all, then any options for scripts/ui-test.py,
+          such as --appearance light
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+# A dispatch of the same tests on the same branch replaces the one before it, so a stale run doesn't hold a runner.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.tests }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: ${{ inputs.tests }}
+    runs-on: xcode-27
+    timeout-minutes: 240
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the tests
+        run: |
+          read -ra words <<< "$TESTS"
+          names=() options=()
+          for word in "${words[@]}"; do
+            if [[ ${#options[@]} -eq 0 && "$word" != -* ]]; then names+=("$word"); else options+=("$word"); fi
+          done
+          if [[ ${#names[@]} -eq 0 || "${names[*]}" == all ]]; then
+            names=()
+            for source in Tests/UITests/*Tests.swift; do
+              name=$(basename "$source" Tests.swift)
+              names+=("$(tr '[:upper:]' '[:lower:]' <<< "$name")")
+            done
+          fi
+          failed=0
+          for name in "${names[@]}"; do
+            if python3 -B scripts/ui-test.py "$name" ${options[@]+"${options[@]}"}; then
+              echo "- $name passed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              echo "- $name failed" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error title=$name::The $name test failed."
+            fi
+          done
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ui-tests-${{ github.run_id }}
+          path: .build/ui/
+          compression-level: 0
+          retention-days: 7

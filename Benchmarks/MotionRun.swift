@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import QuartzCore
 import Thrush
-import ThrushApp
+import Mutation
 import os
 
 /// The app's benchmark. Launched with `--motion-run` and a file, the app plays every motion in the design at real speed,
@@ -180,7 +180,7 @@ import os
         private var failures: [String] = []
         private let workspace = Workspace.shared
         /// Marks each moment for a profiler, such as Instruments' Points of Interest.
-        private let signposter = OSSignposter(subsystem: "dev.thrush.desktop", category: .pointsOfInterest)
+        private let signposter = OSSignposter(subsystem: "dev.thrush.mutation", category: .pointsOfInterest)
         private var window: Window!
         private var nsWindow: NSWindow!
         private var strip: StripMotion!
@@ -434,8 +434,8 @@ import os
             CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), GetCurrentEventTime(),
                         EventAttributes(kEventAttributeNone), &event)
             guard let event else { return false }
-            // The app's one hotkey, which it registers as "Thsh" 1.
-            var id = EventHotKeyID(signature: 0x5468_7368, id: 1)
+            // The app's one hotkey, which it registers as "Mutn" 1.
+            var id = EventHotKeyID(signature: 0x4D75_746E, id: 1)
             SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               MemoryLayout<EventHotKeyID>.size, &id)
             MotionCheck.input()

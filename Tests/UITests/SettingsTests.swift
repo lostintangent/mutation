@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's Settings, the list under the gear, through Option as Meta and the font size with a terminal
+/// Takes Mutation's Settings, the list under the gear, through Option as Meta and the font size with a terminal
 /// open, which follows each change as it's made, and zooms one split from the keyboard. Then it quits and opens the app
 /// again to find them all kept. It also names the shell new terminals start.
 final class SettingsTests: AppTestCase {

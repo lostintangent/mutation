@@ -1,7 +1,7 @@
-name: Thrush for Mac
+name: Release
 
-# Builds Thrush for Mac, signs it with the Developer ID in the repository's secrets, and notarizes and staples it. It
-# keeps the app with the run as Thrush.zip, which the app updates itself from, and Thrush.dmg, which people install
+# Builds Mutation, signs it with the Developer ID in the repository's secrets, and notarizes and staples it. It keeps
+# the app with the run as Mutation.zip, which the app updates itself from, and Mutation.dmg, which people install
 # from, and a published release gets both. With no Developer ID it signs ad hoc as a dry run, and a release gets no app.
 on:
   release:
@@ -18,9 +18,9 @@ jobs:
     timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      APP: .build/app/mac/Thrush.app
-      # A release's app is its version. Any other run's takes the version build-app.sh finds.
-      THRUSH_VERSION: ${{ github.event.release.tag_name }}
+      APP: .build/app/Mutation.app
+      # A release's app is its version. Any other run's takes the version build.sh finds.
+      MUTATION_VERSION: ${{ github.event.release.tag_name }}
     steps:
       # The whole history, so a build that isn't a release takes the version of the latest release it holds.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +56,7 @@ jobs:
         env:
           CODESIGN_IDENTITY: ${{ steps.identity.outputs.identity }}
         run: |
-          scripts/build-app.sh app mac
+          scripts/build.sh app
           codesign --display --verbose --entitlements - "$APP"
       # The app is notarized and stapled first, so the zip and the disk image both hold its ticket and open on a Mac
       # without a connection. The disk image is notarized too, for the person who opens it.
@@ -83,24 +83,24 @@ jobs:
           }
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/app.zip"
           notarize "$RUNNER_TEMP/app.zip" "$APP"
-          ditto -c -k --keepParent "$APP" Thrush.zip
+          ditto -c -k --keepParent "$APP" Mutation.zip
           stage="$RUNNER_TEMP/image"
           mkdir "$stage"
-          ditto "$APP" "$stage/Thrush.app"
+          ditto "$APP" "$stage/Mutation.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname Thrush -srcfolder "$stage" -format ULFO Thrush.dmg
-          codesign --sign "$IDENTITY" --timestamp Thrush.dmg
-          notarize Thrush.dmg Thrush.dmg
+          hdiutil create -volname Mutation -srcfolder "$stage" -format ULFO Mutation.dmg
+          codesign --sign "$IDENTITY" --timestamp Mutation.dmg
+          notarize Mutation.dmg Mutation.dmg
           if [[ "$IDENTITY" != - ]]; then
             spctl --assess --type execute --verbose "$APP"
-            spctl --assess --type open --context context:primary-signature --verbose Thrush.dmg
+            spctl --assess --type open --context context:primary-signature --verbose Mutation.dmg
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: thrush-mac-${{ github.run_id }}
+          name: mutation-${{ github.run_id }}
           path: |
-            Thrush.zip
-            Thrush.dmg
+            Mutation.zip
+            Mutation.dmg
           if-no-files-found: error
           overwrite: true
     outputs:
@@ -115,9 +115,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: thrush-mac-${{ github.run_id }}
+          name: mutation-${{ github.run_id }}
       - name: Attach the app to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" Thrush.zip Thrush.dmg --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" Mutation.zip Mutation.dmg --repo "$GITHUB_REPOSITORY"

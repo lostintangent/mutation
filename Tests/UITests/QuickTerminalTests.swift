@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac's quick terminal through a working session with TextEdit in front: Settings records ⌃` as its
+/// Takes Mutation's quick terminal through a working session with TextEdit in front: Settings records ⌃` as its
 /// hotkey, the hotkey brings the sheet over TextEdit without taking TextEdit's place, the sheet's terminal takes
 /// typing, ⌘V and focus, and the hotkey sends it away with the keyboard back in TextEdit. The menu bar item brings it
 /// back with its text, its bottom edge resizes it, a click in another window and ⌘W send it away, and `exit` leaves it
@@ -55,7 +55,7 @@ final class QuickTerminalTests: AppTestCase {
 
         // The sheet's terminal has the keyboard, so typing reaches it, a program that asks hears that it's focused, and
         // ⌘V pastes into it. TextEdit's document gets none of it. XCUITest brings forward whatever app it types into,
-        // so from here on Thrush is in front, which it never is for a person.
+        // so from here on Mutation is in front, which it never is for a person.
         terminal.typeText("printf '\\e[?1004h'; cat -v\n")
         XCTAssertTrue(wait { self.text(terminal).contains("^[[I") }, "The program should hear focus. \(text(terminal))")
         terminal.typeKey("c", modifierFlags: .control)
@@ -103,7 +103,7 @@ final class QuickTerminalTests: AppTestCase {
         // A Control-click on the item offers Settings and Quit.
         item.rightClick()
         XCTAssertTrue(app.menuItems["Settings…"].waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertTrue(app.menuItems["Quit Thrush"].exists)
+        XCTAssertTrue(app.menuItems["Quit Mutation"].exists)
         save("item-menu", of: XCUIScreen.main)
         app.typeKey(.escape, modifierFlags: [])
 
@@ -137,7 +137,7 @@ final class QuickTerminalTests: AppTestCase {
                                  "The next terminal should start as the last one ends, not on the next summon.")
         XCTAssertFalse(text(terminal).contains("typed-42"), "The next summon should start a new terminal.")
 
-        // Its terminal outlives the app, as every Thrush terminal does.
+        // Its terminal outlives the app, as every Mutation terminal does.
         app.terminate()
         app.launch()
         XCTAssertTrue(item.waitForExistence(timeout: 20), app.debugDescription)

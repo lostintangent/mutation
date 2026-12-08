@@ -1,16 +1,16 @@
 import AppKit
 import XCTest
 
-/// Opens folders in Thrush for Mac the ways Finder and the Dock do. Folders opened with the app, as a drop on its Dock
-/// icon opens them, each open a tab at the end of the strip with the last one selected, and Thrush comes forward. A
-/// link to a folder opens it. Finder's New Thrush Tab Here opens a tab in a package's folder, since a package is a file
-/// to a person. Thrush takes only folders, so the system never hands it a file to open.
+/// Opens folders in Mutation the ways Finder and the Dock do. Folders opened with the app, as a drop on its Dock icon
+/// opens them, each open a tab at the end of the strip with the last one selected, and Mutation comes forward. A link
+/// to a folder opens it. Finder's New Mutation Tab Here opens a tab in a package's folder, since a package is a file to
+/// a person. Mutation takes only folders, so the system never hands it a file to open.
 final class FinderTests: AppTestCase {
 
     func testFoldersFromFinderAndTheDockOpenTabs() throws {
         try launch()
         defer { app.terminate() }
-        let bundle = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["THRUSH_APP"]))
+        let bundle = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_APP"]))
 
         let files = FileManager.default
         let root = files.temporaryDirectory.appending(path: "thrush-finder-\(UUID().uuidString.prefix(8))")
@@ -19,10 +19,10 @@ final class FinderTests: AppTestCase {
         defer { try? files.removeItem(at: root) }
 
         let home = output(of: "pwd")
-        // A link to a folder opens it. LaunchServices may hand Thrush the folder the link names rather than the link.
+        // A link to a folder opens it. LaunchServices may hand Mutation the folder the link names rather than the link.
         let linked = root.appending(path: "linked", directoryHint: .isDirectory)
         try files.createSymbolicLink(at: linked, withDestinationURL: folders[1])
-        // A package is a file to a person, so New Thrush Tab Here opens its folder.
+        // A package is a file to a person, so New Mutation Tab Here opens its folder.
         let package = folders[2].appending(path: "Tool.app", directoryHint: .isDirectory)
         try files.createDirectory(at: package.appending(path: "Contents"), withIntermediateDirectories: true)
 
@@ -34,11 +34,12 @@ final class FinderTests: AppTestCase {
         defer { textEdit.terminate() }
         XCTAssertTrue(wait { self.frontmost == "com.apple.TextEdit" })
 
-        // Two folders open as two tabs at the end, the second selected, and Thrush comes forward from behind TextEdit.
+        // Two folders open as two tabs at the end, the second selected, and Mutation comes forward from behind
+        // TextEdit.
         open([folders[0], linked], with: bundle)
-        let thrush = Bundle(url: bundle)?.bundleIdentifier
-        XCTAssertTrue(wait { self.frontmost == thrush },
-                      "Thrush should come forward. \(frontmost ?? "")")
+        let mutation = Bundle(url: bundle)?.bundleIdentifier
+        XCTAssertTrue(wait { self.frontmost == mutation },
+                      "Mutation should come forward. \(frontmost ?? "")")
         XCTAssertTrue(wait(timeout: 20) {
             let folder = self.output(of: "pwd")
             return folder.hasSuffix("/linked") || folder.hasSuffix("/beta")
@@ -49,12 +50,12 @@ final class FinderTests: AppTestCase {
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertEqual(output(of: "pwd"), home, "The folders' tabs should follow the tab that was open.")
 
-        // New Thrush Tab Here, with a package, opens a tab in the package's folder.
+        // New Mutation Tab Here, with a package, opens a tab in the package's folder.
         NSUpdateDynamicServices()
         let pasteboard = NSPasteboard.withUniqueName()
         pasteboard.writeObjects([package as NSURL])
-        XCTAssertTrue(wait { NSPerformService("New Thrush Tab Here", pasteboard) },
-                      "The Services menu should offer New Thrush Tab Here.")
+        XCTAssertTrue(wait { NSPerformService("New Mutation Tab Here", pasteboard) },
+                      "The Services menu should offer New Mutation Tab Here.")
         XCTAssertTrue(wait(timeout: 20) { self.output(of: "pwd").hasSuffix("/gamma") }, "The package's folder should open.")
         save("service")
     }

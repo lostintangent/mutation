@@ -18,8 +18,8 @@ final class FullServerTests: AppTestCase {
         app.typeKey("t", modifierFlags: .command)
         let notice = app.staticTexts["Waiting for a free terminal"]
         XCTAssertTrue(notice.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(app.staticTexts["Thrush is running as many terminals as it can. Close one, and this one starts."]
-            .exists, app.debugDescription)
+        let reason = "Mutation is running as many terminals as it can. Close one, and this one starts."
+        XCTAssertTrue(app.staticTexts[reason].exists, app.debugDescription)
         save("full")
 
         // The first tab's shell exits, and the waiting terminal starts in the room it leaves.

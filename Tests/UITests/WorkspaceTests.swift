@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Takes Thrush for Mac through its tabs, splits and web tabs with real keys and clicks, then quits and opens it
+/// Takes Mutation through its tabs, splits and web tabs with real keys and clicks, then quits and opens it
 /// again to see the same terminals come back.
 final class WorkspaceTests: AppTestCase {
 
@@ -131,7 +131,7 @@ final class WorkspaceTests: AppTestCase {
         save("reopened")
 
         // A ⌘-click on a local link opens it in a web tab beside the terminal's tab.
-        let page = try XCTUnwrap(ProcessInfo.processInfo.environment["THRUSH_PAGE"])
+        let page = try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_PAGE"])
         app.typeText("printf '\\e]8;;\(page)\\e\\\\Local page\\e]8;;\\e\\\\\\n'\n")
         let link = app.links["Local page"]
         XCTAssertTrue(link.waitForExistence(timeout: 10), app.debugDescription)
@@ -139,7 +139,7 @@ final class WorkspaceTests: AppTestCase {
             link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         }
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 10), "A ⌘-click should open a web tab.")
-        XCTAssertTrue(app.staticTexts["Thrush page"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Mutation page"].waitForExistence(timeout: 10), app.debugDescription)
         save("page")
         // Quitting and opening again restores the windows, tabs and splits, attached to the same terminals.
         app.terminate()

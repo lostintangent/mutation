@@ -1,14 +1,14 @@
-# Thrush for Mac
+# Mutation
 
-Thrush for Mac is the terminal we build on Thrush and use every day. It aims to be the most beautiful, modern and powerful terminal on the Mac, and to show what Thrush makes possible. It's one app you download from this repository's releases, with the server that keeps your terminals bundled inside it.
+Mutation is the terminal we build on [Thrush](https://github.com/lostintangent/thrush) and use every day. It aims to be the most beautiful, modern and powerful terminal on the Mac, and to show what Thrush makes possible. It's one app you download from this repository's releases, with the server that keeps your terminals bundled inside it.
 
 It's also Thrush's most demanding consumer. Living in it every day finds what no test does, and each thing that gets in the way becomes a workflow the library serves. [The design](design.md) shows how it looks.
 
-## What makes it Thrush's
+## What Thrush makes possible
 
-Every Mac terminal runs programs in a window. Thrush for Mac is built around what only Thrush does.
+Every Mac terminal runs programs in a window. Mutation is built around what only Thrush does.
 
-- **Your terminals outlive the app.** The bundled server keeps every terminal running when you quit, when the app crashes and when it updates. Open the app again and every window, tab and split comes back with its terminal still running, its history included, through [replay](../emulator.md). You get what tmux gives you without learning tmux.
+- **Your terminals outlive the app.** The bundled server keeps every terminal running when you quit, when the app crashes and when it updates. Open the app again and every window, tab and split comes back with its terminal still running, its history included, through [replay](https://github.com/lostintangent/thrush/blob/main/docs/emulator.md). You get what tmux gives you without learning tmux.
 - **A workspace, not just a terminal.** A tab holds terminals and web pages, so the web apps you use and the pages you read live beside your terminals. Run a dev server in one tab and its page opens in the next, or beside it in a split. A link a program prints opens in a tab of the same window, and the address a dev server prints becomes a button that opens it.
 - **Fast everywhere it counts.** Thrush's core outruns the cores other terminals use. The app launches straight into live terminals, scrolls at the display's rate and sits at zero frames when nothing changes.
 - **Motion that means something.** Copied text glows, a find match pops and deleted text fades, so you see what happened without looking for it. Tabs move like things you can hold.
@@ -16,7 +16,7 @@ Every Mac terminal runs programs in a window. Thrush for Mac is built around wha
 
 ## The bar
 
-People who live in a terminal on a Mac choose between Terminal, iTerm2 and Ghostty. Thrush for Mac matches what each does best and goes past them where Thrush can.
+People who live in a terminal on a Mac choose between Terminal, iTerm2 and Ghostty. Mutation matches what each does best and goes past them where Thrush can.
 
 | Area | The bar | Where Thrush goes further |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ People who live in a terminal on a Mac choose between Terminal, iTerm2 and Ghost
 | Shell integration | Ghostty's jumps between commands, inherited folders and click to move the cursor | The same, plus a finished command's output to select and copy in one click |
 | Navigation | Native tabs and splits, a command palette and a hotkey quick terminal | Web tabs beside terminals in one workspace |
 | Speed | Ghostty's GPU rendering | A faster core, and zero idle frames |
-| Automation | Ghostty's and iTerm2's AppleScript | Shortcuts actions and a `thrush` command, in a later milestone |
+| Automation | Ghostty's and iTerm2's AppleScript | Shortcuts actions and a `mutation` command, in a later milestone |
 
 ## Workflows
 
@@ -104,36 +104,36 @@ Every motion is interruptible, keeps up with the pointer, and becomes a cross-fa
 
 ### The app
 
-- One app, signed and notarized, attached to each Thrush release on GitHub, that updates itself from those releases.
+- One app, signed and notarized, attached to each of this repository's releases on GitHub, that updates itself from those releases.
 - A hotkey quick terminal that drops from the top of the screen, from a menu bar item.
 - A command palette (⇧⌘P) for every action, open tab, and favorite or recent folder.
 - Settings in a list under the gear in the strip's corner, and in the palette, saved like any Mac app's.
-- New Thrush Tab Here in Finder's Services menu, and folders dropped on the Dock icon open in a new tab.
+- New Mutation Tab Here in Finder's Services menu, and folders dropped on the Dock icon open in a new tab.
 - Full VoiceOver, keyboard navigation and Dynamic Type for the chrome.
 
 ## Later
 
-These make Thrush for Mac more powerful, and each waits for the app to be a daily driver first.
+These make Mutation more powerful, and each waits for the app to be a daily driver first.
 
 - **Update without losing a terminal.** The server hands its terminals to its new version as it updates, each carried across by replay, so even an update to the server keeps every terminal running.
 - **Your terminals anywhere.** The server serves Thrush's browser view, so any browser you pair can show your Mac's tabs, and then an iPhone app does too.
 - **Images.** Programs show images inline with the Kitty graphics protocol.
 - **Ligatures,** for fonts that have them.
-- **Shortcuts actions** to open a tab in a folder, run a command or find a tab, and a `thrush` command that lets programs and agents do the same from a terminal.
+- **Shortcuts actions** to open a tab in a folder, run a command or find a tab, and a `mutation` command that lets programs and agents do the same from a terminal.
 
 These are out of scope: a config file language, plugins, an AI chat, a browser's extensions, sync, saved passwords and passkeys, a connection manager for SSH, and tmux's control mode, since terminals that outlive the app do what people use tmux for on their own Mac.
 
 ## How it's built
 
-The app is a separate Swift package in `App`, beside the sample. It imports only Thrush's public products, as any app would, so anything it needs from Thrush becomes a library feature that every app gets. CI checks that it imports nothing else from Thrush.
+The app is a Swift package of its own that takes Thrush from its main branch on GitHub. It imports only Thrush's public products, as any app would, so anything it needs from Thrush becomes a library feature that every app gets. `scripts/build.sh` checks that it imports nothing else from Thrush, and a daily CI run catches a change in Thrush that breaks the app.
 
 **macOS 27 and nothing older.** The app requires macOS 27 and checks for no earlier version. Wherever macOS already does something, such as glass, scroll edge effects, a page's safe area under the toolbar, the find bar, menus, settings, restoration and VoiceOver, the app uses the system's own API and behavior, so it feels like the best Mac apps do. It builds its own only where the system offers nothing, and says why where it does. It makes one private call, in WebKit rather than Thrush: `_setBackgroundColor:` paints a web view's own background in its page's color, which is the strip's row above a page at its top, since WebKit only paints its own gray or white there. On a macOS without it the row shows that band, and the page capture test fails on it.
 
 **One app, two processes.** The app's executable is also its server. Launched normally, it shows windows. Registered as a login item with `SMAppService`, the same executable runs as the server, so terminals keep running when the windows quit. The app talks to its server over loopback, with a secret only the user's files hold.
 
-The app picks the server's port and secret the first time it runs and keeps them in `Server.json`, so its windows attach at once and their clients retry until the server answers. launchd starts the login item at login and after a crash, but not after Quit and Close All Terminals, so the next launch asks launchd to start it again. A server the app started itself would count as the app's, and the Dock would offer to stop it after the app quits. launchd runs only the build that registered the login item, so a build signed differently registers it again. When the person turns the login item off, the app runs the server as a process of its own that outlives it. Programs run under Thrush's name, so a program that opens a folder macOS protects, such as Desktop, waits on the system's prompt to allow it.
+The app picks the server's port and secret the first time it runs and keeps them in `Server.json`, so its windows attach at once and their clients retry until the server answers. launchd starts the login item at login and after a crash, but not after Quit and Close All Terminals, so the next launch asks launchd to start it again. A server the app started itself would count as the app's, and the Dock would offer to stop it after the app quits. launchd runs only the build that registered the login item, so a build signed differently registers it again. When the person turns the login item off, the app runs the server as a process of its own that outlives it. Programs run under Mutation's name, so a program that opens a folder macOS protects, such as Desktop, waits on the system's prompt to allow it.
 
-**Updates.** The app looks at Thrush's latest release on GitHub when it opens and once a day, downloads its `Thrush.zip` in the background, and takes it only when it satisfies the running app's designated requirement, so only an app signed as this one is can replace it. It swaps its bundle as it quits, and Restart to Update opens the new version once the old one has ended. The server keeps running from the old version's executable, and the new app knows it by its arguments, since the swap takes its executable's path, so every terminal stays where it was. A build signed ad hoc requires its own hash, so it never updates itself. Handing the terminals to the new version's server waits for [later](#later).
+**Updates.** The app looks at Mutation's latest release on GitHub when it opens and once a day, downloads its `Mutation.zip` in the background, and takes it only when it satisfies the running app's designated requirement, so only an app signed as this one is can replace it. It swaps its bundle as it quits, and Restart to Update opens the new version once the old one has ended. The server keeps running from the old version's executable, and the new app knows it by its arguments, since the swap takes its executable's path, so every terminal stays where it was. A build signed ad hoc requires its own hash, so it never updates itself. Handing the terminals to the new version's server waits for [later](#later).
 
 **The server.** The server is `TerminalServer`, a library product with a small public API, so the app and any other Mac app can embed it. It starts each terminal with the user's login shell or a shell the app names, and their environment, in their home folder or a folder the app names. It keeps detached terminals until their programs end, and accepts only the user who owns it, through a secret the app keeps in a file only they can read. The app still needs it to:
 
@@ -146,7 +146,7 @@ The app picks the server's port and secret the first time it runs and keeps them
 | Gap | What the library adds | Owner |
 | --- | --- | --- |
 | Glass | `TerminalView` draws its grid over the window's material and keeps text legible over it | Renderer |
-| Fonts | A font family on `TerminalView`, with Powerline separators built in and Nerd Font icons drawn from Symbols Nerd Font Mono when the font lacks them. The library finds that font by name, and Thrush for Mac bundles it with its notices | Renderer |
+| Fonts | A font family on `TerminalView`, with Powerline separators built in and Nerd Font icons drawn from Symbols Nerd Font Mono when the font lacks them. The library finds that font by name, and Mutation bundles it with its notices | Renderer |
 | Live resize | A divider or window drag reflows the grid on every frame with no stretched or blank frame, the program hears sizes at a pace it can follow, and the client reports the grid's size as it changes | Renderer and Connection |
 | History | A history limit an app sets, in place of the fixed 1,000 rows, inside the memory and resize budgets | Core and Perf |
 | Commands | ThrushCore keeps OSC 133 command marks on the row where each command's prompt and output start, and its viewport jumps between commands and selects a command's output. `TerminalView` draws the command bar with a failed command's mark, jumps with ⌘↑ and ⌘↓, selects with a click on the bar, and takes `selectOutput:` from an app's menu | Conformance |
@@ -160,7 +160,7 @@ Links need nothing new. `TerminalView` opens them through SwiftUI's `openURL`, s
 
 ## How we know it's right
 
-- **We use it.** The team and the user use Thrush for Mac as their only terminal for two weeks before its first public release, and every annoyance becomes a task.
+- **We use it.** The team and the user use Mutation as their only terminal for two weeks before its first public release, and every annoyance becomes a task.
 - **The workflows pass.** Each workflow above runs end to end in a few smoke tests of the app, and in a dogfooding pass before each release.
 - **It's fast.** The app's own benchmark measures it on the reference Mac. It plays a scripted run of every motion from the command line, at real speed with a half-second rest between motions, and reads the app's own frame timestamps. Every bar holds first with 5 tabs open, the most a person keeps, and the first milestone gates on that. Then the same bars hold with 20, which the benchmark plays too:
   - The app draws its restored windows in under 300 ms, their terminals take keys in under half a second, and their tabs of 10,000 rows each restore in under a second.
@@ -180,11 +180,11 @@ Links need nothing new. `TerminalView` opens them through SwiftUI's `openURL`, s
 
 ## Decisions for the user
 
-- **The name.** The app is called Thrush, as the download and the Dock show it, and the library keeps its name too.
+- **The name.** The app is called Mutation, since a group of thrushes is a mutation, and its bundle ID is `dev.thrush.mutation`. The library keeps its name.
 - **Signing.** Publishing a notarized app needs an Apple Developer ID and its notarization credentials as GitHub secrets. Builds signed for a test prove the updater, and the first signed release must show what they can't:
   - The app the update puts in place passes notarization and Gatekeeper, and opens without asking.
   - The app replaces itself in /Applications, which macOS allows without asking only when both versions share a Developer ID.
   - The server's login item keeps its approval across versions.
-  - The app finds the release on GitHub and downloads its `Thrush.zip`.
+  - The app finds the release on GitHub and downloads its `Mutation.zip`.
 - **Quitting.** Quit leaves terminals running, and Quit and Close All Terminals (⌥⌘Q) closes them.
-- **Glass.** [Glass in Thrush](../design/glass.md) keeps the library's grid opaque, because a window showing through made text hard to read. The app puts glass behind the grid, and [the design](design.md#glass) measures every ink at 4.5:1 or better over the worst backdrop.
+- **Glass.** [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) keeps the library's grid opaque, because a window showing through made text hard to read. The app puts glass behind the grid, and [the design](design.md#glass) measures every ink at 4.5:1 or better over the worst backdrop.
