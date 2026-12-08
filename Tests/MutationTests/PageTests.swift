@@ -133,10 +133,6 @@ import Testing
             "/inner": Data("<style>body { margin: 0 } main { background: #1F4D3A; height: 100vh }</style><title>Inner</title><main></main>".utf8),
             "/themed": Data("<meta name=theme-color content=#6A1B9A><style>html { background: #0E1620 }</style><title>Themed</title>".utf8),
         ])
-        // WebKit takes its color before paint from the app's appearance, which is Dark whatever the Mac's is.
-        let dark = NSAppearance(named: .darkAqua)!
-        NSApplication.shared.appearance = dark
-        defer { NSApplication.shared.appearance = nil }
         let page = Page(site.address.appending(path: "styled"))
         // A page paints only in a window.
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
@@ -145,9 +141,13 @@ import Testing
         window.contentView = page.view
         window.orderFront(nil)
         defer { window.close() }
-        var beforePaint = (0, 0, 0)
-        dark.performAsCurrentDrawingAppearance { beforePaint = rgb(page.background) }
-        #expect(beforePaint == (0x1E, 0x1E, 0x1E), "Before it paints, a page's row is the web view's own color, never white in Dark.")
+        // WebKit picks its color before paint in the Mac's appearance, so the check holds in Dark and in Light.
+        var beforePaint = (0, 0, 0), own = (0, 0, 0)
+        NSApplication.shared.effectiveAppearance.performAsCurrentDrawingAppearance {
+            beforePaint = rgb(page.background)
+            own = rgb(.controlBackgroundColor)
+        }
+        #expect(beforePaint == own, "Before it paints, a page's row is the web view's own color, never white in Dark.")
         for (path, color) in [("styled", (0x0E, 0x16, 0x20)), ("bare", (0xFF, 0xFF, 0xFF)), ("inner", (0x1F, 0x4D, 0x3A)),
                               ("themed", (0x6A, 0x1B, 0x9A))] {
             if path != "styled" { page.load(site.address.appending(path: path)) }
