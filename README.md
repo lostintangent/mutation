@@ -4,7 +4,10 @@
 
 A native Mac terminal of glass tabs and splits, whose terminals keep running when you quit.
 
-![Mutation in Dark and Light, a window of four tabs over a build's output](docs/window.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
+  <img src="docs/hero-light.png" alt="Mutation with Vim, the page it edits and the dev server that serves it, as three splits of one tab">
+</picture>
 
 Mutation is the terminal we use every day, built on [Thrush](https://github.com/lostintangent/thrush), a terminal library for Swift apps and web apps. A group of thrushes is a mutation.
 
