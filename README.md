@@ -19,9 +19,9 @@ A Mac terminal you'll want to use every day. Mutation is a beautiful, fast canva
 - **Web pages beside your terminals.** When a dev server prints its address, the strip offers it as a button, and a link a program prints opens in a tab beside it. ⌘L takes an address, a folder or a command, and lists your favorites and recents as you type. Pages work as they do in Safari, with sign-ins that last, downloads, the camera and the Web Inspector.
 - **Terminals that outlive the app.** A server inside Mutation keeps every terminal running when you quit, when the app crashes and when it updates. Open it again and every window, tab and split comes back with its program still running. Close a tab by mistake, and for 30 seconds ⇧⌘T brings it back still running.
 - **It knows your commands.** In zsh, bash and fish, with nothing to set up, ⌘↑ and ⌘↓ jump between commands, a click selects a command's output, a failed command is marked beside its prompt, and a long build that finishes while you're in another tab or app sends a notification.
-- **Fast where it counts.** [Its terminal core](https://github.com/lostintangent/thrush/blob/main/Benchmarks/comparison.md) reads a program's output about 3 to 20 times faster than xterm.js's, and outruns libghostty-vt on eight of nine workloads. A hidden tab draws nothing, and at rest the app all but sleeps.
+- **Fast and beautiful.** Mutation is as fast as any terminal you've used, and its motion is buttery smooth. Copied text glows and a find match pops, so you see what happened without looking for it. Its light and dark themes follow the system, and so do most of the gallery's others, from Catppuccin to Tokyo Night, each previewing live as you move through the list.
 
-[The spec](docs/README.md) covers the rest, from the quick terminal to the theme gallery, and [the design](docs/design.md) shows how it all looks and moves.
+[The spec](docs/README.md) covers the rest, from the quick terminal to the command palette, and [the design](docs/design.md) shows how it all looks and moves.
 
 ## Why Mutation?
 
