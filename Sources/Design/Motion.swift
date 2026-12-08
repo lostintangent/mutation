@@ -117,6 +117,8 @@ struct SpringRect {
     private var last: CFTimeInterval = 0
     /// Steps the motion by a number of seconds, and returns whether anything still moves.
     private let frame: (Double) -> Bool
+    /// The seconds between the display's frames.
+    private(set) var interval = 1.0 / 60
 
     init(_ frame: @escaping (Double) -> Bool) {
         self.frame = frame
@@ -126,7 +128,8 @@ struct SpringRect {
     func attach(to view: NSView?) {
         link?.invalidate()
         link = nil
-        guard let view, view.window != nil else { return }
+        guard let view, let window = view.window else { return }
+        if let screen = window.screen { interval = 1 / Double(max(1, screen.maximumFramesPerSecond)) }
         let link = view.displayLink(target: self, selector: #selector(tick))
         link.isPaused = true
         link.add(to: .main, forMode: .common)
@@ -135,6 +138,9 @@ struct SpringRect {
 
     /// Whether the clock has a display to follow, without which nothing it drives would move.
     var isAttached: Bool { link != nil }
+
+    /// Whether the clock steps on the display's next frame.
+    var isRunning: Bool { link?.isPaused == false }
 
     func start() {
         guard let link, link.isPaused else { return }
@@ -145,7 +151,8 @@ struct SpringRect {
     @objc private func tick(_ link: CADisplayLink) {
         Self.lastFrame = ProcessInfo.processInfo.systemUptime
         let now = link.targetTimestamp
-        let seconds = last == 0 ? link.targetTimestamp - link.timestamp : min(1.0 / 30, now - last)
+        interval = link.targetTimestamp - link.timestamp
+        let seconds = last == 0 ? interval : min(1.0 / 30, now - last)
         last = now
         if !frame(seconds) { link.isPaused = true }
     }

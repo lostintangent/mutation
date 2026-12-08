@@ -133,7 +133,11 @@ import SwiftUI
             rect.move(to: divider.value, on: spring)
             dividers[divider.key] = rect
         }
-        if isMoving { clock.start() }
+        guard isMoving else { return }
+        // A stopped clock would first step on the display's next frame, so the motion takes its first step here, in
+        // the frame of the change that started it.
+        if !clock.isRunning { advance(clock.interval) }
+        clock.start()
     }
 
     /// Where an arriving split's canvas starts: no wider than a line, against the edge of its place that the
@@ -282,9 +286,14 @@ import SwiftUI
         canvases.contains { $0.frame.isMoving || $0.ink.isMoving } || dividers.values.contains(where: \.isMoving)
     }
 
-    /// Moves everything on by a frame of `seconds`, and returns whether anything still moves.
+    /// Moves everything on by a frame of `seconds` and draws it, and returns whether anything still moves.
     func step(_ seconds: Double) -> Bool {
         frames &+= 1
+        return advance(seconds)
+    }
+
+    /// Moves everything on by a frame of `seconds`, and returns whether anything still moves.
+    @discardableResult private func advance(_ seconds: Double) -> Bool {
         var canvases = canvases
         for index in canvases.indices {
             canvases[index].frame.step(seconds)

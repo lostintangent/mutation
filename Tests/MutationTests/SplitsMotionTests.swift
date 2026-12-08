@@ -21,7 +21,9 @@ struct SplitsMotionTests {
         motion.follow(tab, in: bounds, animated: true)
 
         let final = tab.tree.frames(in: bounds, spacing: SplitsView.spacing)
-        #expect(motion.canvases[1].frame.value == CGRect(x: bounds.maxX, y: 0, width: 0, height: bounds.height))
+        // The new canvas grows from the trailing edge, and moves in the frame of the change rather than a frame later.
+        let entering = motion.canvases[1].frame.value
+        #expect(abs(entering.maxX - bounds.maxX) < 0.01 && entering.minX < bounds.maxX)
         repeat {
             let old = motion.canvases[0].frame.value, new = motion.canvases[1].frame.value
             let divider = try #require(motion.dividers.values.first).value
@@ -68,8 +70,8 @@ struct SplitsMotionTests {
         motion.attach(to: window.contentView)
         motion.follow(tab, in: bounds, animated: true)
         _ = tab.remove(top.id)
-        motion.follow(tab, in: bounds, animated: true)
-        if aFrameApart { _ = motion.step(1.0 / 60) }
+        // Following the first close takes its first step, so a second close after it lands a frame later.
+        if aFrameApart { motion.follow(tab, in: bounds, animated: true) }
         _ = tab.remove(bottom.id)
         motion.follow(tab, in: bounds, animated: true)
 
