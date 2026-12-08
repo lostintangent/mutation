@@ -240,6 +240,11 @@ import WebKit
     /// When the run sent each input of the moment that plays, a press, a key or a command.
     private static var inputs: [Double] = []
     private static var moment: (name: String, content: NSView, strip: StripMotion, splits: () -> SplitsMotion?)?
+    /// Where the terminals and pages showed in the last frame noted.
+    private static var views: [AnyHashable: CGRect] = [:]
+    /// Where the terminals and pages showed in the last frame before the run's last input, and where the places moved
+    /// splits leave lay as it sent it.
+    private static var atInput: (views: [AnyHashable: CGRect], places: [AnyHashable: CGRect])?
     /// Each moment's rules in the order they first played, with the worst each measured.
     private static var worst: [(moment: String, rule: Rule, value: Double)] = []
     /// How many plays a stall kept from timing their spring.
@@ -256,6 +261,7 @@ import WebKit
     static func input() {
         guard moment != nil else { return }
         inputs.append(CACurrentMediaTime())
+        atInput = (views, places())
     }
 
     /// Notes where every tab, canvas and the sheet are in the display frame that began at `time`, while a moment
@@ -271,13 +277,14 @@ import WebKit
         sample.capsule = strip.capsuleWidth
         var glass: [ObjectIdentifier: CGRect] = [:]
         note(content, in: content, into: &sample.canvases, glass: &glass)
-        // The place a moved split leaves is the theme's background over the window's glass, drawn in its tab's view
-        // rather than a view of its own, so it counts where the splits' motion keeps it.
-        if let motion = splits() {
-            for canvas in motion.canvases where canvas.split == nil {
-                let shown = motion.uncovered(canvas).intersection(sample.bounds)
-                if !shown.isEmpty { sample.canvases[canvas.id] = shown }
-            }
+        // SwiftUI may run the splits' body for an input between frames, which moves their motion on, and lay out what
+        // it made only in the next frame. Until it does, the views are where the input found them, and so are the
+        // places, which it draws in the same layout.
+        let places = if let atInput, atInput.views == sample.canvases { atInput.places } else { places() }
+        views = sample.canvases
+        for (id, place) in places {
+            let shown = place.intersection(sample.bounds)
+            if !shown.isEmpty { sample.canvases[id] = shown }
         }
         // Glass under a terminal or page is that canvas's own, where the strip doesn't cover it.
         let canvases = sample.canvases.values.map { $0.insetBy(dx: -0.5, dy: -0.5) }
@@ -302,6 +309,7 @@ import WebKit
         }
         samples.removeAll(keepingCapacity: true)
         inputs.removeAll(keepingCapacity: true)
+        atInput = nil
         self.moment = nil
     }
 
@@ -319,6 +327,15 @@ import WebKit
         lines.append(broken == 0 ? "Every motion keeps the design's rules." : "\(broken) of these break the design's rules.")
         if untimed > 0 { lines.append("\(untimed) plays had a frame come over 50 ms late, so their springs weren't timed.") }
         FileHandle.standardOutput.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+    }
+
+    /// Where the place each moved split leaves shows. It's the theme's background over the window's glass, drawn in
+    /// its tab's view rather than a view of its own, so it shows where the splits' motion keeps it.
+    private static func places() -> [AnyHashable: CGRect] {
+        guard let motion = moment?.splits() else { return [:] }
+        var places: [AnyHashable: CGRect] = [:]
+        for canvas in motion.canvases where canvas.split == nil { places[canvas.id] = motion.uncovered(canvas) }
+        return places
     }
 
     /// Notes the part of each terminal and page that shows, inside every view that clips it, and the glass inside a
