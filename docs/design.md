@@ -122,7 +122,7 @@ A page that mutes itself, as a video that plays on its own does, isn't playing s
 **Muting** is for any split, and a muted split never asks for your attention. A muted page plays no sound. A muted terminal raises no Activity dot and no Failed, Bell or Finished mark, sounds no alert and posts no notification, so a program that redraws on its own, such as lazygit, can sit in a background tab without lighting it up. Its Progress ring still shows, since that says where a program is rather than calling you. Muting takes away the split's marks and notifications, as seeing them does, and nothing that happens while it's muted is kept for later.
 
 - Mute Tab, in the tab's menu, the palette and the Window menu, mutes every split in the tab, and so does a click on a page's bars. Once every split is muted it reads Unmute Tab.
-- Mute Split or Unmute Split, in a split's right-click menu and in a tab of one split too, acts on that split alone. A tab with only some splits muted looks like any other.
+- Mute Split or Unmute Split, in every split's right-click menu, acts on that split alone. A tab with only some splits muted looks like any other.
 - A tab whose splits are all muted shows `speaker.slash.fill` in the bars' place, terminals and pages alike, so one symbol always means muted.
 - A split opened in a muted tab starts muted, and a split moved to another tab keeps its mute. Mute is saved with the split and outlives a relaunch.
 
