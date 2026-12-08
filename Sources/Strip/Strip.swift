@@ -91,43 +91,36 @@ private struct TabsLayer: View {
     var body: some View {
         let fades = motion.fades
         ZStack(alignment: .topLeading) {
-            SelectionFill(motion: motion, start: fades.start)
+            SelectionFill(motion: motion, fades: fades)
             ZStack(alignment: .topLeading) {
-                ForEach(motion.slots.filter(\.isPinned)) { TabSlot(slot: $0, motion: motion) }
-                PinnedHairline(motion: motion)
+                ZStack(alignment: .topLeading) {
+                    ForEach(motion.slots.filter(\.isPinned)) { TabSlot(slot: $0, motion: motion) }
+                    PinnedHairline(motion: motion)
+                }
+                .offset(x: -motion.scrolled(isPinned: true))
+                .inCapsule(of: motion)
+                ZStack(alignment: .topLeading) {
+                    ForEach(motion.slots.filter { !$0.isPinned }) { TabSlot(slot: $0, motion: motion) }
+                }
+                .offset(x: -motion.scroll.value)
+                .inCapsule(of: motion)
+                .mask(alignment: .leading) { Color.black.padding(.leading, fades.start) }
             }
-            .offset(x: -motion.scrolled(isPinned: true))
-            .inCapsule(of: motion)
-            ZStack(alignment: .topLeading) {
-                ForEach(motion.slots.filter { !$0.isPinned }) { TabSlot(slot: $0, motion: motion) }
-            }
-            .offset(x: -motion.scroll.value)
-            .inCapsule(of: motion)
-            .mask(alignment: .leading) { Color.black.padding(.leading, fades.start) }
+            .mask { Fades(fades: fades, pinned: .black) }
         }
         .clipShape(Capsule())
-        .mask {
-            HStack(spacing: 0) {
-                Color.black.frame(width: fades.start)
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: fades.leading)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: fades.trailing)
-            }
-        }
         .offset(x: StripMotion.capsuleX, y: StripMotion.capsuleY)
         // The title field of a tab being renamed takes its own clicks, which the strip's control lets through.
         .allowsHitTesting(motion.window.renaming != nil)
     }
 }
 
-/// The selected tab's brighter fill, washed with its tint, which glides between tabs. A window's only tab has none, and
-/// it fades in as a second tab opens. Resting on a tab that scrolls, it hides under the pinned tabs as its tab does,
-/// and from `start` on, where that tab shows.
+/// The selected tab's brighter fill, washed with its tint, which glides between tabs in one piece across the capsule. A
+/// window's only tab has none, and it fades in as a second tab opens. Resting on a tab that scrolls, it hides under
+/// the pinned tabs and fades at an end of the row as its tab does.
 private struct SelectionFill: View {
     let motion: StripMotion
-    let start: Double
+    let fades: (start: Double, leading: Double, trailing: Double)
 
     var body: some View {
         let selected = motion.slots.first { $0.id == motion.selection }
@@ -139,7 +132,27 @@ private struct SelectionFill: View {
             .offset(x: motion.selectionX.value - motion.scrolled(isPinned: motion.selectsPinned))
             .opacity(selected == nil || hidden ? 0 : 1)
             .inCapsule(of: motion)
-            .mask(alignment: .leading) { Color.black.padding(.leading, scrolls ? start : 0) }
+            .mask {
+                if scrolls { Fades(fades: fades, pinned: .clear) } else { Color.black }
+            }
+    }
+}
+
+/// Where the tabs after the pinned ones show, from `fades.start`, fading in and out over each end of the row they run
+/// past, and before that, the pinned tabs' place in `pinned`.
+private struct Fades: View {
+    let fades: (start: Double, leading: Double, trailing: Double)
+    let pinned: Color
+
+    var body: some View {
+        HStack(spacing: 0) {
+            pinned.frame(width: fades.start)
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: fades.leading)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: fades.trailing)
+        }
     }
 }
 

@@ -116,12 +116,14 @@ import Thrush
         #expect(selected.maxX <= strip.capsuleFrame.maxX - narrow.trailing)
     }
 
-    /// A tab held within 24 pt of a faded end scrolls the row toward it, and passes the tabs it scrolls past.
+    /// A tab held within 24 pt of a faded end scrolls the row toward it, and passes the tabs it scrolls past. Dropped,
+    /// it shows hovered, since the pointer is on it.
     @Test func aTabHeldAtAFadedEndScrollsTheRow() {
         let (window, tabs) = Self.window(tabs: 12)
         let strip = StripMotion(window: window)
         strip.sync(width: 900)
         let start = strip.frame(of: strip.slots[1])
+        strip.pointerMoved(to: CGPoint(x: start.midX, y: start.midY))
         strip.press(strip.slots[1], at: CGPoint(x: start.midX, y: start.midY))
         strip.sync(width: 900)
         strip.drag(to: CGPoint(x: strip.capsuleFrame.maxX - 10, y: start.midY))
@@ -134,6 +136,24 @@ import Thrush
         #expect(strip.scroll.value == 0)
         #expect(window.tabs.first?.id == tabs[1].id)
         #expect(strip.endPress())
+        #expect(strip.hover == tabs[1].id)
+    }
+
+    /// Once the capsule is narrower than the selected tab, the pinned tabs have given way and the tab's leading end
+    /// shows, with its icon.
+    @Test func aCapsuleNarrowerThanTheSelectedTabShowsItsLeadingEnd() {
+        let (window, tabs) = Self.window(tabs: 12)
+        tabs[0].isPinned = true
+        window.insert(Tab(Split(id: UUID(), content: .page(Page(URL(string: "about:blank")!)))))
+        for index in [6, 12] {
+            window.selection = window.tabs[index].id
+            let strip = StripMotion(window: window)
+            strip.sync(width: 420)
+            let selected = strip.frame(of: strip.slots[index])
+            #expect(strip.capsuleFrame.width < selected.width)
+            #expect(selected.minX == StripMotion.tabsX)
+            #expect(strip.frame(of: strip.slots[0]).maxX <= StripMotion.capsuleX)
+        }
     }
 
     @Test func aScrollMovesTheTabsAsFarAsTheyGo() {

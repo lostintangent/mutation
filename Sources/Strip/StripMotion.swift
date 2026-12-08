@@ -175,12 +175,18 @@ import SwiftUI
     private var shownRoom: Double { room(field: field.value, offer: offerWidth.value, lead: lead.value) }
 
     /// How far tabs have scrolled as they draw, pinned or not, or where they're going with `going`. The pinned tabs
-    /// hold the capsule's leading end, and scroll only as far as a row too short for them and one more tab needs.
+    /// hold the capsule's leading end, and scroll only as far as a row too short for them and one more tab needs, and
+    /// no further than their own width.
     package func scrolled(isPinned: Bool, going: Bool = false) -> Double {
         let scroll = going ? scroll.target : scroll.value
         guard isPinned else { return scroll }
         let lead = going ? lead.target : lead.value
-        return min(scroll, max(0, lead + Self.tabWidth - (going ? room : shownRoom)))
+        return min(scroll, Self.pinnedLimit(lead: lead, room: going ? room : shownRoom))
+    }
+
+    /// How far the pinned tabs scroll at most, before the tabs after them begin.
+    private static func pinnedLimit(lead: Double, room: Double) -> Double {
+        min(lead, max(0, lead + tabWidth - room))
     }
 
     /// Where the tabs after the pinned ones begin in the capsule as they draw, and how far they fade at each end they
@@ -213,7 +219,7 @@ import SwiftUI
     }
 
     /// Where the tabs show, with the capsule's padding, where they're going.
-    var capsuleFrame: CGRect {
+    package var capsuleFrame: CGRect {
         CGRect(x: Self.capsuleX, y: Self.capsuleY, width: Self.capsule(around: min(content.target, room)),
                height: Self.capsuleHeight)
     }
@@ -484,20 +490,21 @@ import SwiftUI
         go(self, \.content, total)
         go(self, \.lead, Double(pinned) * (Self.pinnedWidth + Self.tabSpacing) + separator)
 
-        // The selected tab stays in view when the tabs scroll, clear of a faded end. The pinned tabs scroll only as
-        // far as a short row needs, so a pinned tab asks the row to scroll only then.
+        // The selected tab stays in view when the tabs scroll, clear of a faded end, and where the capsule is
+        // narrower than it, its leading end shows. The pinned tabs scroll only as far as a short row needs, so a
+        // pinned tab asks the row to scroll only then.
         let visible = min(content.target, room)
-        let pinnedLimit = max(0, lead.target + Self.tabWidth - room)
+        let pinnedLimit = Self.pinnedLimit(lead: lead.target, room: room)
         var offset = scroll.target
         if let slot = live.first(where: { $0.id == selection }) {
             let x = slot.x.target, end = x + slot.width.target
             if slot.isPinned {
-                if x < pinnedLimit { offset = min(offset, x) }
                 offset = max(offset, end - visible)
+                if x < pinnedLimit { offset = min(offset, x) }
             } else {
                 let fade = fadeWidth(around: visible + 2 * Self.inset - lead.target + pinnedLimit)
-                offset = min(offset, pinnedLimit + max(0, x + Self.inset - lead.target - fade))
                 offset = max(offset, end + fade - Self.inset - visible)
+                offset = min(offset, pinnedLimit + max(0, x - lead.target - max(0, fade - Self.inset)))
             }
         }
         go(self, \.scroll, min(max(0, offset), max(0, total - visible)))
@@ -554,6 +561,8 @@ import SwiftUI
         guard let press, torn == nil, let slot = slots.first(where: { $0.id == press.id }), !slot.isClosing else {
             return nil
         }
+        // The pointer is where the drag is, so the tab under it shows hovered once the drag ends.
+        pointerMoved(to: point)
         if held == nil {
             guard hypot(point.x - press.point.x, point.y - press.point.y) >= Self.liftDistance else { return nil }
             held = slot.id
