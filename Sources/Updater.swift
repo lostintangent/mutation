@@ -64,6 +64,8 @@ import Security
     }
 
     /// Check for Updates: the system's alert says whether Mutation is up to date, or that a newer one is downloading.
+    /// It's AppKit's alert rather than SwiftUI's, because the menu item answers with no window open too, and SwiftUI's
+    /// alert needs a view in a window to hang from.
     func checkNow() {
         Task {
             let alert = NSAlert()

@@ -297,6 +297,8 @@ import Thrush
     var isEditingAddress = false
     /// The tab whose title is a field in the strip while a person renames it.
     var renaming: UUID?
+    /// The close the window asks about while its sheet shows, since a terminal in it runs a program.
+    var closing: Closing?
 
     init(id: UUID = UUID(), tabs: [Tab], selection: UUID? = nil) {
         self.id = id

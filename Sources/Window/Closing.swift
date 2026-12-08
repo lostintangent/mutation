@@ -1,13 +1,24 @@
 import AppKit
+import SwiftUI
+
+/// A close the window asks about first, since a terminal in it runs a program: the sheet's title, what's running and
+/// what closing it does, and the close itself.
+struct Closing {
+    let title: String
+    let message: String
+    let close: () -> Void
+}
 
 extension WindowController {
     /// Closes something in the window, such as a split, a tab or several, at once when every terminal in it is at its
     /// prompt. When one is running a program, it asks first in the system's alert as a sheet on the window, unless the
     /// person said not to ask again. Close is the default, since ⇧⌘T brings a closed terminal back for a while.
     func close(_ splits: [Split], titled title: String, _ close: @escaping () -> Void) {
-        guard let window, let alert = Self.alert(closing: splits, titled: title) else { return close() }
+        guard let window, let message = Self.message(closing: splits) else { return close() }
         // A sheet that's up already answers for the window.
-        if window.attachedSheet == nil { ask(alert, on: window, then: close) }
+        if window.attachedSheet == nil, model.closing == nil {
+            model.closing = Closing(title: title, message: message, close: close)
+        }
     }
 
     /// Closes a split of the selected tab as ⌘W does, with its tab when it's the tab's last split and the window with the
@@ -23,23 +34,17 @@ extension WindowController {
 
     /// Asks before the window's close button or ⇧⌘W closes a window that's running a program.
     package func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard sender.attachedSheet == nil else { return false }
+        guard sender.attachedSheet == nil, model.closing == nil else { return false }
         let splits = model.tabs.flatMap(\.orderedSplits)
-        guard let alert = Self.alert(closing: splits, titled: "Close this window?") else { return true }
-        ask(alert, on: sender) { sender.close() }
+        guard let message = Self.message(closing: splits) else { return true }
+        model.closing = Closing(title: "Close this window?", message: message) { sender.close() }
         return false
     }
 
-    private func ask(_ alert: NSAlert, on window: NSWindow, then close: @escaping () -> Void) {
-        alert.beginSheetModal(for: window) { response in
-            guard response == .alertFirstButtonReturn else { return }
-            if alert.suppressionButton?.state == .on { TerminalSettings().asksBeforeClosing = false }
-            close()
-        }
-    }
-
     /// Asks before Quit and Close All Terminals ends every program that's running, with Close All drawn as
-    /// destructive and Cancel as the default, because nothing brings those back.
+    /// destructive and Cancel as the default, because nothing brings those back. It's AppKit's alert rather than
+    /// SwiftUI's, because it asks with no window open too, when only the quick terminal runs a program, where SwiftUI's
+    /// alert needs a view in a window to hang from.
     static func closeAll(in window: NSWindow?, _ close: @escaping () -> Void) {
         let workspace = Workspace.shared
         // The quick terminal's program ends with the rest.
@@ -73,22 +78,15 @@ extension WindowController {
         }
     }
 
-    /// The alert that asks before closing splits whose terminals run a program, or nil when none does or the person
+    /// What the sheet says before closing splits whose terminals run a program, or nil when none does or the person
     /// said not to ask.
-    private static func alert(closing splits: [Split], titled title: String) -> NSAlert? {
+    private static func message(closing splits: [Split]) -> String? {
         let programs = splits.compactMap(\.program)
         guard !programs.isEmpty, TerminalSettings().asksBeforeClosing else { return nil }
         let seconds = Workspace.closedTerminalLifetime.components.seconds
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = running(programs) + (programs.count == 1
+        return running(programs) + (programs.count == 1
             ? " It keeps running for \(seconds) seconds, and ⇧⌘T brings it back until then."
             : " They keep running for \(seconds) seconds, and ⇧⌘T brings them back until then.")
-        alert.addButton(withTitle: "Close")
-        alert.addButton(withTitle: "Cancel")
-        alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don’t ask again"
-        return alert
     }
 
     /// What's still running, by name up to three, such as "vim is still running." or "vim, npm and 2 other programs
@@ -104,4 +102,20 @@ extension WindowController {
 
     /// The title that asks before closing a tab or split, by the title it shows.
     static func closing(_ title: String) -> String { "Close “\(title)”?" }
+}
+
+extension View {
+    /// Asks before the window closes what it's asked to, with Close as the default. Don’t ask again turns off the
+    /// setting that asks, as SwiftUI's suppression toggle does, whichever button closes the sheet.
+    func asksBeforeClosing(in window: Window) -> some View {
+        let isPresented = Binding { window.closing != nil } set: { if !$0 { window.closing = nil } }
+        let stopsAsking = Binding { !TerminalSettings().asksBeforeClosing } set: {
+            TerminalSettings().asksBeforeClosing = !$0
+        }
+        return alert(window.closing?.title ?? "", isPresented: isPresented, presenting: window.closing) { closing in
+            Button("Close", action: closing.close)
+            Button("Cancel", role: .cancel) {}
+        } message: { Text($0.message) }
+        .dialogSuppressionToggle("Don’t ask again", isSuppressed: stopsAsking)
+    }
 }

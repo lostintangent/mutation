@@ -56,6 +56,7 @@ struct WindowContent: View {
         // A tab shown before its turn stays once it hides again.
         .onChange(of: window.selection) { _, selection in joined?.insert(selection) }
         .navigationTitle(tab.shownTitle)
+        .asksBeforeClosing(in: window)
         .onChange(of: FocusTarget(tab: tab.id, split: tab.focus), initial: true) { _, target in
             // A tab being renamed keeps the keyboard in its title's field.
             if window.renaming != target.tab { controller.focus(target.split) }

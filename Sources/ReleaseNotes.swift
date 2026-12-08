@@ -167,6 +167,9 @@ import SwiftUI
 /// The panel's window: a child of the front window that covers it, so the panel sits where the palette's does and a
 /// click anywhere else in the window closes it. With no window open it covers the screen, with the panel in the
 /// middle. It takes the keyboard, so Esc, Return, ⌘W and the keys that scroll reach it.
+///
+/// It's an AppKit panel rather than a SwiftUI view in the front window, as the palette is, because the notes show with
+/// no window open too, from What's New or an update's notification, and SwiftUI draws only inside a window.
 private final class Panel: NSPanel {
     private unowned let notes: ReleaseNotes
     private var observers: [NSObjectProtocol] = []

@@ -2,6 +2,9 @@ import AppKit
 
 /// Asks before a paste runs lines in a program that can't tell it from typing, in the system's alert as a sheet on the
 /// terminal's window. Cancel is the default, because a Return typed out of habit after ⌘V mustn't run anything.
+///
+/// It's AppKit's alert rather than SwiftUI's, because the alert shows the paste's lines in a box that scrolls, and
+/// SwiftUI's alert holds text fields beside its message and nothing else.
 @MainActor enum Pasting {
     /// Whether to paste `text` into `program`, which would take each of its lines as if typed and pressed Return.
     static func ask(_ text: String, into program: String, fontFamily: String?, on window: NSWindow?) async -> Bool {
