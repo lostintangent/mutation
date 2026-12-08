@@ -159,19 +159,26 @@ final class StripTests: AppTestCase {
         XCTAssertTrue(wait { shows(home) }, "The tab should come back selected. \(app.debugDescription)")
         save("drop-back")
 
+        // Whether the first tab's terminal sits on the trailing or leading edge of the command's and its split's. One
+        // that isn't on screen fails it, so no check measures a terminal it can't see.
+        let frame = { (marker: String) in self.terminal(marker)?.frame }
+        func joins(trailing: Bool) -> Bool {
+            guard let tab = frame(first), let command = frame(ran), let other = frame(split) else { return false }
+            return trailing ? tab.minX >= max(command.maxX, other.maxX) : tab.maxX <= min(command.minX, other.minX)
+        }
+
         // Pulled down onto the trailing edge of the tab ⌘5 shows, the command's and its split's, it joins that tab as a
         // split there.
-        let frame = { (marker: String) in self.terminal(marker)?.frame ?? .zero }
         app.typeKey("5", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(split) != nil }, app.debugDescription)
         at(home.minX + 160, home.minY + 26).click(forDuration: 0.3, thenDragTo: at(home.maxX - 30, home.midY),
                                                   withVelocity: 600, thenHoldForDuration: 0.3)
-        XCTAssertTrue(wait { frame(first).minX >= max(frame(ran).maxX, frame(split).maxX) && frame(first).width > 0 },
+        XCTAssertTrue(wait { joins(trailing: true) },
                       "The tab should join the other on its trailing edge. \(app.debugDescription)")
         save("tab-on-edge")
 
         // Carried by its handle off every window, the split opens in a window of its own there.
-        let joined = frame(first)
+        let joined = try XCTUnwrap(frame(first), app.debugDescription)
         at(joined.midX, joined.minY + 5).click(forDuration: 0.3, thenDragTo: at(joined.midX, off),
                                                withVelocity: 600, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait { self.app.windows.count == 2 }, "The split should open a window. \(app.debugDescription)")
@@ -187,10 +194,8 @@ final class StripTests: AppTestCase {
                                                                home.minY + 150),
                                                 withVelocity: 600, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait { self.app.windows.count == 1 }, "The emptied window should close. \(app.debugDescription)")
-        XCTAssertTrue(wait {
-            leading ? frame(first).maxX <= frame(ran).minX && frame(first).width > 0
-                : frame(first).minX >= frame(split).maxX
-        }, "The tab should join the first window's on its \(leading ? "leading" : "trailing") edge.")
+        XCTAssertTrue(wait { joins(trailing: !leading) },
+                      "The tab should join the first window's on its \(leading ? "leading" : "trailing") edge.")
         save("tab-on-other-window")
     }
 
