@@ -34,13 +34,14 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 
 Logic that any app could use belongs in Thrush, proved there. The app's unit tests prove its own logic, such as the split tree, the strip's motion and the updater. Its UI tests are a few smoke tests of the spec's workflows, and the agent who makes a change dogfoods it. A test earns its place by catching what none of those would.
 
-Run from the repository root with the full Xcode toolchain.
+Mutation is a Swift package that takes Thrush from its main branch. Build, test and run it from the repository root with Xcode 27's full toolchain.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift build
 swift test
 scripts/build.sh app
+open .build/app/Mutation.app
 ```
 
 Then run what covers your change.

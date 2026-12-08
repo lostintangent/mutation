@@ -2,7 +2,7 @@
 
 # Mutation
 
-A native Mac terminal of glass tabs and splits, whose terminals keep running when you quit.
+A Mac terminal you'll want to use every day. Mutation is a beautiful, fast canvas for deep work, with your terminals and the pages they serve side by side in tabs and splits of Liquid Glass, and every terminal still running when you quit.
 
 <p>
 <picture>
@@ -11,37 +11,23 @@ A native Mac terminal of glass tabs and splits, whose terminals keep running whe
 </picture>
 </p>
 
-Mutation is the terminal we use every day, built on [Thrush](https://github.com/lostintangent/thrush), a terminal library for Swift apps and web apps. A group of thrushes is a mutation.
+> Mutation is free and open source, and needs macOS 27. Download `Mutation.dmg` from the [latest release](https://github.com/lostintangent/mutation/releases/latest), drag the app to Applications, and it keeps itself up to date from then on.
 
-- **Your terminals outlive the app.** A server bundled inside it keeps every terminal running when you quit, when the app crashes and when it updates. Open it again and every window, tab and split comes back with its program still running and its history whole.
-- **Terminals and web pages in one workspace.** Run a dev server in one tab and open its page in the next, or beside it in a split. A link a program prints opens in a tab of the same window.
-- **One sheet of glass.** Tabs and splits move like things you can hold, in Liquid Glass, with text as legible as on an opaque theme.
-- **Fast.** The app launches straight into live terminals, scrolls at the display's rate and draws nothing when nothing changes.
+## Features
 
-## Install
+- **One sheet of glass you arrange by hand.** Drag a tab to reorder it, tear it out into a window of its own and back, or drop it on the edge of a split to sit beside it. Splits move by their handle the same way. Drag a divider and the text reflows as you go, holding at an even split. Every move follows your hand and never stops a terminal, and each project's tabs take a color of their own.
+- **Web pages beside your terminals.** When a dev server prints its address, the strip offers it as a button, and a link a program prints opens in a tab beside it. ⌘L takes an address, a folder or a command, and lists your favorites and recents as you type. Pages work as they do in Safari, with sign-ins that last, downloads, the camera and the Web Inspector.
+- **Terminals that outlive the app.** A server inside Mutation keeps every terminal running when you quit, when the app crashes and when it updates. Open it again and every window, tab and split comes back with its program still running. Close a tab by mistake, and for 30 seconds ⇧⌘T brings it back still running.
+- **It knows your commands.** In zsh, bash and fish, with nothing to set up, ⌘↑ and ⌘↓ jump between commands, a click selects a command's output, a failed command is marked beside its prompt, and a long build that finishes while you're in another tab or app sends a notification.
+- **Fast where it counts.** [Its terminal core](https://github.com/lostintangent/thrush/blob/main/Benchmarks/comparison.md) reads a program's output about 3 to 20 times faster than xterm.js's, and outruns libghostty-vt on eight of nine workloads. A hidden tab draws nothing, and at rest the app all but sleeps.
 
-Mutation needs macOS 27. Download `Mutation.dmg` from the [latest release](https://github.com/lostintangent/mutation/releases/latest) and drag the app to Applications. It updates itself from this repository's releases.
+[The spec](docs/README.md) covers the rest, from the quick terminal to the theme gallery, and [the design](docs/design.md) shows how it all looks and moves.
 
-## Build it
+## Why Mutation?
 
-Mutation is a Swift package that takes Thrush from its main branch. Build and test it from the command line with Xcode 27.
+Mutation is built on [Thrush](https://github.com/lostintangent/thrush), a terminal library for Swift apps and web apps, and a group of thrushes is called a mutation. Everything Mutation needs from a terminal lands in Thrush, so any Mac, iPhone or web app can have it too.
 
-```sh
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-swift build
-swift test
-scripts/build.sh app
-open .build/app/Mutation.app
-```
-
-To change Thrush and the app together, point the package at a Thrush checkout beside this one, and go back to the branch when you're done.
-
-```sh
-swift package edit thrush --path ../thrush
-swift package unedit thrush
-```
-
-[The spec](docs/README.md) says what the app does and how we know it's right, [the design](docs/design.md) shows how it looks and moves, and [the benchmark](Benchmarks/README.md) measures it.
+The name fits a second way. By intermingling terminals and web pages in the same tabs and splits, Mutation is a mutation of the browser, made for developers.
 
 ## License
 
