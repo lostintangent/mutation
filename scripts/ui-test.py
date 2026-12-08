@@ -272,6 +272,21 @@ def throwaway_identity(work):
         subprocess.run(["security", "delete-keychain", keychain], capture_output=True)
 
 
+# The fake release's notes, as Mutation's are written: an opening sentence, then what's new and what's fixed.
+RELEASE_NOTES = """Updates now say what's in them, and Restart keeps every terminal running.
+
+**New**
+
+- Release notes open in a panel of glass from the notification, from **Restart to Update…** and from the palette.
+- What's New shows the running version's notes, which come from its release on GitHub.
+- Notes draw their headings, bullets, `inline code` and [links](https://github.com/lostintangent/mutation).
+
+**Fixes**
+
+- The notification says what's in an update rather than the same line for every version.
+"""
+
+
 @contextmanager
 def feed(bundle, work, signing):
     """Serves a feed whose latest release is the app tests' copy a version later, signed as the copy is, and points the
@@ -295,8 +310,13 @@ def feed(bundle, work, signing):
 
     with LoopbackServer(("127.0.0.1", 0), functools.partial(Files, directory=site)) as server:
         address = f"http://127.0.0.1:{server.server_port}"
-        (site / "latest.json").write_text(json.dumps({"tag_name": f"v{version}", "html_url": f"{address}/notes",
-            "assets": [{"name": "Mutation.zip", "browser_download_url": f"{address}/Mutation.zip"}]}))
+        release = json.dumps({"tag_name": f"v{version}", "html_url": f"{address}/notes", "body": RELEASE_NOTES,
+            "published_at": "2026-12-07T20:30:00Z",
+            "assets": [{"name": "Mutation.zip", "browser_download_url": f"{address}/Mutation.zip"}]})
+        (site / "latest.json").write_text(release)
+        # What's New in the new version asks for its release by its tag, beside the latest.
+        (site / "tags").mkdir()
+        (site / "tags" / f"v{version}").write_text(release)
         subprocess.run(["defaults", "write", E2E_APP, "updates", f"{address}/latest.json"], check=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

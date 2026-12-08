@@ -2,9 +2,10 @@ import AppKit
 import XCTest
 
 /// Updates Mutation from a feed the runner serves, whose latest release is this app a version later, both signed by one
-/// throwaway identity. The update downloads in the background, the Mutation menu offers Restart to Update, and the app
-/// quits, takes the new version's place and opens again, with its terminal still running on the server the older app
-/// left. Then Check for Updates says it's up to date. The app runs its own server here, as it does for a person, rather
+/// throwaway identity. The update downloads in the background, and the Mutation menu offers Restart to Update…, which
+/// opens its release notes with Later and Restart. Restart quits the app, which takes the new version's place and opens
+/// again, with its terminal still running on the server the older app left. Then What's New shows the new version's
+/// notes, and Check for Updates says it's up to date. The app runs its own server here, as it does for a person, rather
 /// than the runner's.
 final class UpdateTests: AppTestCase {
     func testRestartToUpdateKeepsTheTerminalRunning() throws {
@@ -19,11 +20,23 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
         let shell = try process(after: "before")
 
-        // The update downloads in the background, and the Mutation menu offers it.
-        XCTAssertTrue(menu(offers: "Restart to Update", timeout: 90), "The update should be ready. \(app.debugDescription)")
+        // The update downloads in the background, and the Mutation menu offers it, with its notes first.
+        let name = version.hasSuffix(".0") ? String(version.dropLast(2)) : version
+        let lead = "Updates now say what's in them, and Restart keeps every terminal running."
+        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 90), "The update should be ready. \(app.debugDescription)")
         save("update-ready", of: XCUIScreen.main)
+        app.menuItems["Restart to Update…"].click()
+        XCTAssertTrue(app.staticTexts["Mutation \(name) is ready"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[lead].exists, "The notes should open with their lead. \(app.debugDescription)")
+        save("update-notes", of: XCUIScreen.main)
+        // Later closes them, and the update waits.
+        app.buttons["Later"].firstMatch.click()
+        XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "Later should close the notes.")
+        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 10), app.debugDescription)
+        app.menuItems["Restart to Update…"].click()
+        XCTAssertTrue(app.buttons["Restart"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         let before = Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).map(\.processIdentifier))
-        app.menuItems["Restart to Update"].click()
+        app.buttons["Restart"].firstMatch.click()
 
         // The app quits, takes the new version's place and opens again on its own.
         XCTAssertTrue(wait(timeout: 60) {
@@ -37,6 +50,15 @@ final class UpdateTests: AppTestCase {
         XCTAssertEqual(try process(after: "after"), shell,
                        "The terminal should keep running on the server the older app left.")
         save("update-updated", of: XCUIScreen.main)
+
+        // What's New shows the version that's running, and Return closes it.
+        app.menuBars.menuBarItems["Help"].click()
+        app.menuItems["What's New"].click()
+        XCTAssertTrue(app.staticTexts["What's new in Mutation \(name)"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[lead].waitForExistence(timeout: 20), "What's New should show the notes. \(app.debugDescription)")
+        save("update-whats-new", of: XCUIScreen.main)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "Return should press Done.")
 
         // The new version is the latest, and Check for Updates says so.
         XCTAssertTrue(menu(offers: "Check for Updates…", timeout: 10), app.debugDescription)

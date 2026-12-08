@@ -47,6 +47,34 @@ import Testing
         #expect(Updater.opening(of: "") == nil && Updater.opening(of: "  \n\n ") == nil)
     }
 
+    @Test func theNotesReadAsALeadThenHeadingsParagraphsAndBullets() {
+        let notes = """
+            Updates say what's in them, and **Restart** keeps
+            every terminal running.
+
+            **New**
+
+            - A panel of glass with `the notes`, as [Safari](https://apple.com/safari) has.
+            - What's New shows them too.
+
+            ## Fixes
+
+            A paragraph with *emphasis*.
+            """
+        let blocks = ReleaseNotes.blocks(of: notes)
+        #expect(blocks.map(\.kind) == [.lead, .heading, .bullet, .bullet, .heading, .paragraph])
+        #expect(blocks.map { String($0.text.characters) } == [
+            "Updates say what's in them, and Restart keeps every terminal running.", "New",
+            "A panel of glass with the notes, as Safari has.", "What's New shows them too.", "Fixes",
+            "A paragraph with emphasis.",
+        ])
+        let code = blocks[2].text.runs.first { $0.inlinePresentationIntent?.contains(.code) == true }
+        #expect(code.map { String(blocks[2].text[$0.range].characters) } == "the notes")
+        #expect(blocks[2].text.runs.contains { $0.link == URL(string: "https://apple.com/safari") })
+        #expect(ReleaseNotes.blocks(of: "- A list first.\n\nThen a paragraph.").map(\.kind) == [.bullet, .paragraph],
+                "Notes that open with a list have no lead.")
+    }
+
     @Test func versionsCompareByEachPartAsANumber() {
         #expect(Updater.isNewer("0.14.0", than: "0.13.2"))
         #expect(Updater.isNewer("0.10", than: "0.9.9"))

@@ -189,16 +189,11 @@ import Security
         latest.deletingLastPathComponent().appending(path: "tags/v\(version)")
     }
 
-    /// The sentence a release's notes open with, which is their first paragraph that isn't a heading, as plain text,
-    /// or nil when the notes open with a list or say nothing.
+    /// The sentence a release's notes open with, their lead, as plain text, or nil when the notes open with a list or
+    /// say nothing.
     static func opening(of notes: String) -> String? {
-        let paragraphs = notes.replacing("\r\n", with: "\n").split(separator: /\n[ \t]*\n/)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard let paragraph = paragraphs.first(where: { !$0.isEmpty && !$0.hasPrefix("#") }),
-              !["- ", "* ", "+ ", ">"].contains(where: paragraph.hasPrefix),
-              let text = try? AttributedString(markdown: paragraph, options: .init(
-                  interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return nil }
-        return String(text.characters).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        ReleaseNotes.blocks(of: notes).first { $0.kind == .lead }
+            .map { String($0.text.characters).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     }
 
     /// Whether one version comes after another, part by part, so 0.14.0 follows 0.13.2 and 0.10 follows 0.9.
@@ -218,8 +213,8 @@ import Security
         version.hasSuffix(".0") && version.count(where: { $0 == "." }) == 2 ? String(version.dropLast(2)) : version
     }
 
-    /// The release notes of the running version, which What's New opens.
-    static var notes: URL {
+    /// The running version's page on GitHub, which What's New links to when it can't load the notes.
+    static var page: URL {
         URL(string: "https://github.com/lostintangent/mutation/releases/tag/v\(version)")!
     }
 

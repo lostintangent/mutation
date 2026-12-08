@@ -12,7 +12,7 @@ struct WorkspaceCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             if updater.ready != nil {
-                Button("Restart to Update", systemImage: Symbol.restartToUpdate) { updater.restart() }
+                Button("Restart to Update…", systemImage: Symbol.restartToUpdate) { ReleaseNotes.shared.showUpdate() }
             } else {
                 Button("Check for Updates…", systemImage: Symbol.checkForUpdates) { updater.checkNow() }
             }
@@ -24,9 +24,7 @@ struct WorkspaceCommands: Commands {
                    isOn: Bindable(SecureKeyboardEntry.shared).isOn)
         }
         CommandGroup(replacing: .help) {
-            Button("What's New", systemImage: Symbol.whatsNew) {
-                workspace.open(Location(Updater.notes), in: window)
-            }
+            Button("What's New", systemImage: Symbol.whatsNew) { ReleaseNotes.shared.showRunning() }
         }
         CommandGroup(after: .appTermination) {
             Button("Quit and Close All Terminals", systemImage: Symbol.quitAndClose) {

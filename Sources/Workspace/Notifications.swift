@@ -186,13 +186,16 @@ import UserNotifications
         [.banner, .list, .sound]
     }
 
-    /// A click brings the split in front, and an update's Restart restarts to update.
+    /// A click brings the split in front, or opens an update's release notes, and an update's Restart restarts to
+    /// update.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse) async {
         let thread = response.notification.request.content.threadIdentifier
+        let request = response.notification.request.identifier
         let action = response.actionIdentifier
         await MainActor.run {
             if action == Self.restart { return Updater.shared.restart() }
+            if request == Self.update { return ReleaseNotes.shared.showUpdate() }
             let workspace = Workspace.shared
             if let id = UUID(uuidString: thread), let split = workspace.split(id) {
                 workspace.show(split)
