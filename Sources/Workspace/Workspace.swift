@@ -373,6 +373,8 @@ import Thrush
     }
     /// The quick terminal's split, from its first summon until its program ends.
     var quick: Split?
+    /// What the menus show of the window in front, from launch.
+    private(set) var menuState = MenuState()
     @ObservationIgnored private var controllers: [UUID: WindowController] = [:]
     private var closed: [Closed] = []
     /// Set as the app quits, when windows close without closing their terminals.
@@ -469,6 +471,9 @@ import Thrush
 
     /// Opens the windows saved at the last quit, with the one that was in front in front again, or a new window.
     func launch() {
+        Task {
+            for await state in Observations({ MenuState(self) }) where state != menuState { menuState = state }
+        }
         if windows.isEmpty { return newWindow() }
         let front = self.front ?? windows[windows.count - 1]
         for window in windows where window !== front { show(window) }

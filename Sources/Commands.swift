@@ -8,6 +8,8 @@ struct WorkspaceCommands: Commands {
     private let updater = Updater.shared
     private var settings = TerminalSettings()
     private var window: Window? { workspace.front }
+    /// What the menus show of the window in front, which the commands read rather than the window and its tab.
+    private var shown: MenuState { workspace.menuState }
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -47,10 +49,10 @@ struct WorkspaceCommands: Commands {
             Divider()
             Button("Split Right", systemImage: Symbol.splitRight) { split(.horizontal) }
                 .keyboardShortcut("d")
-                .disabled(window == nil)
+                .disabled(!shown.hasWindow)
             Button("Split Down", systemImage: Symbol.splitDown) { split(.vertical) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
-                .disabled(window == nil)
+                .disabled(!shown.hasWindow)
         }
         CommandGroup(replacing: .saveItem) {
             // The menu can't watch which window is in front, so Close is always on.
@@ -65,7 +67,7 @@ struct WorkspaceCommands: Commands {
             .keyboardShortcut("w")
             Button("Close Window", systemImage: Symbol.closeWindow) { NSApp.mainWindow?.performClose(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
-                .disabled(window == nil)
+                .disabled(!shown.hasWindow)
             Button("Reopen Closed Tab", systemImage: Symbol.reopen) { workspace.reopen(in: window) }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(!workspace.canReopen)
@@ -80,7 +82,7 @@ struct WorkspaceCommands: Commands {
                 NSApp.sendAction(Selector(("selectOutput:")), to: nil, from: nil)
             }
             .keyboardShortcut("a", modifiers: [.command, .shift])
-            .disabled(terminal == nil)
+            .disabled(!shown.hasTerminal)
         }
         CommandGroup(after: .toolbar) {
             // The window's monitor takes ⌘= for ⌘+, since they share a key.
@@ -92,9 +94,9 @@ struct WorkspaceCommands: Commands {
                 .disabled(!canZoom(by: -1))
             Button("Actual Size", systemImage: Symbol.actualSize) { zoom(by: nil) }
                 .keyboardShortcut("0")
-                .disabled((terminal?.zoom ?? 0) == 0)
+                .disabled(shown.zoom == 0)
             // A page's commands act on the window's page, which the quick terminal's sheet covers while it shows.
-            if !quickTerminal.isShown, case .page(let page)? = window?.selectedTab.focused.content {
+            if let page = shown.page {
                 Divider()
                 Button("Back", systemImage: Symbol.back, action: page.goBack)
                     .disabled(!page.canGoBack)
@@ -117,71 +119,69 @@ struct WorkspaceCommands: Commands {
                 window.map { workspace.controller(of: $0)?.palette.toggle() }
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
-            .disabled(window == nil)
+            .disabled(!shown.hasWindow)
             Button("Theme", systemImage: Symbol.theme) {
                 window.map { workspace.controller(of: $0)?.palette.show(Gallery.shared.list) }
             }
-            .disabled(window == nil)
+            .disabled(!shown.hasWindow)
             Button("Open Location", systemImage: Symbol.openLocation) {
                 window?.isLocating = true
             }
             .keyboardShortcut("l")
-            .disabled(window == nil)
+            .disabled(!shown.hasWindow)
         }
         CommandGroup(before: .windowArrangement) {
             Button("Show Previous Tab", systemImage: Symbol.previousTab) {
                 window?.selectTab(offset: -1)
             }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
-                .disabled((window?.tabs.count ?? 0) < 2)
+                .disabled(!shown.hasOtherTabs)
             Button("Show Next Tab", systemImage: Symbol.nextTab) {
                 window?.selectTab(offset: 1)
             }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
-                .disabled((window?.tabs.count ?? 0) < 2)
+                .disabled(!shown.hasOtherTabs)
             Button("Rename Tab", systemImage: Symbol.renameTab) {
                 if let window { window.renaming = window.selectedTab.id }
             }
-                .disabled(window?.selectedTab.isPinned != false)
-            let tab = window?.selectedTab
-            Button(tab?.isMuted == true ? "Unmute Tab" : "Mute Tab",
-                   systemImage: tab?.isMuted == true ? Symbol.unmute : Symbol.mute) {
-                if let tab { workspace.toggleMute(tab) }
+                .disabled(!shown.canRename)
+            Button(shown.isMuted ? "Unmute Tab" : "Mute Tab",
+                   systemImage: shown.isMuted ? Symbol.unmute : Symbol.mute) {
+                if let tab = window?.selectedTab { workspace.toggleMute(tab) }
             }
-                .disabled(tab == nil)
+                .disabled(!shown.hasWindow)
             Button("Move Tab to New Window", systemImage: Symbol.moveToNewWindow) {
                 if let window { workspace.moveToNewWindow(window.selectedTab, from: window) }
             }
-                .disabled((window?.tabs.count ?? 0) < 2)
+                .disabled(!shown.hasOtherTabs)
             Button("Merge All Windows", systemImage: Symbol.mergeAllWindows) {
                 if let window { workspace.mergeAllWindows(into: window) }
             }
-                .disabled(window == nil || workspace.windows.count < 2)
+                .disabled(!shown.hasWindow || workspace.windows.count < 2)
             ForEach(1...9, id: \.self) { number in
                 Button("Show Tab \(number)") { selectTab(number) }
                     .keyboardShortcut(KeyEquivalent(Character(String(number))))
-                    .disabled(window == nil)
+                    .disabled(!shown.hasWindow)
             }
             Divider()
             Button("Focus Split Left", systemImage: Symbol.focusLeft) { focus(.left) }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                .disabled(neighbor(.left) == nil)
+                .disabled(!shown.neighbors.contains(.left))
             Button("Focus Split Right", systemImage: Symbol.focusRight) { focus(.right) }
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-                .disabled(neighbor(.right) == nil)
+                .disabled(!shown.neighbors.contains(.right))
             Button("Focus Split Up", systemImage: Symbol.focusUp) { focus(.up) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                .disabled(neighbor(.up) == nil)
+                .disabled(!shown.neighbors.contains(.up))
             Button("Focus Split Down", systemImage: Symbol.focusDown) { focus(.down) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-                .disabled(neighbor(.down) == nil)
-            let maximized = window?.selectedTab.isMaximized == true
-            Button(maximized ? "Restore Split" : "Maximize Split",
-                   systemImage: maximized ? Symbol.restore : Symbol.maximize) {
+                .disabled(!shown.neighbors.contains(.down))
+            Button(shown.isMaximized ? "Restore Split" : "Maximize Split",
+                   systemImage: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
                 maximize()
             }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
-                .disabled((window?.selectedTab.splits.count ?? 0) < 2)
+                .disabled(!shown.canMaximize)
             Divider()
             Button("Quick Terminal", systemImage: Symbol.quickTerminal) { QuickTerminal.shared.toggle() }
             Divider()
@@ -204,8 +204,8 @@ struct WorkspaceCommands: Commands {
     }
 
     private func canZoom(by step: Double) -> Bool {
-        guard let terminal else { return false }
-        let zoom = terminal.zoom
+        guard shown.hasTerminal else { return false }
+        let zoom = shown.zoom
         return settings.size(zoom: settings.zoom(zoom, steppedBy: step)) != settings.size(zoom: zoom)
     }
 
@@ -251,5 +251,47 @@ struct WorkspaceCommands: Commands {
 
     private func focus(_ direction: SplitTree.Direction) {
         if let tab = window?.selectedTab, let next = neighbor(direction) { tab.focus = next }
+    }
+}
+
+/// What the menus show of the window in front and its tab. The menu bar rebuilds whole each time the commands read a
+/// change, and a tab switch, a move or a divider's drag changes what this is made from far more often than it changes
+/// what the menus show. So the commands read only this, which `Workspace` keeps and changes only when the menus do.
+struct MenuState: Equatable {
+    var hasWindow = false
+    /// Whether the window has another tab to show or move.
+    var hasOtherTabs = false
+    var canRename = false
+    var isMuted = false
+    /// The directions from the focused split that have a split to focus.
+    var neighbors: Set<SplitTree.Direction> = []
+    var isMaximized = false
+    var canMaximize = false
+    /// Whether the keyboard is in a terminal, the quick terminal's or the focused split, and that terminal's zoom.
+    var hasTerminal = false
+    var zoom = 0.0
+    /// The focused split's page, whose commands the menus show while no quick terminal covers it.
+    var page: Page?
+
+    init() {}
+
+    @MainActor init(_ workspace: Workspace) {
+        let isQuickShown = QuickTerminal.shared.isShown
+        let tab = workspace.front?.selectedTab
+        let focused = tab?.focused
+        let terminal = isQuickShown ? workspace.quick : focused
+        if let terminal, case .terminal = terminal.content {
+            hasTerminal = true
+            zoom = terminal.zoom
+        }
+        guard let window = workspace.front, let tab, let focused else { return }
+        hasWindow = true
+        hasOtherTabs = window.tabs.count > 1
+        canRename = !tab.isPinned
+        isMuted = tab.isMuted
+        neighbors = Set([.left, .right, .up, .down].filter { tab.tree.neighbor(of: tab.focus, toward: $0) != nil })
+        isMaximized = tab.isMaximized
+        canMaximize = tab.splits.count > 1
+        if !isQuickShown { page = focused.page }
     }
 }
