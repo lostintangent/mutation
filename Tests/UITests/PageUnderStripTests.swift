@@ -49,7 +49,10 @@ final class PageUnderStripTests: AppTestCase {
             // that color, not the gray or white WebKit paints there without the app's private call.
             if name == "Dark" || name == "Bare" {
                 let shot = window.screenshot()
-                let x = page.maxX - window.frame.minX - 16
+                // Over the page where the row is empty: past New Tab, in the gap the row always keeps before whatever
+                // its trailing end holds.
+                let newTab = window.buttons["New Tab"].frame
+                let x = max(page.minX + 24, newTab.maxX + 16) - window.frame.minX
                 let row = color(at: CGPoint(x: x, y: 26), in: shot, of: window)
                 let below = color(at: CGPoint(x: x, y: 112), in: shot, of: window)
                 XCTAssertTrue(matches(row, below), "The row over the \(name.lowercased()) page should be its color: \(row) over \(below).")
