@@ -224,7 +224,8 @@ final class WorkspaceTests: AppTestCase {
         let frame = self.frame(of: marker)
         let grip = point(x: frame.maxX - 62, y: frame.minY + 17)
         grip.hover()
-        Thread.sleep(forTimeInterval: 0.6)
+        let close = app.windows.firstMatch.buttons["Close Split"]
+        XCTAssertTrue(wait { close.exists && close.isHittable }, "The handle should show. \(app.debugDescription)")
         return grip
     }
 
