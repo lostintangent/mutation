@@ -38,6 +38,8 @@ struct StripControl: NSViewRepresentable {
             // this one is added once and the areas are never cleared.
             addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways,
                                                                   .inVisibleRect], owner: self))
+            // The window lays the strip out before SwiftUI makes this view, so its tooltips start from that layout.
+            updateToolTips()
         }
 
         required init?(coder: NSCoder) { nil }
