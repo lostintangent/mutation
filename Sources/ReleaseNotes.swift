@@ -36,8 +36,15 @@ import SwiftUI
     private(set) var failed = false
     /// Whether the panel is open, which it fades out from once it isn't.
     private(set) var isOpen = false
+    /// How far the panel has come in, from 0 to 1, which its glass and its notes fade by together, as the palette's do.
+    private(set) var appearance = SpringValue(0)
     @ObservationIgnored private var panel: Panel?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var clock: FrameClock!
+
+    private init() {
+        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
+    }
 
     /// Shows the update that's ready.
     func showUpdate() {
@@ -62,7 +69,11 @@ import SwiftUI
     func close() {
         guard isOpen else { return }
         isOpen = false
-        panel?.fadeOut()
+        appearance.move(to: 0, on: Motion.fade(0.1))
+        // With no display to follow, there's no fade to wait for.
+        if !clock.isAttached { appearance.jump(to: 0) }
+        clock.start()
+        _ = step(0)
     }
 
     /// Opens a link in the notes in a web tab beside the selected one, closing the panel.
@@ -96,7 +107,7 @@ import SwiftUI
     private func show(_ subject: Subject) {
         self.subject = subject
         let window = Workspace.shared.front.flatMap { Workspace.shared.controller(of: $0)?.window }
-        // A panel that has faded out is made again, so it grows in again.
+        // A panel that faded out left its window, so it's made again over the front one.
         if panel?.isVisible != true || panel?.parent !== window {
             panel?.orderOut(nil)
             panel = Panel(notes: self, over: window)
@@ -105,6 +116,19 @@ import SwiftUI
         // The panel takes the keyboard once the app is in front, as from a notification, which the panel waits for.
         NSApp.activate()
         panel?.show()
+        clock.attach(to: panel?.contentView)
+        appearance.move(to: 1, on: Motion.fade(0.12))
+        clock.start()
+    }
+
+    /// Steps the fade, and takes the panel's window away once it has faded out.
+    private func step(_ seconds: Double) -> Bool {
+        appearance.step(seconds)
+        if !isOpen, appearance.value == 0, let panel {
+            panel.parent?.removeChildWindow(panel)
+            panel.orderOut(nil)
+        }
+        return appearance.isMoving
     }
 
     // MARK: Rules
@@ -188,15 +212,6 @@ private final class Panel: NSPanel {
         makeKeyAndOrderFront(nil)
     }
 
-    /// Fades the panel out, then takes the window away.
-    func fadeOut() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self, !notes.isOpen else { return }
-            parent?.removeChildWindow(self)
-            orderOut(nil)
-        }
-    }
-
     /// ⌘W closes the notes rather than the window under them.
     override func performClose(_ sender: Any?) {
         notes.close()
@@ -224,18 +239,17 @@ private struct ReleaseNotesView: View {
     let notes: ReleaseNotes
     let centered: Bool
     @State private var panel = CGRect.zero
-    /// Whether it has grown in, which it does as it first shows.
-    @State private var grown = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         GeometryReader { proxy in
-            Content(notes: notes, room: proxy.size.height - 144)
+            Content(notes: notes)
                 .frame(width: min(520, proxy.size.width - 48))
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { panel = $0 }
-                .scaleEffect(grown || reducesMotion ? 1 : 0.96)
-                .opacity(notes.isOpen ? 1 : 0)
-                .padding(.top, centered ? 0 : 96)
+                .scaleEffect(notes.isOpen && !reducesMotion ? 0.96 + 0.04 * notes.appearance.value : 1)
+                .opacity(notes.appearance.value)
+                .padding(.top, centered ? 72 : 96)
+                .padding(.bottom, centered ? 72 : 48)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: centered ? .center : .top)
         }
         .coordinateSpace(.named(Self.space))
@@ -243,55 +257,48 @@ private struct ReleaseNotesView: View {
         .onTapGesture(coordinateSpace: .named(Self.space)) { point in
             if !panel.contains(point) { notes.close() }
         }
-        .animation(.easeOut(duration: notes.isOpen ? 0.12 : 0.1), value: notes.isOpen)
-        .animation(.easeOut(duration: 0.12), value: grown)
-        .onAppear { grown = true }
         .ignoresSafeArea()
     }
 
     private nonisolated static let space = "ReleaseNotes"
 }
 
-/// The glass: the header, the notes, which scroll between it and the buttons once they're taller than the room, and the
-/// buttons.
+/// The glass: the header, the notes, which scroll between it and the buttons once they're taller than the room the panel
+/// has, and the buttons.
 private struct Content: View {
     let notes: ReleaseNotes
-    /// The most height the panel has.
-    let room: CGFloat
     @State private var position = ScrollPosition(edge: .top)
     /// Where the notes have scrolled to, how tall they are, and the room that shows them.
     @State private var scroll = (offset: CGFloat(0), height: CGFloat(0), room: CGFloat(0))
-    /// How tall the header and the buttons are.
-    @State private var chrome: CGFloat = 0
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Header(notes: notes)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chrome = $0 + Self.buttonsHeight }
-            ScrollView {
-                NotesView(notes: notes)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 4)
+            FittingScroll {
+                ScrollView {
+                    NotesView(notes: notes)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 4)
+                }
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: [CGFloat].self) {
+                    [$0.contentOffset.y, $0.contentSize.height, $0.containerSize.height]
+                } action: { _, sizes in
+                    scroll = (sizes[0], sizes[1], sizes[2])
+                }
+                .scrollEdgeEffectStyle(.soft, for: .vertical)
+                .scrollIndicatorsFlash(onAppear: true)
+                // A SwiftUI scroll view with the keyboard doesn't scroll for its keys, as an AppKit one does, so the
+                // notes scroll for them here.
+                .focusable()
+                .focusEffectDisabled()
+                .focused($focused)
+                .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .space, .home, .end]) { press in
+                    scroll(for: press)
+                    return .handled
+                }
             }
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: [CGFloat].self) {
-                [$0.contentOffset.y, $0.contentSize.height, $0.containerSize.height]
-            } action: { _, sizes in
-                scroll = (sizes[0], sizes[1], sizes[2])
-            }
-            .scrollEdgeEffectStyle(.soft, for: .vertical)
-            .scrollIndicatorsFlash(onAppear: true)
-            // A SwiftUI scroll view with the keyboard doesn't scroll for its keys, as an AppKit one does, so the notes
-            // scroll for them here.
-            .focusable()
-            .focusEffectDisabled()
-            .focused($focused)
-            .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .space, .home, .end]) { press in
-                scroll(for: press)
-                return .handled
-            }
-            .frame(height: max(0, min(scroll.height, room - chrome)))
             HStack(spacing: 8) {
                 Spacer()
                 if case .update = notes.subject {
@@ -308,7 +315,8 @@ private struct Content: View {
             }
             .controlSize(.large)
             .padding(.horizontal, 24)
-            .frame(height: Self.buttonsHeight)
+            // The buttons' 28 pt and the room around them.
+            .frame(height: 64)
         }
         .surface(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
@@ -321,9 +329,6 @@ private struct Content: View {
         .accessibilityLabel(notes.title)
         .accessibilityAddTraits(.isModal)
     }
-
-    /// The buttons' row, with their 28 pt and the room around them.
-    private static let buttonsHeight: CGFloat = 64
 
     /// Scrolls the notes by a line for an arrow, by the room less a line for Space and Page Up and Down, or to an end.
     private func scroll(for press: KeyPress) {
@@ -338,6 +343,19 @@ private struct Content: View {
         default: scroll.offset + page
         }
         withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(y: min(max(target, 0), bottom)) }
+    }
+}
+
+/// A scroll view as tall as its content, up to the height it's offered, measured in the pass that lays out the panel, so
+/// the panel's first frame is its full height.
+private struct FittingScroll: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let content = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? content.width, height: min(content.height, proposal.height ?? .infinity))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
