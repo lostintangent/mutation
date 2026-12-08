@@ -48,8 +48,8 @@ cp "$bin/$product" "$app/Contents/MacOS/Mutation"
 cp -R Bundle/Resources/. "$app/Contents/Resources/"
 cp Bundle/dev.thrush.mutation.server.plist "$app/Contents/Library/LaunchAgents/"
 # actool turns the layered icon into Assets.car, which draws it in each of macOS's icon styles, and an .icns for
-# older readers.
-xcrun actool Bundle/Mutation.icon --compile "$app/Contents/Resources" --platform macosx \
+# older readers. It finds a layered icon only by its absolute path.
+xcrun actool "$PWD/Bundle/Mutation.icon" --compile "$app/Contents/Resources" --platform macosx \
     --minimum-deployment-target "$minimum" --target-device mac --app-icon Mutation \
     --output-partial-info-plist "$stage/icon.plist" >/dev/null
 
