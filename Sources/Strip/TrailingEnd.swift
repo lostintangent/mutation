@@ -20,8 +20,11 @@ struct TrailingEnd: View {
                 // A page's controls stay in sight while the row has room for all of them and 120 pt of empty row to
                 // drag the window by. On a shorter row they wait for the pointer to come to the strip, or show while
                 // the page loads.
-                let isShown = room >= PageControls.width + 120 || motion.isPointerNear || page.isLoading
-                PageControls(page: page, room: room) { (window.isLocating, window.isEditingAddress) = (true, true) }
+                let tab = window.selectedTab
+                let isShown = room >= PageControls.width(in: tab) + 120 || motion.isPointerNear || page.isLoading
+                PageControls(page: page, split: split, tab: tab, controller: controller, room: room) {
+                    (window.isLocating, window.isEditingAddress) = (true, true)
+                }
                     .opacity(isShown ? 1 : 0)
                     .animation(.easeInOut(duration: 0.15), value: isShown)
                     .transition(.opacity)
@@ -123,26 +126,41 @@ private struct LocalAddressButton: View {
 }
 
 /// Back, forward, the page's icon and address and reload, in one glass capsule, with the page's loading along its
-/// bottom.
+/// bottom. In a tab of several splits the page's own split's buttons follow, since a page draws nothing on itself, and
+/// a drag on its icon moves its split.
 private struct PageControls: View {
     let page: Page
+    let split: Split
+    let tab: Tab
+    let controller: WindowController
     /// How wide the strip's row leaves the capsule.
     let room: CGFloat
     let showsField: () -> Void
+    /// Whether a drag on the icon has the split in hand.
+    @GestureState private var isMoving = false
 
-    /// The widest the capsule gets, and the narrowest it gets with the address.
-    static let width: CGFloat = 268
+    /// The widest the capsule gets in `tab`, with its split's buttons when it has several, and the narrowest it gets
+    /// with the address.
+    static func width(in tab: Tab) -> CGFloat { tab.splits.count > 1 ? 333 : 268 }
     static let narrowest: CGFloat = 200
 
     var body: some View {
-        let isCompact = room < Self.narrowest
+        let many = tab.splits.count > 1
+        let isCompact = room < Self.narrowest + (many ? Self.width(in: tab) - 268 : 0)
         HStack(spacing: 0) {
             control("Back", "chevron.left", enabled: page.canGoBack, action: page.goBack)
             control("Forward", "chevron.right", enabled: page.canGoForward, action: page.goForward)
             if !isCompact {
                 Button(action: showsField) {
                     HStack(spacing: 6) {
+                        // The icon is the split's grip, which takes its own press ahead of the address's.
                         PageIcon(page: page)
+                            .contentShape(Rectangle())
+                            .pointerStyle(.grabIdle)
+                            .gesture(moving)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Strip.space)) } action: {
+                                controller.strip.pageIconFrame = $0
+                            }
                         Text(page.site)
                             .font(.system(size: 13, weight: .medium))
                             .fadesOut()
@@ -161,9 +179,17 @@ private struct PageControls: View {
             } else {
                 control("Reload", "arrow.clockwise", enabled: true, action: page.reload)
             }
+            if many {
+                Rectangle().fill(.primary.opacity(0.14)).frame(width: 1, height: 16).frame(width: 5)
+                ForEach([Split.Action.maximize, .close], id: \.self) { action in
+                    control(action.title(in: tab), action.symbol(in: tab), enabled: true) {
+                        action.perform(on: split, in: tab, controller: controller)
+                    }
+                }
+            }
         }
         .padding(.horizontal, 6)
-        .frame(width: isCompact ? nil : min(Self.width, room), height: StripMotion.capsuleHeight)
+        .frame(width: isCompact ? nil : min(Self.width(in: tab), room), height: StripMotion.capsuleHeight)
         .overlay(alignment: .bottomLeading) { Progress(page: page) }
         .clipShape(Capsule())
         .surface(Capsule())
@@ -186,6 +212,28 @@ private struct PageControls: View {
         }
     }
 
+    /// A press on the page's icon, which once it has moved 4 pt takes the page's split in hand as the chip and lands it
+    /// where the pointer lets it go, as a split's handle does. One that doesn't move edits the address.
+    private var moving: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($isMoving) { drag, isMoving, _ in
+                if hypot(drag.translation.width, drag.translation.height) >= 4 { isMoving = true }
+            }
+            .onChanged { drag in
+                guard hypot(drag.translation.width, drag.translation.height) >= 4, tab.splits.count > 1 else { return }
+                if controller.move == nil { controller.move = Move(split, of: tab, from: controller) }
+                controller.move?.drag(to: NSEvent.mouseLocation)
+            }
+            .onEnded { drag in
+                guard let move = controller.move, move.split === split else {
+                    if hypot(drag.translation.width, drag.translation.height) < 4 { showsField() }
+                    return
+                }
+                controller.move = nil
+                move.end()
+            }
+    }
+
     private func control(_ name: String, _ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
@@ -197,6 +245,7 @@ private struct PageControls: View {
         .foregroundStyle(enabled ? AnyShapeStyle(.primary.opacity(0.85)) : AnyShapeStyle(.tertiary))
         .disabled(!enabled)
         .help(name)
+        .accessibilityLabel(name)
     }
 }
 

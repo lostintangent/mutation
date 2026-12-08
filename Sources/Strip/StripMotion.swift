@@ -111,6 +111,8 @@ import SwiftUI
     private(set) var fieldOpenings = 0
     /// Where SwiftUI put the trailing end's controls, which take their own clicks.
     @ObservationIgnored var trailingFrame = CGRect.zero
+    /// Where a page's icon is among its controls, which a chip that came from it flies back into.
+    @ObservationIgnored var pageIconFrame: CGRect?
 
     @ObservationIgnored private var pointer: CGPoint?
     /// Set when a tab arrives until the pointer moves, so a second click on New Tab can't close the new tab.

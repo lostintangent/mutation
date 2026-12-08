@@ -1,7 +1,7 @@
 import XCTest
 
 /// Splits a terminal, maximizes it and closes it from its own right-click menu, which acts on the split clicked rather
-/// than the one with focus, and splits a page from its menu too.
+/// than the one with focus, splits a page from its menu too, and maximizes the page from its controls in the strip.
 final class SplitMenuTests: AppTestCase {
 
     func testSplittingAndMaximizingFromATerminalsMenu() throws {
@@ -43,5 +43,22 @@ final class SplitMenuTests: AppTestCase {
         try XCTUnwrap(shown("Split Right"), app.debugDescription).click()
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Split Right should open a terminal beside the page.")
         save("split-menu-page")
+
+        // A page draws nothing on itself, and its split's buttons sit with its controls in the strip once it has the
+        // keyboard. Maximize Split there fills the tab with the page, and Restore Split brings the terminal back.
+        let page = app.webViews.firstMatch, window = app.windows.firstMatch
+        page.click()
+        // On a row this short the page's controls show once the pointer comes to the strip.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0)).withOffset(CGVector(dx: 0, dy: 26)).hover()
+        let maximize = window.buttons["Maximize Split"]
+        XCTAssertTrue(maximize.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(window.buttons["Close Split"].exists, app.debugDescription)
+        save("page-split-buttons")
+        maximize.click()
+        XCTAssertTrue(wait { self.visibleTerminals().isEmpty }, "Maximize Split should fill the tab with the page.")
+        let restore = window.buttons["Restore Split"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 10), app.debugDescription)
+        restore.click()
+        XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Restore Split should bring the terminal back.")
     }
 }
