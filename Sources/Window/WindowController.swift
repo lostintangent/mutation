@@ -9,6 +9,17 @@ import SwiftUI
 /// its terminal or web page, wherever the splits around it are moving. The focus follows the keyboard back to the split
 /// whose view is on top where the keyboard is, so a click, a drop, a shortcut and a reopen all leave the keyboard in the
 /// split the tab focuses.
+///
+/// It's an AppKit window rather than a SwiftUI `WindowGroup`, because a `WindowGroup` makes its own hosting view the
+/// window's content, and on macOS 27.2 no SwiftUI API does what this one's does:
+/// - It places the strip for a new width before SwiftUI lays the window out, so a resize lays the strip out once.
+///   `onGeometryChange` reports a new size only after layout.
+/// - It answers VoiceOver's hit tests over a tab's splits, which SwiftUI answers with the whole window once there are
+///   two.
+/// - It has the palette's host beside it rather than inside it, so typing in the palette never lays out the splits.
+///
+/// Keeping those inside a `WindowGroup` would nest this hosting view in SwiftUI's, with the `NSWindow` still moving the
+/// keyboard and keeping the frame, so it would add a layer and take none away.
 @MainActor package final class WindowController: NSWindowController, NSWindowDelegate {
     let model: Window
     /// Where the strip's tabs are and where they're going.
