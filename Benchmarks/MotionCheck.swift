@@ -42,8 +42,6 @@ import WebKit
         var words: String
 
         static let tabsHold = Rule(name: "tabs moved", unit: "pt", allowed: 0...0.01, words: "Nothing else in the strip moves.")
-        static let capsuleHolds = Rule(name: "capsule changed", unit: "pt", allowed: 0...0.01,
-                                       words: "the capsule keeps its width and every tab keeps its own")
         static let overshoot = Rule(name: "Settle overshoot", unit: "pt", allowed: 0...0.5, words: "A divider must never overshoot")
         static let underStrip = Rule(name: "grids below the strip", unit: "pt", allowed: 0...0.5,
                                      words: "Starts right under the row")
@@ -100,8 +98,7 @@ import WebKit
         var found: [(Rule, Double?)] = []
         // How far up the screen the sheet is, which everything in it slides with.
         let sheet: Track = samples.map { ($0.time, $0.sheet.map { ["sheet y": $0.frame.minY] } ?? [:]) }
-        // Tabs grow back once the pointer has been gone a moment, so only the others answer at once. A sheet with no
-        // opacity shows nothing yet.
+        // A sheet with no opacity shows nothing yet.
         let everything: Track = samples.indices.map { index in
             let sample = samples[index]
             var shared = ["selection x": sample.selection.x, "selection width": sample.selection.width, "capsule": sample.capsule]
@@ -111,7 +108,7 @@ import WebKit
             }
             return (sample.time, tabs[index].values.merging(edges[index].values) { $1 }.merging(shared) { $1 })
         }
-        if moment != "Tabs grow back", let frame = response(everything, inputs: inputs) {
+        if let frame = response(everything, inputs: inputs) {
             found.append((.responds, frame))
         }
         /// A motion that rides a spring settles on it, and with Reduce Motion it has no frame on the way.
@@ -122,8 +119,6 @@ import WebKit
         case "Select":
             found.append((.tabsHold, travel(tabs)))
             rides(.glide, selection)
-        case "Close several":
-            found.append((.capsuleHolds, travel(samples.map { ($0.time, ["capsule": $0.capsule]) })))
         case "New Tab", "Close", "Reopen", "Pin", "Unpin":
             rides(.slide, tabs)
         case "Split", "Even", "Maximize", "Close split", "Move within column", "Move across columns":

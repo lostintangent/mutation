@@ -9,10 +9,10 @@ scripts/bench.sh -- --each 60
 ```
 
 **The run.** The script builds the app with its benchmark, `MutationBench` in `Benchmarks`, which Mutation.app ships none of, and copies it under a bundle ID of its own, with its own server, folder and defaults, so it never touches the workspace or login item of a Mutation someone is using. The copy opens one window and plays every motion in [the design](../docs/design.md) at real speed, with a half-second rest after each:
-- From five tabs, New Tab, Close, and the tabs growing back once the pointer leaves the strip.
+- From five tabs, New Tab and Close.
 - Select, Type a line into the selected shell a key at a time and clear it, and Reorder by dragging a tab three places and back.
 - The palette opening, two letters typed into it, and Esc closing it, then opening again with each letter timed on its own.
-- Close several by clicking three times on one spot as each tab's close button slides under it, the tabs growing back, and Reopen three times.
+- Close several by clicking the second tab's close button three times, wherever the tabs closing up leave it, and Reopen three times.
 - Pin and Unpin.
 - Split, a divider drag, Even, a second Split and a corner drag, picking a split up by its handle and dropping it on an edge within its column and across columns and back, Maximize and restore, and Close split twice.
 - Resize the window 320 pt narrower and back over 1.6 s, inside a live resize as dragging its edge makes one.
@@ -49,7 +49,7 @@ A motion meets the bar when its worst frame's work is under 8.3 ms and it misses
 - A spring brings everything within half a point of its place in more than half its duration and less than twice it, by the design's numbers. A play with a frame more than 50 ms late isn't timed, since that time is the Mac's.
 - A divider's edge overshoots by no more than half a point. A canvas that shows nowhere it showed the frame before, as a moved split's does where it lands, starts again there.
 - The grids start right under the strip, and below it the canvases never part by more than a divider's point and never overlap, but for a maximized split over the ones it covers. Each canvas counts only where it shows, inside the views that clip it, such as a new split's grid its divider is still uncovering, and the empty canvas a moved split leaves counts as one.
-- Selecting a tab moves no tab, and closing several keeps the capsule's width.
+- Selecting a tab moves no tab.
 - The press, key or command that starts a motion moves something in the next display frame, counted from the input to the first frame where a tab, the selection or a canvas has moved, or the quick terminal's sheet has moved or shows. A sheet the window server holds at no opacity doesn't show yet.
 - With Reduce Motion no frame falls between where a thing began and where it ended.
 
@@ -65,7 +65,6 @@ One run at d84dccec on a 10-core Apple M1 Max with macOS 27.2.1 and a 60 Hz disp
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | New Tab | 189 | 3 | 3.14 | **15.0** | 5.12 | 18.3 | 0.80 | 5.94 |
 | Close | 38 | 0 | 5.38 | 5.61 | 5.47 | 6.15 | 0.97 | 2.69 |
-| Tabs grow back | 103 | 0 | 1.60 | 1.69 | 1.60 | 1.70 | 0.12 | 0.21 |
 | Select | 76 | 0 | 3.56 | 4.12 | 3.56 | 5.61 | 0.74 | 1.17 |
 | Reorder | 147 | 0 | 2.02 | 3.91 | 2.02 | 4.02 | 0.11 | 0.33 |
 | Close several | 73 | 0 | 4.77 | 6.06 | 5.63 | 8.15 | 0.85 | 1.94 |

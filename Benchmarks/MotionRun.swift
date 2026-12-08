@@ -217,7 +217,7 @@ import os
                     await self.click(self.strip.closeFrame(of: self.strip.slots[count - 1]))
                     return window.tabs.count == count - 1
                 }
-                await self.play("Tabs grow back", for: 0.8) { self.strip.pointerMoved(to: nil) }
+                self.strip.pointerMoved(to: nil)
             }
             await round {
                 for index in [0, 3] {
@@ -276,14 +276,16 @@ import os
             await round {
                 await self.play("Close several", for: 1.2) {
                     let count = window.tabs.count
-                    let point = self.center(of: self.strip.closeFrame(of: self.strip.slots[1]))
+                    // The rest close up at once, and narrowed tabs widen as they do, so each click goes to the close
+                    // button of the second tab wherever it is then.
                     for _ in 0..<3 {
-                        await self.click(at: point)
+                        guard let slot = self.strip.slots.first(where: { $0.id == window.tabs[1].id }) else { return false }
+                        await self.click(self.strip.closeFrame(of: slot))
                         await self.rest(0.3)
                     }
                     return window.tabs.count == count - 3
                 }
-                await self.play("Tabs grow back", for: 0.8) { self.strip.pointerMoved(to: nil) }
+                self.strip.pointerMoved(to: nil)
                 for _ in 0..<3 {
                     await self.play("Reopen") {
                         let count = window.tabs.count
