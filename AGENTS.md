@@ -18,6 +18,7 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 - Every noun earns its place. Each type is a noun from the spec or the design, or a mechanism a reader already knows, and each concept has one word across the menus, the docs and the code. "Thrush" means the library, and the theme of that name.
 - Each piece of state lives in one place, and nothing is left over from an approach the app moved past.
 - Wherever macOS already does something, use it as macOS does. The app requires macOS 27 and checks for no earlier version.
+- Build the app in SwiftUI with the newest APIs macOS 27 offers, and look for SwiftUI's way first. Drop to AppKit only where it's measurably faster or SwiftUI can't do the job, and say which in a comment where the AppKit lives.
 - Build and test from the command line. There is no checked-in Xcode project.
 - Write plans, specs, designs and reviews as Markdown. Docs are durable and concise, and describe the app as it is today, never as a log of what changed. History, commits and earlier numbers included, belongs in commit messages. Never use `.brief` files. Visuals such as PNG mockups live beside the Markdown that explains them.
 
