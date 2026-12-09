@@ -8,7 +8,8 @@ import ThrushServer
 ///
 /// The server always listens at the address in its file. The app picks that address the first time it runs, so it
 /// knows where its terminals are before the server answers, and a server that restarts comes back where the app's
-/// terminals left it.
+/// terminals left it. The server records its build there too, so the app that an update brings in can tell the server
+/// to run the new build in its place, with every terminal.
 package enum Server {
     /// The argument that runs the app's executable as the server.
     package static let argument = "--server"
@@ -18,7 +19,12 @@ package enum Server {
         var secret: String
         /// The server's process while it runs, and 0 once it has closed its terminals.
         package var process: Int32
+        /// The build of the app the server runs, which a server from before the handoff doesn't record.
+        var build: String?
     }
+
+    /// This build of the app, which every release names with its version.
+    private static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
 
     package static let file = MutationApp.folder.appending(path: "Server.json")
 
@@ -79,6 +85,21 @@ package enum Server {
         kill(address.process, SIGTERM)
     }
 
+    /// Moves a server that an older build runs onto this one, keeping every terminal, once an update has put this build
+    /// where the server's executable was. The server runs this build in its own place, as the same process, and listens
+    /// again within a moment, which the app waits for so its terminals attach to this build rather than reconnect to
+    /// it. A server from before the handoff records no build and would end on the signal, so it runs on as it is, and so
+    /// does one that another copy of the app runs, which would only run itself again.
+    package static func update() {
+        guard override == nil, let build, let address = read(), let running = address.build, running != build,
+              isServer(address.process), let path = command(of: address.process)?.path,
+              let executable = Bundle.main.executableURL,
+              URL(filePath: path).resolvingSymlinksInPath() == executable.resolvingSymlinksInPath() else { return }
+        kill(address.process, SIGHUP)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while read()?.build != build, ContinuousClock.now < deadline { usleep(10_000) }
+    }
+
     private static var isRunning: Bool {
         guard let process = read()?.process else { return false }
         return isServer(process)
@@ -88,24 +109,29 @@ package enum Server {
     /// that took its number since. Its arguments tell, since the kernel keeps them, while an update takes the server's
     /// executable out from under it.
     private static func isServer(_ process: Int32) -> Bool {
-        guard process > 0, let executable = Bundle.main.executableURL else { return false }
-        return isServer(arguments(of: process), executable: executable.lastPathComponent)
+        guard process > 0, let executable = Bundle.main.executableURL, let command = command(of: process) else {
+            return false
+        }
+        return isServer(command.arguments, executable: executable.lastPathComponent)
     }
 
     static func isServer(_ arguments: [String], executable: String) -> Bool {
         arguments.count == 2 && URL(filePath: arguments[0]).lastPathComponent == executable && arguments[1] == argument
     }
 
-    /// A process's arguments, the first naming its executable, as the kernel keeps them while it runs.
-    static func arguments(of process: Int32) -> [String] {
+    /// The path a process's executable ran from, which an update leaves naming the new build, and its arguments, the
+    /// first naming the executable as it was run, as the kernel keeps them while it runs.
+    static func command(of process: Int32) -> (path: String, arguments: [String])? {
         var name = [CTL_KERN, KERN_PROCARGS2, process]
         var size = 0
-        guard sysctl(&name, 3, nil, &size, nil, 0) == 0 else { return [] }
+        guard sysctl(&name, 3, nil, &size, nil, 0) == 0 else { return nil }
         var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&name, 3, &buffer, &size, nil, 0) == 0, size > 4 else { return [] }
+        guard sysctl(&name, 3, &buffer, &size, nil, 0) == 0, size > 4 else { return nil }
         let count = buffer.withUnsafeBytes { Int($0.loadUnaligned(as: Int32.self)) }
         // The count, the executable's path, then each argument, every string ending in zeros.
-        return buffer[4..<size].split(separator: 0).dropFirst().prefix(count).map { String(decoding: $0, as: UTF8.self) }
+        let strings = buffer[4..<size].split(separator: 0).prefix(count + 1).map { String(decoding: $0, as: UTF8.self) }
+        guard let path = strings.first else { return nil }
+        return (path, Array(strings.dropFirst()))
     }
 
     /// Asks launchd to start a login item, and whether it took the request.
@@ -169,6 +195,7 @@ package enum Server {
                 listened = true
                 address.port = port
                 address.process = getpid()
+                address.build = build
                 try write(address)
             }
         }

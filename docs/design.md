@@ -540,6 +540,8 @@ A paste goes straight to a program that has turned bracketed paste on, since it 
 
 An update never interrupts. The app looks at Mutation's releases when it opens and once a day, downloads a newer one in the background and installs it when the app quits, so the next launch is the new version. Nothing asks, and no window or panel opens until you ask for one.
 
+The terminals move to the new version too. As the new version opens, before any window shows, the server that kept them running runs the new version in its own place, in a moment and as the same process, and every terminal comes back with its program running and its screen as it was. So a fix in the server reaches the terminals that were already open, and no terminal says it's reconnecting. A server from a version before 0.1.2 can't move, so it keeps running the version it has until Quit and Close All Terminals ends it.
+
 | When | What shows |
 | --- | --- |
 | An update is ready | Check for Updates in the Mutation menu becomes Restart to Update…, and the palette lists it. One notification, the system's, says "Mutation 0.14 is ready" and "It installs when you quit, and every terminal keeps running.", with a Restart button. It's sent once for a version. |
@@ -650,3 +652,4 @@ The app uses only Thrush's public API, so each of these is a library feature tha
 | A command's start, and its end with its status, as each happens | The Failed and Finished marks, and a long command's notification |
 | The bell and a program's notifications, as each happens | The Bell mark and [notifications](#notifications) |
 | A paste of several lines, or one that ends with a new line, held for the app's answer while the program hasn't turned bracketed paste on | [Pasting](#pasting) |
+| A server that runs the app's new build in its own place, keeping every shell and its screen | [Updates](#updates) |

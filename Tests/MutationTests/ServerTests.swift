@@ -14,10 +14,13 @@ struct ServerTests {
         try process.run()
         defer { process.terminate() }
         let arguments = [executable.path(percentEncoded: false), "30"]
-        #expect(Server.arguments(of: process.processIdentifier) == arguments)
+        let command = Server.command(of: process.processIdentifier)
+        #expect(command?.arguments == arguments)
+        #expect(command.map { URL(filePath: $0.path).resolvingSymlinksInPath() } == executable.resolvingSymlinksInPath())
         try FileManager.default.removeItem(at: folder)
-        #expect(Server.arguments(of: process.processIdentifier) == arguments,
-                "A server whose app was replaced still runs with its arguments.")
+        let replaced = Server.command(of: process.processIdentifier)
+        #expect(replaced?.arguments == arguments, "A server whose app was replaced still runs with its arguments.")
+        #expect(replaced?.path == command?.path, "It still names the path it ran from, where an update puts the new build.")
 
         #expect(Server.isServer(["Mutation", "--server"], executable: "Mutation"), "As launchd starts the login item.")
         #expect(Server.isServer([executable.path(percentEncoded: false), "--server"], executable: "Mutation"))

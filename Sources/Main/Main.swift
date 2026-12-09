@@ -9,6 +9,8 @@ enum Main {
         if CommandLine.arguments.contains(Server.argument) {
             Server.serve()
         } else {
+            // An update moves the server onto this build before any terminal attaches to it.
+            Server.update()
             MutationApp.main()
         }
     }

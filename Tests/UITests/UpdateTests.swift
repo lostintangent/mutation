@@ -6,8 +6,9 @@ import XCTest
 /// notes at once, with Later and Restart. They scroll with Page Down, and Esc, ⌘W and Later close them without touching
 /// the tab beneath. Once the update has downloaded, the Mutation menu offers Restart to Update…, which opens the notes
 /// again. Restart quits the app, which takes the new version's place and opens again, with its terminal still running
-/// on the server the older app left. Then What's New shows the new version's notes, and Check for Updates says it's up
-/// to date. The app runs its own server here, as it does for a person, rather than the runner's.
+/// on the server the older app left, which now runs the new version in its own place and gives the terminal back its
+/// screen. Then What's New shows the new version's notes, and Check for Updates says it's up to date. The app runs its
+/// own server here, as it does for a person, rather than the runner's.
 final class UpdateTests: AppTestCase {
     func testRestartToUpdateKeepsTheTerminalRunning() throws {
         let env = ProcessInfo.processInfo.environment
@@ -20,6 +21,9 @@ final class UpdateTests: AppTestCase {
         defer { app.terminate() }
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
         let shell = try process(after: "before")
+        let running = try XCTUnwrap(NSDictionary(contentsOf: info)?["CFBundleVersion"] as? String)
+        let server = try self.server(of: identifier)
+        XCTAssertEqual(server.build, running, "The server should record the build it runs.")
 
         // Check for Updates finds the update and opens its notes at once.
         let name = version.hasSuffix(".0") ? String(version.dropLast(2)) : version
@@ -60,6 +64,13 @@ final class UpdateTests: AppTestCase {
                        "The new version should be in the app's place.")
         app.activate()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        // The server runs the new build in its own place, as the same process, and the terminal keeps its screen.
+        let updated = try self.server(of: identifier)
+        XCTAssertEqual(updated.process, server.process, "The server should stay the same process.")
+        XCTAssertEqual(updated.build, version, "The server should run the new build.")
+        XCTAssertTrue(wait(timeout: 20) {
+            (self.app.textViews.firstMatch.value as? String ?? "").contains("before=\(shell).")
+        }, "The terminal should keep its screen. \(app.debugDescription)")
         XCTAssertEqual(try process(after: "after"), shell,
                        "The terminal should keep running on the server the older app left.")
         save("update-updated", of: XCUIScreen.main)
@@ -100,6 +111,16 @@ final class UpdateTests: AppTestCase {
             return !shell.isEmpty
         }, app.debugDescription)
         return try XCTUnwrap(shell.isEmpty ? nil : shell)
+    }
+
+    /// The app's own server, as its file records it: the process and the build it runs. The runner's home is its
+    /// sandbox's container, so the file is under the home the system records for the user.
+    private func server(of identifier: String) throws -> (process: Int, build: String?) {
+        let home = try XCTUnwrap(getpwuid(getuid())?.pointee.pw_dir)
+        let file = URL(filePath: String(cString: home))
+            .appending(path: "Library/Application Support/\(identifier)/Server.json")
+        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        return (try XCTUnwrap(fields["process"] as? Int), fields["build"] as? String)
     }
 
     /// Opens the Mutation menu until it offers `title`, and leaves it open.
