@@ -599,6 +599,7 @@ private struct Slab: View {
                 .frame(width: slab.frame.width, height: slab.frame.height)
                 .opacity(slab.isLanding ? 0 : 1)
                 .offset(x: slab.frame.minX, y: slab.frame.minY)
+                .animation(.easeOut(duration: SplitsMotion.slabLanding), value: slab.isLanding)
                 .id(slab.id)
                 .transition(Motion.reducesMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
         }

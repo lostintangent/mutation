@@ -422,14 +422,20 @@ import SwiftUI
         withAnimation(.easeOut(duration: 0.12)) { self.slab = nil }
     }
 
-    /// Grows the slab the last of its inset to the split's edges as it fades, as a drop on an edge lands.
+    /// How long the slab takes to land.
+    static let slabLanding = 0.2
+
+    /// Grows the slab the last of its inset to the split's edges as it fades, as a drop on an edge lands. The slab
+    /// animates its own landing, so the drop's other changes go in this update. A transaction of its own would make
+    /// SwiftUI update the window once for the slab and again for the drop.
     func landSlab() {
         guard let landing = slab?.frame else { return }
-        withAnimation(.easeOut(duration: 0.2)) {
-            slab?.isLanding = true
-            if !Motion.reducesMotion { slab?.frame = landing.insetBy(dx: -6, dy: -6) }
-        } completion: { [weak self] in
-            if self?.slab?.isLanding == true { self?.slab = nil }
+        slab?.isLanding = true
+        if !Motion.reducesMotion { slab?.frame = landing.insetBy(dx: -6, dy: -6) }
+        let id = slab?.id
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.slabLanding))
+            if let self, let slab, slab.id == id, slab.isLanding { self.slab = nil }
         }
     }
 

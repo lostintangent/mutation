@@ -221,6 +221,23 @@ struct SplitsMotionTests {
         #expect(SplitsView.handleReach(of: narrow, isFocused: true) == narrow, "The corner stays inside its split.")
     }
 
+    /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
+    @Test func aLandedSlabGoesOnceItHasFaded() async throws {
+        let id = UUID(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let motion = SplitsMotion()
+        let split = Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
+        motion.showSlab(split, over: frame)
+        motion.landSlab()
+        #expect(motion.slab?.isLanding == true)
+        #expect(await settles { motion.slab == nil })
+
+        motion.showSlab(split, over: frame)
+        motion.landSlab()
+        motion.showSlab(split, over: frame.insetBy(dx: 100, dy: 100))
+        try await Task.sleep(for: .seconds(SplitsMotion.slabLanding * 2))
+        #expect(motion.slab?.isLanding == false)
+    }
+
     @Test func aHandleShowsAfterAMomentInItsReachAndNeverAppearsUnderThePointer() async throws {
         let motion = SplitsMotion(), split = UUID(), other = UUID()
         motion.pointer(reaching: split, onHandle: false)
