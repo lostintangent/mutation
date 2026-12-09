@@ -489,13 +489,15 @@ struct Notice: View {
                         .padding(.top, 10)
                 } else {
                     ProgressView().controlSize(.small)
+                    // The secondary label color reads under 4.5:1 on a light canvas, so the waiting line and the
+                    // reason take the label color at 72%, as the tabs' titles do.
                     Text(title)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: .labelColor).opacity(0.72))
                         .padding(.top, 12)
                 }
                 if let reason {
                     Text(reason)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: .labelColor).opacity(0.72))
                         .frame(maxWidth: 360)
                         .padding(.top, 4)
                 }

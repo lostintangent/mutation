@@ -64,7 +64,7 @@ struct SettingsList: View {
             VStack(spacing: 0) {
                 ForEach(Setting.allCases, id: \.self) { setting in
                     if setting.startsGroup { Hairline() }
-                    SettingRow(setting: setting)
+                    SettingRow(setting: setting, isSelected: selection == setting)
                         .padding(.horizontal, 8)
                         .frame(height: Self.rowHeight)
                         .selection(selection == setting, cornerRadius: 10)
@@ -180,7 +180,7 @@ struct SettingsList: View {
                 Hairline()
                 Text(note)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 8)
@@ -210,7 +210,7 @@ struct SettingsList: View {
                 Text(Palette.Row.sample)
                     .font(row.face(size: 13))
                     .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary(onFill: page.selection == row.id))
             }
             Checkmark(isShown: isChosen)
         }

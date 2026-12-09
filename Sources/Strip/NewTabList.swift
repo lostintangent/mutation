@@ -58,7 +58,7 @@ struct NewTabList: View {
                 .font(.system(size: 13, weight: .medium))
             Spacer(minLength: 4)
             if let shortcut {
-                Text(shortcut).foregroundStyle(.tertiary)
+                Text(shortcut).foregroundStyle(.glassSecondary(onFill: selection == row))
             }
         }
         .padding(.horizontal, 8)

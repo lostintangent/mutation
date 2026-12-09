@@ -59,7 +59,7 @@ private struct Panel: View {
                 Divider()
                 Text("No matches")
                     .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary)
                     .frame(maxWidth: .infinity, minHeight: Palette.rowHeight)
                     .padding(Palette.inset)
             } else {
@@ -99,7 +99,7 @@ private struct Rows: View {
                         case .header(let title):
                             Text(title)
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.glassSecondary)
                                 .padding(.horizontal, 10)
                                 .padding(.bottom, 5)
                                 .frame(height: Palette.headerHeight, alignment: .bottomLeading)
@@ -148,8 +148,8 @@ private struct Rows: View {
     }
 }
 
-/// A row: its icon, its title with the letters what's typed matched in bold, and a trailing detail in the secondary
-/// label color, a toggle's checkmark or a theme's hues. A setting shows its value, a font draws in its own face with a
+/// A row: its icon, its title with the letters what's typed matched in bold, and a trailing detail in the glass's
+/// secondary text, a toggle's checkmark or a theme's hues. A setting shows its value, a font draws in its own face with a
 /// sample, and in a list of choices a slot at the end holds the checkmark of the one in use. The selected row sits on
 /// a quiet fill of the label color, which keeps its text and icon as they are, so a tab's tint and mark and a theme's
 /// hues still show. With Increase Contrast the fill is deeper and outlined.
@@ -162,7 +162,7 @@ private struct RowView: View {
     var body: some View {
         Group {
             if let setting = row.setting {
-                SettingRow(setting: setting, title: row.shownTitle(), inPalette: true)
+                SettingRow(setting: setting, title: row.shownTitle(), inPalette: true, isSelected: isSelected)
                     .accessibility(of: setting)
             } else {
                 content
@@ -197,7 +197,7 @@ private struct RowView: View {
                 Text(Palette.Row.sample)
                     .font(face)
                     .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary(onFill: isSelected))
             } else if row.isOn {
                 Image(systemName: "checkmark")
                     .font(.system(size: 13, weight: .medium))
@@ -206,7 +206,7 @@ private struct RowView: View {
                 Text(detail)
                     .lineLimit(1)
                     .truncationMode(.head)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary(onFill: isSelected))
             }
             if let chosen {
                 Checkmark(isShown: chosen)

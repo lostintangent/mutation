@@ -9,13 +9,16 @@ struct SettingRow: View {
     let setting: Setting
     var title: AttributedString
     var inPalette = false
+    /// Whether the row is the list's selected row, whose fill its value reads on.
+    var isSelected = false
     // The row reads its value in these, so a change to it, from this row or anywhere else, draws the row again.
     private var settings = TerminalSettings()
 
-    init(setting: Setting, title: AttributedString? = nil, inPalette: Bool = false) {
+    init(setting: Setting, title: AttributedString? = nil, inPalette: Bool = false, isSelected: Bool = false) {
         self.setting = setting
         self.title = title ?? AttributedString(setting.title)
         self.inPalette = inPalette
+        self.isSelected = isSelected
     }
 
     var body: some View {
@@ -41,7 +44,7 @@ struct SettingRow: View {
                 Text(setting.value(in: settings))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary(onFill: isSelected))
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
@@ -57,7 +60,7 @@ struct SettingRow: View {
                 step("minus", by: -1)
                 Text(settings.size.formatted())
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.glassSecondary(onFill: isSelected))
                     .frame(minWidth: 18)
                 step("plus", by: 1)
             }
@@ -86,7 +89,7 @@ private struct HotkeyChip: View {
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
         Text(isRecording ? "Type a hotkey" : hotkey?.description ?? "Record Hotkey")
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(isRecording ? .primary : .secondary)
+            .foregroundStyle(isRecording ? AnyShapeStyle(.primary) : AnyShapeStyle(.glassSecondary(onFill: true)))
             .padding(.horizontal, 7)
             .frame(height: 20)
             .background {

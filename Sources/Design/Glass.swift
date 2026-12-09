@@ -45,6 +45,24 @@ extension View {
     }
 }
 
+/// Secondary text on glass, such as a list's headers and details: the label color at 72% in Dark and 85% in Light,
+/// since the secondary label color reads under 4.5:1 there, or all of it on a fill, such as a selected row's, where
+/// even that reads short. A list's frosting draws the label color lighter in Light than the strip's glass does, so it
+/// takes more there.
+struct GlassSecondary: ShapeStyle {
+    var onFill = false
+
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        Color(nsColor: .labelColor).opacity(onFill ? 1 : environment.colorScheme == .dark ? 0.72 : 0.85)
+    }
+}
+
+extension ShapeStyle where Self == GlassSecondary {
+    static var glassSecondary: GlassSecondary { GlassSecondary() }
+
+    static func glassSecondary(onFill: Bool) -> GlassSecondary { GlassSecondary(onFill: onFill) }
+}
+
 /// The system's material behind the window, which lights the canvas with whatever is behind it.
 struct WindowMaterial: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
