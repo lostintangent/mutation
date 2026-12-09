@@ -9,6 +9,8 @@
 #   scripts/bench.sh --no-build    use the app the last build left in .build/benchmark
 #
 # The app prints each motion's name and wall-clock start as it plays, so a recording of the window can find its frames.
+# Each bar the run misses prints `over`. A slower Mac misses the time bars without any change in the app, so only two
+# things fail the run: a moment that didn't happen, and memory over its bar, which no Mac's speed explains.
 # The report lands in .build/benchmarks/app.json. Launch arguments after `--` reach the app, such as
 # `-NSRequiresAquaSystemAppearance YES` for Light or `-reduceMotion YES`.
 set -euo pipefail
@@ -151,6 +153,7 @@ for moment in report["moments"]:
           f"{work['maximum']:>6.2f}  {awake['p95']:>9.2f} {awake['maximum']:>6.2f}  {other['p95']:>9.2f} "
           f"{other['maximum']:>6.2f}{'' if ok else '  over'}")
 print("\nEvery motion meets the bar." if met else "\nSome motions miss the bar.")
+memory = True
 if build := report.get("build"):
     memory = build["appMemory"] < 250 and build["serverMemory"] < 250
     hidden = build["hiddenStream"] < build["shownStream"]
@@ -173,5 +176,8 @@ for name, step in zip(("Window", "Keys", "Restored"), steps):
 Path(destination).write_text(json.dumps(report, indent=2) + "\n")
 for failure in report["failures"]:
     print(f"The run's moment didn't happen, so its frames measure something else: {failure}", file=sys.stderr)
-sys.exit(1 if report["failures"] else 0)
+if not memory:
+    print("The app or its server takes more memory than the bar allows, which usually means something is leaking.",
+          file=sys.stderr)
+sys.exit(1 if report["failures"] or not memory else 0)
 PY

@@ -1,7 +1,8 @@
 name: Benchmark
 
 # Plays the app's benchmark on a hosted Mac. A hosted Mac is slower and busier than the reference Mac, so a run here
-# judges a change against what came before it, never the bars themselves. With a base, the job builds both apps and
+# judges a change's speed against what came before it, never the time bars themselves. Memory doesn't depend on the
+# Mac's speed, so memory over its bar fails the run here as it does anywhere. With a base, the job builds both apps and
 # alternates their runs on the one Mac, which warms as it goes, so each round compares the two under the same load.
 on:
   workflow_dispatch:
@@ -97,6 +98,10 @@ jobs:
               cells = [" / ".join(median([run["launch"][step][kind] for run in reports[app] if run["launch"].get(step)], 0)
                                   for app in apps) for kind in ("wall", "work")]
               print(f"| {step.capitalize()} | " + " | ".join(cells) + " |")
+          print("\n| Memory | MiB |\n| --- | ---: |")
+          for name, key in (("App", "appMemory"), ("Server", "serverMemory")):
+              print(f"| {name} | " + " / ".join(median([run["build"][key] for run in reports[app] if run.get("build")], 0)
+                                                for app in apps) + " |")
           PY
           exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
