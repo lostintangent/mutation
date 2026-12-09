@@ -39,7 +39,7 @@ Each round of motions ends where it began, and `--each` with a number of seconds
 
 Runs on one Mac take turns. Every checkout's copy shares the bundle ID's folder, defaults and saved state, and two runs at once would time each other's frames.
 
-**On a hosted Mac.** The [Benchmark workflow](../.github/workflows/benchmark.yml) plays the run on a hosted Apple M1 (Virtual), with the Mac a person has as the UI tests set it up. That Mac is slower and busier than the reference Mac, so its times judge a change against what came before it, never the bars, as [Thrush's plan](https://github.com/lostintangent/thrush/blob/main/docs/plan.md) says of hosted runs. Memory over its bar still fails the run there. Given a base, it builds the base's app too and alternates the two apps' runs, so each round compares them under the same load, and the job's summary shows the median of each motion, each launch step and the app's and server's memory as base then head. It keeps every report with the run.
+**On a hosted Mac.** The [Benchmark workflow](../.github/workflows/benchmark.yml) plays the run on a hosted Apple M1 (Virtual), with the Mac a person has as the UI tests set it up. That Mac is slower and busier than the reference Mac, so its times judge a change against what came before it, never the bars. Memory over its bar still fails the run there. Given a base, it builds the base's app too and alternates the two apps' runs, so each round compares them under the same load, and the job's summary shows the median of each motion, each launch step and the app's and server's memory as base then head. It keeps every report with the run.
 
 ```sh
 gh workflow run benchmark.yml --ref BRANCH -f base=main
