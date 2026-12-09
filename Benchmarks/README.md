@@ -145,7 +145,7 @@ Most of the 21 miss in the frame that carries the motion's change, such as a new
 | New Tab at 20 | 836 to 1,328 | 1,603 to 1,638 | Unreliable |
 | Reopen at 20 | 9.7 to 16.6 | 1 to 2 | **0 of 3** |
 
-**New Tab at 20 reads the run, not the app.** It plays first after the build, and the run's stopwatch starts again with no display tick since the build began, so its first frame spans the whole build and memory read, about 27 s, or 1,600 frames at 60 Hz. Until the run waits for a tick after it starts again, its worst frame and missed frames don't count. Its first frame, the median over its plays, took 9.0 to 23.9 ms.
+**New Tab at 20 read the run, not the app, in these runs.** It plays first after the build, and their stopwatch started again with no display tick since the build began, so its first frame spanned the whole build and memory read, about 27 s, or 1,600 frames at 60 Hz. The run now waits for a tick before it plays, but these runs came before that, so its worst frame and missed frames don't count. Its first frame, the median over its plays, took 9.0 to 23.9 ms.
 
 The run didn't measure the scripted minute of each motion, memory at 5 tabs or Thrush's echo check. A hosted Mac reads the app's memory at 214 MiB, and where this Mac's other 51 MiB go isn't measured.
 
