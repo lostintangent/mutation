@@ -53,6 +53,8 @@ Then run what covers your change.
 | A motion, the launch, idle or memory | `scripts/bench.sh`, as [Measuring Mutation](Benchmarks/README.md) describes |
 | Thrush and the app together | `swift package edit thrush --path ../thrush`, then the checks above, and `swift package unedit thrush` once Thrush's change is on its main branch |
 
+Measure and profile only a copy under a bundle ID of its own, as `scripts/bench.sh` makes, and start it by its executable's path. The installed Mutation.app shares the user's workspace and server, so running it takes their shells, and a profiler that launches an app for you, such as `xctrace record --launch`, can start the installed app in place of the copy.
+
 A UI test drives this Mac's pointer and keyboard, so run one only on a Mac nobody is using. `scripts/ui-test.py --build-only` builds every UI test without running any, and CI runs it on every push. The [UI tests workflow](.github/workflows/ui.yml) runs them on a hosted Mac.
 
 A hosted Mac draws no web page content on screen, since its WebContent process can't create an IOSurface ([actions/runner-images#15474](https://github.com/actions/runner-images/issues/15474)). A page loads, lays out and reaches the accessibility tree, and its root background and color scheme show, but its text and elements never do, so a page capture or a screen sample of a page there shows its colors and nothing else. WebKit's own `takeSnapshot` still draws the page, so a check of what a page draws belongs in a unit test that snapshots it.
