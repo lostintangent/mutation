@@ -234,10 +234,13 @@ def thrush_server(executable, data, log):
             process.wait()
 
 
-def forget_e2e_app():
+def forget_e2e_app(**defaults):
     """Forgets everything the tests' copy saved, its windows, settings, favorites and sites' data, so each test starts
-    as a first launch does, even after another test on the same Mac."""
+    as a first launch does, even after another test on the same Mac. Then it sets `defaults`, such as the update test's
+    feed, which forgetting would otherwise take too."""
     subprocess.run(["defaults", "delete", E2E_APP], capture_output=True)
+    for key, value in defaults.items():
+        subprocess.run(["defaults", "write", E2E_APP, key, value], check=True)
     library = Path.home() / "Library"
     # A test that ran the app's own server leaves it running, so it ends with what it holds.
     try:
@@ -299,8 +302,8 @@ RELEASE_NOTES = """Updates now say what's in them, and Restart keeps every termi
 
 @contextmanager
 def feed(bundle, work, signing):
-    """Serves a feed whose latest release is the app tests' copy a version later, signed as the copy is, and points the
-    copy at it. Yields the release's version for the test."""
+    """Serves a feed whose latest release is the app tests' copy a version later, signed as the copy is. Yields the
+    release's version for the test, and the default that points the copy at the feed."""
     info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     major, minor = (info["CFBundleShortVersionString"].split(".") + ["0"])[:2]
     version = f"{major}.{int(minor) + 1}.0"
@@ -327,10 +330,9 @@ def feed(bundle, work, signing):
         # What's New in the new version asks for its release by its tag, beside the latest.
         (site / "tags").mkdir()
         (site / "tags" / f"v{version}").write_text(release)
-        subprocess.run(["defaults", "write", E2E_APP, "updates", f"{address}/latest.json"], check=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            yield dict(MUTATION_UPDATE=version)
+            yield dict(MUTATION_UPDATE=version), dict(updates=f"{address}/latest.json")
         finally:
             server.shutdown()
 
@@ -468,14 +470,14 @@ def main():
                             ENTITLEMENTS, bundle], check=True, capture_output=True)
             server = stack.enter_context(thrush_server(build_server(out), work / "data", out / "server.log"))
             address = stack.enter_context(page())
-            update = stack.enter_context(feed(bundle, work, signing)) if updates else {}
+            update, defaults = stack.enter_context(feed(bundle, work, signing)) if updates else ({}, {})
             configure(plan, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
             failures = []
             with persons_mac(args.appearance, args.reduce_transparency, args.reduce_motion):
                 # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
                 # test before it left open.
                 for test in re.findall(r"^    func (test\w+)\(", source.read_text(), re.M):
-                    forget_e2e_app()
+                    forget_e2e_app(**defaults)
                     (work / test).mkdir()
                     result = work / test / "result.xcresult"
                     try:
