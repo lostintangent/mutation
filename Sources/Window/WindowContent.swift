@@ -56,9 +56,9 @@ struct WindowContent: View {
         .onChange(of: window.selection) { _, selection in joined?.insert(selection) }
         .navigationTitle(tab.shownTitle)
         .asksBeforeClosing(in: window)
-        .onChange(of: FocusTarget(tab: tab.id, split: tab.focus), initial: true) { _, target in
+        .onChange(of: FocusTarget(tab: tab.id, split: tab.focus), initial: true) { old, target in
             // A tab being renamed keeps the keyboard in its title's field.
-            if window.renaming != target.tab { controller.focus(target.split) }
+            if window.renaming != target.tab { controller.focus(target.split, after: old.split) }
         }
     }
 

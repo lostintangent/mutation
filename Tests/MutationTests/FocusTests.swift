@@ -71,6 +71,32 @@ import Thrush
         nsWindow.close()
     }
 
+    @Test func thePaletteKeepsTheKeyboardAsTheSplitItsOverCloses() async throws {
+        let tab = Tab(terminal(a))
+        tab.insert(terminal(b), beside: a, on: .horizontal)
+        let window = Window(tabs: [tab])
+        window.selection = tab.id
+        let controller = WindowController(window: window)
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        func keyboard(at x: CGFloat) -> NSView? { self.keyboard(at: CGPoint(x: x, y: content.frame.height / 3), in: content) }
+        #expect(await settles { (nsWindow.firstResponder as? NSView).map { $0.convert($0.bounds, to: nil).minX } ?? 0 > 0 })
+        let left = try #require(keyboard(at: content.frame.width / 4))
+        let palette = controller.palette
+        palette.toggle()
+        #expect(await settles { palette.hasKeyboard })
+
+        // The focused split closes, as it does when its program ends, and the palette keeps the keyboard.
+        _ = tab.remove(b)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(palette.isOpen && palette.hasKeyboard)
+
+        // Closing the palette gives the keyboard to the split left, not to the closing one on its way out.
+        palette.cancel()
+        #expect(await settles { nsWindow.firstResponder === left })
+        nsWindow.close()
+    }
+
     private func terminal(_ id: UUID) -> Split {
         Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
     }

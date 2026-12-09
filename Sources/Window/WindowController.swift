@@ -280,6 +280,25 @@ import Thrush
         }
     }
 
+    /// Gives the keyboard to the split a tab focuses in place of `previous`. Once `previous` has closed, as its program
+    /// ends say, the keyboard moves on only from that split or the window itself, so the palette, the location field or
+    /// another split's find bar keeps it.
+    func focus(_ split: UUID, after previous: UUID) {
+        if hasClosed(previous), pendingFocus == nil, let responder = window?.firstResponder, responder !== window,
+           !hasKeyboard(previous) { return }
+        focus(split)
+    }
+
+    /// Whether a view takes the keyboard for a split that has closed, as a closing split's do until they've moved out
+    /// of the window.
+    func isClosing(_ view: NSView) -> Bool {
+        markers.keys.contains { hasClosed($0) && keyboardViews(of: $0).contains { $0 === view } }
+    }
+
+    private func hasClosed(_ split: UUID) -> Bool {
+        !model.tabs.contains { $0.splits[split] != nil }
+    }
+
     /// Gives the keyboard to a split's own view now, if it's in the window, and returns whether the split has it.
     @discardableResult func takeKeyboard(_ split: UUID) -> Bool {
         if hasKeyboard(split) { return true }

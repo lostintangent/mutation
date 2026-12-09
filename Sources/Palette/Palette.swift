@@ -231,7 +231,8 @@ import Observation
         list = nil
         fadeOut()
         guard let window = controller.window else { return }
-        if let view = keyboard as? NSView, view.window === window {
+        // A split that closed while the palette was open leaves the keyboard to the one taking its place.
+        if let view = keyboard as? NSView, view.window === window, !controller.isClosing(view) {
             window.makeFirstResponder(view)
         } else {
             controller.focus(controller.model.selectedTab.focus)
