@@ -81,14 +81,16 @@ jobs:
           for path in sorted(Path(sys.argv[1]).glob("*.json")):
               reports.setdefault(path.stem.split("-")[0], []).append(json.loads(path.read_text()))
           apps = [app for app in ("base", "head") if app in reports]
-          median = lambda values, digits: f"{statistics.median(values):.{digits}f}" if values else "-"
+          median = lambda values, digits: (f"{statistics.median(kept):.{digits}f}"
+                                           if (kept := [v for v in values if v is not None]) else "-")
           print(f"Each cell is the median over {max(len(runs) for runs in reports.values())} runs, in ms, "
                 f"{' then '.join(apps)}. Frames are main-thread work.\n")
-          print("| Motion | Work p95 | Work max | Missed |\n| --- | ---: | ---: | ---: |")
+          print("| Motion | First frame | Work p95 | Work max | Missed |\n| --- | ---: | ---: | ---: | ---: |")
           for moment in reports[apps[-1]][0]["moments"]:
               name = moment["name"]
               cells = []
-              for pick, digits in ((lambda m: m["work"]["p95"], 1), (lambda m: m["work"]["maximum"], 1),
+              for pick, digits in ((lambda m: m.get("firstFrame"), 1), (lambda m: m["work"]["p95"], 1),
+                                   (lambda m: m["work"]["maximum"], 1),
                                    (lambda m: m["missedFrames"], 0)):
                   cells.append(" / ".join(median([pick(m) for run in reports[app] for m in run["moments"] if m["name"] == name],
                                                  digits) for app in apps))

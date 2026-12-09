@@ -140,18 +140,19 @@ report["environment"] = {
 budget = 1000 / 120
 print(f"\nFrames at {1000 / report['frameInterval']:.0f} Hz. Each frame's main-thread work stays under {budget:.1f} ms, "
       "and the display shows no frame twice.\nWork is the main thread's processor time, awake is its wall time, and "
-      "other is the processor time of the app's other threads, in ms. The one-minute load average was "
+      "other is the processor time of the app's other threads, in ms. First is the main thread's work in the frame "
+      "that carries each play's change, the median over plays. The one-minute load average was "
       f"{before:.0f} before the run and {after:.0f} after.\n")
-print(f"{'Motion':<16} {'Frames':>6} {'Missed':>6}  {'Work p95':>8} {'max':>6}  {'Awake p95':>9} {'max':>6}  "
-      f"{'Other p95':>9} {'max':>6}")
+print(f"{'Motion':<16} {'Frames':>6} {'Missed':>6}  {'First':>6}  {'Work p95':>8} {'max':>6}  {'Awake p95':>9} "
+      f"{'max':>6}  {'Other p95':>9} {'max':>6}")
 met = True
 for moment in report["moments"]:
     work, awake, other = moment["work"], moment["awake"], moment["otherThreads"]
     ok = work["maximum"] < budget and moment["missedFrames"] == 0
     met &= ok
-    print(f"{moment['name']:<16} {moment['frames']:>6} {moment['missedFrames']:>6}  {work['p95']:>8.2f} "
-          f"{work['maximum']:>6.2f}  {awake['p95']:>9.2f} {awake['maximum']:>6.2f}  {other['p95']:>9.2f} "
-          f"{other['maximum']:>6.2f}{'' if ok else '  over'}")
+    print(f"{moment['name']:<16} {moment['frames']:>6} {moment['missedFrames']:>6}  {moment['firstFrame']:>6.2f}  "
+          f"{work['p95']:>8.2f} {work['maximum']:>6.2f}  {awake['p95']:>9.2f} {awake['maximum']:>6.2f}  "
+          f"{other['p95']:>9.2f} {other['maximum']:>6.2f}{'' if ok else '  over'}")
 print("\nEvery motion meets the bar." if met else "\nSome motions miss the bar.")
 memory = True
 if build := report.get("build"):

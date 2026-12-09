@@ -152,6 +152,9 @@ import os
         /// The main thread's work in each frame, as the processor time it used. Processor time leaves out the time
         /// other processes took the core, which wall time would count.
         var work: Spread
+        /// The median over plays of the first frame's work, in milliseconds. The first frame carries the change, such
+        /// as a new tab's views, so it judges a change to what a moment builds better than every frame together.
+        var firstFrame: Double
         /// The time the main thread was awake in each frame, which counts the time other processes took its core.
         var awake: Spread
         /// The processor time the app's other threads used in each frame, such as its clients' readers.
@@ -382,6 +385,55 @@ import os
                 await self.play("Resize window", for: 1.6) { await self.resize(by: -320, over: 1.6) }
             }
             await round { await self.tearOffAndDropBack() }
+            // At 20 tabs, as many as the build opens, the row scrolls and every motion passes tabs that stay hidden.
+            // The build goes on from these 20.
+            while window.tabs.count < 20 {
+                _ = newTab()
+                await rest(0.2)
+            }
+            await rest(1.5)
+            await round {
+                // New Tab and Reopen go first, since each close keeps its terminal for ⇧⌘T for 30 s, and the build
+                // reads the app's memory once those have gone.
+                for _ in 0..<4 {
+                    await self.play("New Tab at 20") { self.newTab() }
+                    self.workspace.close(in: window)
+                    await self.rest(0.5)
+                    await self.play("Reopen at 20") {
+                        let count = window.tabs.count
+                        self.workspace.reopen(in: window)
+                        return window.tabs.count == count + 1
+                    }
+                    self.workspace.close(in: window)
+                    await self.rest(0.5)
+                }
+                // The first and last of the tabs clear of the row's faded ends, as Select picks.
+                for _ in 0..<3 {
+                    let clear = self.strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
+                    let shown = self.strip.slots.indices.filter {
+                        clear.contains(self.strip.frame(of: self.strip.slots[$0]))
+                    }
+                    guard let first = shown.first, let last = shown.last, first != last else { break }
+                    for index in [first, last] {
+                        await self.play("Select at 20") {
+                            await self.click(self.strip.frame(of: self.strip.slots[index]))
+                            return window.selection == window.tabs[index].id
+                        }
+                    }
+                }
+                // The first tab and the last, which the row scrolls to, selected as ⌘1 and ⌘9 select them.
+                for _ in 0..<4 {
+                    for index in [0, window.tabs.count - 1] {
+                        await self.play("Select far") {
+                            window.selection = window.tabs[index].id
+                            return window.selection == window.tabs[index].id
+                        }
+                    }
+                }
+                for _ in 0..<2 {
+                    await self.play("Resize at 20", for: 1.6) { await self.resize(by: -320, over: 1.6) }
+                }
+            }
             // The quick terminal comes last, since its sheet has the keyboard while it shows. The launch made the sheet
             // and started its terminal, so the first summon orders the sheet in for the first time.
             await play("First summon", for: 0.8) { await self.pressHotkey(summoning: true) }
@@ -398,8 +450,10 @@ import os
             let merged = names.map { name in
                 let plays = moments.filter { $0.name == name }
                 let frames = plays.flatMap(\.frames)
+                let firsts = plays.compactMap { $0.frames.first?.work }.sorted()
                 return Moment(name: name, starts: plays.map(\.start), frames: frames.count + plays.count,
                               missedFrames: frames.map(\.missed).reduce(0, +), work: Spread(frames.map(\.work)),
+                              firstFrame: firsts.isEmpty ? 0 : firsts[firsts.count / 2] * 1e3,
                               awake: Spread(frames.map(\.awake)), otherThreads: Spread(frames.map(\.otherThreads)))
             }
             var build: Build?

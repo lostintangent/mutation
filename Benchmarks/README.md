@@ -17,11 +17,12 @@ scripts/bench.sh -- --each 60
 - Pin and Unpin.
 - Split, a divider drag, Even, a second Split and a corner drag, picking a split up by its handle and dropping it on an edge within its column and across columns and back, Maximize and restore, and Close split twice.
 - Resize the window 320 pt narrower and back over 1.6 s, inside a live resize as dragging its edge makes one.
+- From 20 tabs, where the row scrolls: Select at 20 between the first and last tabs clear of the faded ends, Select far to the first and last tabs, which the row scrolls to, as ⌘1 and ⌘9 select them, New Tab at 20 and Reopen at 20, and Resize at 20.
 - Summon the quick terminal with its hotkey and dismiss it, first cold, which starts its terminal and makes its sheet, then into the sheet already made.
 
 Each round of motions ends where it began, and `--each` with a number of seconds repeats each round for that long, for the spec's scripted minute of each. Arguments after `--` reach the app, such as `-reduceMotion YES`.
 
-**The build.** After the motions, the run opens tabs until there are 20, makes the window 80 columns wide, and has each tab's shell print a build's log of 10,100 colored lines, so each keeps 10,000 rows of history. Once the app is quiet, it reads:
+**The build.** After the motions, with the window's 20 tabs, the run makes the window 80 columns wide, and has each tab's shell print a build's log of 10,100 colored lines, so each keeps 10,000 rows of history. Once the app is quiet, it reads:
 - **Memory:** the physical footprint of the app and of its server, the number Activity Monitor shows as Memory. A slower Mac doesn't change it, so memory over its bar fails the run on any Mac, as a moment that didn't happen does.
 - **Idle:** the processor time the app uses over 5 s with nothing changing, and how often its main thread wakes, counted once the main thread has slept through a quarter second. The app rests twice, first as the last tab left it, whose cursor blinks only while the app is active, then with nothing taking typing.
 - **Streaming:** the processor time the app spends each second while one tab streams the log at about 1,000 lines a second, shown and then hidden behind another tab.
@@ -43,6 +44,8 @@ The app plays the run in process. It presses, drags and clicks the strip with ev
 - **Awake:** the main thread's wall time, which does count them.
 - **Other:** the processor time of the app's other threads, such as its clients' readers.
 - **Missed:** frames the display showed twice because the main thread was still busy.
+
+Each motion's report also holds its **first frame**, the work of the frame that carries each play's change, such as a new tab's views, as the median over its plays. It judges a change to what a motion builds better than the worst frame of all.
 
 A motion meets the bar when its worst frame's work is under 8.3 ms and it misses no frame. The reference Mac's display runs at 60 Hz, so 120 Hz itself is confirmed on a ProMotion display before each release. Each motion is a signpost interval in Instruments' Points of Interest, and the app prints each motion's wall-clock start, so a profile or a screen recording finds its frames. The report lands in `.build/benchmarks/app.json`, with the commit, the machine and the load average before and after.
 
