@@ -30,7 +30,7 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 - Benchmark reports stay out of the repository. Runs write them under `.build/benchmarks`, with the revision they measured, and [Measuring Mutation](Benchmarks/README.md) keeps only today's summary numbers.
 - Dogfood a change to what the app draws, how it lays out, how it moves or how it takes input before you ask for review. Run the built app and do what a person would with it, in a shell, Vim and Codex, in Dark and Light, with Reduce Transparency and Reduce Motion. Attach screenshots or a short recording, and say what you tried and what you couldn't check.
 - Commit messages use the imperative mood and end with the Copilot trailers.
-- Release notes say what people using Mutation will notice: the key new features under a `## Features` heading, then the fixes under `## Bug Fixes`, each in a line or two. The app's panel shows them as written, and draws only headings, paragraphs, bold, bullets, inline code and links. Notes leave out installation, testing, implementation details and anything not yet checked.
+- Release notes say what people using Mutation will notice: the key new features under a `## New Features` heading, then the fixes under `## Bug Fixes`, each in a line or two. The app's panel shows them as written, and draws only headings, paragraphs, bold, bullets, inline code and links. Notes leave out installation, testing, implementation details and anything not yet checked.
 
 ## Testing
 

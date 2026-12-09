@@ -278,7 +278,7 @@ def throwaway_identity(work):
 
 
 # The fake release's notes, as Mutation's are written: its features, then its bug fixes.
-RELEASE_NOTES = """## Features
+RELEASE_NOTES = """## New Features
 
 - Release notes open in a panel of glass from the notification, from **Restart to Update…** and from the palette.
 - What's New shows the running version's notes, which come from its release on GitHub.

@@ -32,7 +32,7 @@ import Testing
 
     @Test func theNotesReadAsHeadingsParagraphsAndBullets() {
         let notes = """
-            **Features**
+            **New Features**
 
             - A panel of glass with `the notes`, as [Safari](https://apple.com/safari) has.
             - What's New shows them too.
@@ -45,7 +45,7 @@ import Testing
         let blocks = ReleaseNotes.blocks(of: notes)
         #expect(blocks.map(\.kind) == [.heading, .bullet, .bullet, .heading, .paragraph])
         #expect(blocks.map { String($0.text.characters) } == [
-            "Features", "A panel of glass with the notes, as Safari has.", "What's New shows them too.", "Bug Fixes",
+            "New Features", "A panel of glass with the notes, as Safari has.", "What's New shows them too.", "Bug Fixes",
             "A paragraph with emphasis, and Restart keeps every terminal running.",
         ])
         let code = blocks[1].text.runs.first { $0.inlinePresentationIntent?.contains(.code) == true }
