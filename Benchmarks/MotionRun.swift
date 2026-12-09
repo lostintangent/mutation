@@ -416,20 +416,6 @@ import os
             }
             await rest(1.5)
             await round {
-                // New Tab and Reopen go first, since each close keeps its terminal for ⇧⌘T for 30 s, and the build
-                // reads the app's memory once those have gone.
-                for _ in 0..<4 {
-                    await self.play("New Tab at 20") { self.newTab() }
-                    self.workspace.close(in: window)
-                    await self.rest(0.5)
-                    await self.play("Reopen at 20") {
-                        let count = window.tabs.count
-                        self.workspace.reopen(in: window)
-                        return window.tabs.count == count + 1
-                    }
-                    self.workspace.close(in: window)
-                    await self.rest(0.5)
-                }
                 // The first and last of the tabs clear of the row's faded ends, as Select picks.
                 for _ in 0..<3 {
                     let clear = self.strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
@@ -467,6 +453,26 @@ import os
             }
 
             stopwatch.stop()
+            var build: Build?
+            if let folder = self.build { build = await play(build: folder) }
+            // New Tab and Reopen at 20 come after the build has read the app's memory, since each closes the tab it
+            // opened, and a hosted Mac's window server keeps a closed tab's last surface for 37 to 95 s.
+            stopwatch.start(on: nsWindow)
+            await round {
+                for _ in 0..<4 {
+                    await self.play("New Tab at 20") { self.newTab() }
+                    self.workspace.close(in: window)
+                    await self.rest(0.5)
+                    await self.play("Reopen at 20") {
+                        let count = window.tabs.count
+                        self.workspace.reopen(in: window)
+                        return window.tabs.count == count + 1
+                    }
+                    self.workspace.close(in: window)
+                    await self.rest(0.5)
+                }
+            }
+            stopwatch.stop()
             MotionCheck.finish()
             var names: [String] = []
             for moment in moments where !names.contains(moment.name) { names.append(moment.name) }
@@ -479,8 +485,6 @@ import os
                               firstFrame: firsts.isEmpty ? 0 : firsts[firsts.count / 2] * 1e3,
                               awake: Spread(frames.map(\.awake)), otherThreads: Spread(frames.map(\.otherThreads)))
             }
-            var build: Build?
-            if let folder = self.build { build = await play(build: folder) }
             return Report(frameInterval: stopwatch.interval * 1e3, moments: merged, build: build, failures: failures)
         }
 
@@ -1050,13 +1054,21 @@ import os
         private var waiters: [CheckedContinuation<Void, Never>] = []
         private(set) var interval: Double = 0
 
+        /// Whether the run loop observer that counts the main thread's wakes is in place, which it stays once added.
+        private var observing = false
+
+        /// Starts the display frames, and counting the main thread's wakes the first time.
         func start(on window: NSWindow) {
-            let observer = CFRunLoopObserverCreateWithHandler(
-                nil, CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue, true, 0
-            ) { [weak self] _, activity in
-                MainActor.assumeIsolated { self?.observe(activity) }
+            if !observing {
+                observing = true
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    nil, CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue, true, 0
+                ) { [weak self] _, activity in
+                    MainActor.assumeIsolated { self?.observe(activity) }
+                }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+                awake = (CACurrentMediaTime(), Self.used())
             }
-            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
             // A frame is noted as AppKit draws it, once it has laid out what the frame's tick changed and before it
             // commits. An input later in the tick's pass shows only in a later commit, however soon the pass rests.
             let marker = Marker(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -1068,7 +1080,6 @@ import os
             }
             window.contentView!.addSubview(marker)
             self.marker = marker
-            awake = (CACurrentMediaTime(), Self.used())
             let link = window.contentView!.displayLink(target: self, selector: #selector(tick(_:)))
             link.add(to: .main, forMode: .common)
             self.link = link
