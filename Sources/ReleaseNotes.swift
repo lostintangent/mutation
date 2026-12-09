@@ -16,10 +16,8 @@ import SwiftUI
     /// One block of the notes, as the panel draws it.
     struct Block {
         enum Kind {
-            /// The opening sentence, the notes' first paragraph that isn't a heading, which tells their story.
-            case lead
             case paragraph
-            /// A Markdown heading, or a paragraph that's all bold, such as **Fixes**.
+            /// A Markdown heading, or a paragraph that's all bold, such as **Bug Fixes**.
             case heading
             case bullet
         }
@@ -133,8 +131,8 @@ import SwiftUI
 
     // MARK: Rules
 
-    /// A release's Markdown in the blocks the panel draws, by the system's Markdown parser. The notes' first paragraph
-    /// that isn't a heading is their lead, unless a list comes first. An image or a table shows only its text.
+    /// A release's Markdown in the blocks the panel draws, by the system's Markdown parser. An image or a table shows
+    /// only its text.
     static func blocks(of notes: String) -> [Block] {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full,
                                                               failurePolicy: .returnPartiallyParsedIfPossible)
@@ -156,9 +154,6 @@ import SwiftUI
                 .paragraph
             }
             blocks.append(Block(kind: kind, text: text))
-        }
-        if let first = blocks.firstIndex(where: { $0.kind != .heading }), blocks[first].kind == .paragraph {
-            blocks[first].kind = .lead
         }
         return blocks
     }
@@ -419,19 +414,19 @@ private struct NotesView: View {
         }
     }
 
-    /// 14 pt after the lead and after a list, 8 pt before a list, 6 pt between its bullets and 10 pt between paragraphs.
+    /// 14 pt after a list, 8 pt before a list, 6 pt between its bullets and 10 pt between paragraphs.
     private static func space(between above: ReleaseNotes.Block.Kind, and below: ReleaseNotes.Block.Kind) -> CGFloat {
         switch (above, below) {
         case (.bullet, .bullet): 6
-        case (.lead, _), (.bullet, _): 14
+        case (.bullet, _): 14
         case (_, .bullet): 8
         default: 10
         }
     }
 }
 
-/// A block in its type: the lead in 15 pt, the rest in 13 pt, and headings in 13 pt semibold. Bold is semibold, code is
-/// the terminal's font at 12 pt on a fill of the label color, and links are the accent color.
+/// A block in its type, in 13 pt with headings semibold. Bold is semibold, code is the terminal's font at 12 pt on a
+/// fill of the label color, and links are the accent color.
 private struct BlockView: View {
     let block: ReleaseNotes.Block
     /// The terminal's font at 12 pt.
@@ -446,8 +441,6 @@ private struct BlockView: View {
             }
         case .heading:
             Text(styled(size: 13, weight: .semibold)).accessibilityAddTraits(.isHeader)
-        case .lead:
-            Text(styled(size: 15))
         case .paragraph:
             Text(styled(size: 13))
         }

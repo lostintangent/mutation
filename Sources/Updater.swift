@@ -156,7 +156,7 @@ import Security
             if let staged, staged != app { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
             staged = app
             ready = release
-            Notifications.shared.announce(update: Self.name(release.version), opening: Self.opening(of: release.notes))
+            Notifications.shared.announce(update: Self.name(release.version))
         }
         downloading = (release.version, task)
     }
@@ -189,13 +189,6 @@ import Security
     /// its tag.
     static func feed(of version: String, beside latest: URL = feed) -> URL {
         latest.deletingLastPathComponent().appending(path: "tags/v\(version)")
-    }
-
-    /// The sentence a release's notes open with, their lead, as plain text, or nil when the notes open with a list or
-    /// say nothing.
-    static func opening(of notes: String) -> String? {
-        ReleaseNotes.blocks(of: notes).first { $0.kind == .lead }
-            .map { String($0.text.characters).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     }
 
     /// Whether one version comes after another, part by part, so 0.14.0 follows 0.13.2 and 0.10 follows 0.9.

@@ -277,18 +277,16 @@ def throwaway_identity(work):
         subprocess.run(["security", "delete-keychain", keychain], capture_output=True)
 
 
-# The fake release's notes, as Mutation's are written: an opening sentence, then what's new and what's fixed.
-RELEASE_NOTES = """Updates now say what's in them, and Restart keeps every terminal running.
-
-**New**
+# The fake release's notes, as Mutation's are written: its features, then its bug fixes.
+RELEASE_NOTES = """## Features
 
 - Release notes open in a panel of glass from the notification, from **Restart to Update…** and from the palette.
 - What's New shows the running version's notes, which come from its release on GitHub.
 - Notes draw their headings, bullets, `inline code` and [links](https://github.com/lostintangent/mutation).
 
-**Fixes**
+## Bug Fixes
 
-- The notification says what's in an update rather than the same line for every version.
+- Restart on the notification restarts into the new version, as Restart in the notes does.
 - A long list of fixes scrolls between the header and the buttons, which stay where they are.
 - The arrow keys, Space and Page Up and Down scroll the notes, as they scroll any page.
 - Esc and ⌘W close the notes and leave the tab beneath them as it was.

@@ -83,15 +83,15 @@ import UserNotifications
         workspace?.tab(of: split)?.title
     }
 
-    /// Says an update is ready, once for each version, with its notes' opening sentence and a Restart button.
-    func announce(update version: String, opening: String?) {
+    /// Says an update is ready, once for each version, with a Restart button.
+    func announce(update version: String) {
         guard UserDefaults.standard.string(forKey: Self.announced) != version else { return }
         UserDefaults.standard.set(version, forKey: Self.announced)
         perform { center in
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
             let content = UNMutableNotificationContent()
             content.title = "Mutation \(version) is ready"
-            content.body = opening ?? "It installs when you quit, and every terminal keeps running."
+            content.body = "It installs when you quit, and every terminal keeps running."
             content.categoryIdentifier = Self.update
             try? await center.add(UNNotificationRequest(identifier: Self.update, content: content, trigger: nil))
         }

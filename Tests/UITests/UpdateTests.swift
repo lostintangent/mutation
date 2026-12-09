@@ -23,12 +23,12 @@ final class UpdateTests: AppTestCase {
 
         // The update downloads in the background, and the Mutation menu offers it, with its notes first.
         let name = version.hasSuffix(".0") ? String(version.dropLast(2)) : version
-        let lead = "Updates now say what's in them, and Restart keeps every terminal running."
+        let shown = "What's New shows the running version's notes, which come from its release on GitHub."
         XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 90), "The update should be ready. \(app.debugDescription)")
         save("update-ready", of: XCUIScreen.main)
         app.menuItems["Restart to Update…"].click()
         XCTAssertTrue(app.staticTexts["Mutation \(name) is ready"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.staticTexts[lead].exists, "The notes should open with their lead. \(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts[shown].exists, "The notes should show. \(app.debugDescription)")
         save("update-notes", of: XCUIScreen.main)
         // Notes longer than the panel scroll with Page Down.
         let last = app.staticTexts["The last fix, which shows once the notes scroll."]
@@ -45,7 +45,7 @@ final class UpdateTests: AppTestCase {
         for (index, (closing, close)) in closings.enumerated() {
             if index > 0 { try openNotes() }
             close()
-            XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "\(closing) should close the notes.")
+            XCTAssertTrue(app.staticTexts[shown].waitForNonExistence(timeout: 5), "\(closing) should close the notes.")
             XCTAssertTrue(app.textViews.firstMatch.exists, "\(closing) should leave the terminal beneath.")
         }
         try openNotes()
@@ -69,10 +69,10 @@ final class UpdateTests: AppTestCase {
         app.menuBars.menuBarItems["Help"].click()
         app.menuItems["What's New"].click()
         XCTAssertTrue(app.staticTexts["What's new in Mutation \(name)"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.staticTexts[lead].waitForExistence(timeout: 20), "What's New should show the notes. \(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts[shown].waitForExistence(timeout: 20), "What's New should show the notes. \(app.debugDescription)")
         save("update-whats-new", of: XCUIScreen.main)
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.staticTexts[lead].waitForNonExistence(timeout: 5), "Return should press Done.")
+        XCTAssertTrue(app.staticTexts[shown].waitForNonExistence(timeout: 5), "Return should press Done.")
 
         // The new version is the latest, and Check for Updates says so.
         XCTAssertTrue(menu(offers: "Check for Updates…", timeout: 10), app.debugDescription)

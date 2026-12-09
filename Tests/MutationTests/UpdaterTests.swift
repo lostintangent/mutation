@@ -5,7 +5,7 @@ import Testing
 
 @MainActor struct UpdaterTests {
     @Test func theLatestReleaseOffersItsAppAndNotes() throws {
-        func feed(body: String = #""Mutation 0.14 says what's in an update.\r\n\r\n**Fixes**""#, app: String = "Mutation.zip") -> Data {
+        func feed(body: String = #""Mutation 0.14 says what's in an update.\r\n\r\n## Bug Fixes""#, app: String = "Mutation.zip") -> Data {
             Data("""
                 {"tag_name": "v0.14.0", "html_url": "https://github.com/lostintangent/mutation/releases/tag/v0.14.0",
                  "body": \(body), "published_at": "2026-12-07T20:30:00Z",
@@ -17,7 +17,7 @@ import Testing
         #expect(release.version == "0.14.0")
         #expect(release.app == URL(string: "https://example.com/Mutation.zip"))
         #expect(release.page.absoluteString.hasSuffix("/releases/tag/v0.14.0"))
-        #expect(release.notes == "Mutation 0.14 says what's in an update.\r\n\r\n**Fixes**")
+        #expect(release.notes == "Mutation 0.14 says what's in an update.\r\n\r\n## Bug Fixes")
         #expect(release.released == Date(timeIntervalSince1970: 1_796_675_400))
         #expect(try #require(Updater.release(from: feed(body: "null"))).notes == "", "A release may have no notes.")
         #expect(Updater.release(from: feed(app: "Mutation.pkg")) == nil, "A release without the app's zip has nothing to install.")
@@ -30,49 +30,27 @@ import Testing
             == URL(string: "http://127.0.0.1:8080/tags/v0.13.0"))
     }
 
-    @Test func anUpdatesNotificationTellsItsStoryInTheNotesOpeningSentence() {
+    @Test func theNotesReadAsHeadingsParagraphsAndBullets() {
         let notes = """
-            Updates now say what's in them, and **Restart to Update** keeps
-            every `vim` running, as [Safari](https://apple.com/safari) does.
-
-            **Fixes**
-
-            - One fix.
-            """
-        #expect(Updater.opening(of: notes)
-            == "Updates now say what's in them, and Restart to Update keeps every vim running, as Safari does.")
-        #expect(Updater.opening(of: "## What's new\r\n\r\nIt opens after a heading.\r\n\r\n- A fix.") == "It opens after a heading.")
-        #expect(Updater.opening(of: "Version 0.14.1 fixes one thing. Then another.") == "Version 0.14.1 fixes one thing. Then another.")
-        #expect(Updater.opening(of: "- Only a list.\n- Of fixes.") == nil, "Notes without an opening sentence have none.")
-        #expect(Updater.opening(of: "") == nil && Updater.opening(of: "  \n\n ") == nil)
-    }
-
-    @Test func theNotesReadAsALeadThenHeadingsParagraphsAndBullets() {
-        let notes = """
-            Updates say what's in them, and **Restart** keeps
-            every terminal running.
-
-            **New**
+            **Features**
 
             - A panel of glass with `the notes`, as [Safari](https://apple.com/safari) has.
             - What's New shows them too.
 
-            ## Fixes
+            ## Bug Fixes
 
-            A paragraph with *emphasis*.
+            A paragraph with *emphasis*, and **Restart** keeps
+            every terminal running.
             """
         let blocks = ReleaseNotes.blocks(of: notes)
-        #expect(blocks.map(\.kind) == [.lead, .heading, .bullet, .bullet, .heading, .paragraph])
+        #expect(blocks.map(\.kind) == [.heading, .bullet, .bullet, .heading, .paragraph])
         #expect(blocks.map { String($0.text.characters) } == [
-            "Updates say what's in them, and Restart keeps every terminal running.", "New",
-            "A panel of glass with the notes, as Safari has.", "What's New shows them too.", "Fixes",
-            "A paragraph with emphasis.",
+            "Features", "A panel of glass with the notes, as Safari has.", "What's New shows them too.", "Bug Fixes",
+            "A paragraph with emphasis, and Restart keeps every terminal running.",
         ])
-        let code = blocks[2].text.runs.first { $0.inlinePresentationIntent?.contains(.code) == true }
-        #expect(code.map { String(blocks[2].text[$0.range].characters) } == "the notes")
-        #expect(blocks[2].text.runs.contains { $0.link == URL(string: "https://apple.com/safari") })
-        #expect(ReleaseNotes.blocks(of: "- A list first.\n\nThen a paragraph.").map(\.kind) == [.bullet, .paragraph],
-                "Notes that open with a list have no lead.")
+        let code = blocks[1].text.runs.first { $0.inlinePresentationIntent?.contains(.code) == true }
+        #expect(code.map { String(blocks[1].text[$0.range].characters) } == "the notes")
+        #expect(blocks[1].text.runs.contains { $0.link == URL(string: "https://apple.com/safari") })
     }
 
     @Test func versionsCompareByEachPartAsANumber() {
