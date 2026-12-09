@@ -144,14 +144,23 @@ import SwiftUI
 
     /// Grows the small window into a window of `size`, as `windowFrame(_:)` places it, in 0.4 s with 0.10 bounce, as
     /// the chip settles into its first tab, then calls `then` with the window's frame, where the window takes its
-    /// place. With Reduce Motion the window fades in at once.
+    /// place. With Reduce Motion `then` opens the window at once and the small window and chip fade out over 0.15 s
+    /// as it fades in.
     func open(_ size: CGSize, then: @escaping @MainActor (CGRect) -> Void) {
         let frame = windowFrame(size)
-        guard isShown, !Motion.reducesMotion else {
-            hide()
-            return then(frame)
-        }
+        guard isShown else { return then(frame) }
         let current = pickUps
+        guard !Motion.reducesMotion else {
+            finish()
+            then(frame)
+            withAnimation(.easeOut(duration: 0.15)) {
+                state.opacity = 0
+                state.showsWindow = false
+            } completion: { [weak self] in
+                if self?.pickUps == current { self?.hide() }
+            }
+            return
+        }
         self.then = { then(frame) }
         let chip = state.chip.size
         let tab = CGRect(x: frame.minX + StripMotion.tabsX, y: frame.maxY - StripMotion.tabsY - chip.height,
