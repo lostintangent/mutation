@@ -144,6 +144,12 @@ import Thrush
         monitor = NSEvent.addLocalMonitorForEvents(matching: input) { [weak self] event in
             let handled = MainActor.assumeIsolated {
                 Self.lastInput = event.timestamp
+                // A key a menu could take finds the menus showing what changed: they update now, and the key comes
+                // back a moment later, once SwiftUI has rebuilt them.
+                if event.type == .keyDown, event.modifierFlags.contains(.command), Workspace.shared.updateMenus() {
+                    DispatchQueue.main.async { NSApp.postEvent(event, atStart: true) }
+                    return true
+                }
                 // A press, a keystroke or a scroll anywhere takes the title card away at once.
                 self?.strip.dismissCard()
                 guard let self, event.window === self.window else { return false }
@@ -580,6 +586,14 @@ import Thrush
             max(start, lastInput, FrameClock.lastFrame) + 1 - ProcessInfo.processInfo.systemUptime
         }
         after(max(wait(), 0.3)) { wait() > 0 ? whenQuiet(since: start, action) : action() }
+    }
+
+    /// Runs an action once no motion has stepped for a few frames, so work a motion's change needs, but not in its
+    /// frames, lands once it settles.
+    static func whenStill(_ action: @escaping @MainActor () -> Void) {
+        after(0.1) {
+            ProcessInfo.processInfo.systemUptime - FrameClock.lastFrame < 0.05 ? whenStill(action) : action()
+        }
     }
 
     /// Runs an action after a time in the run loop's default mode, which a drag holds off.
