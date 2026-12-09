@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run one of Mutation's UI tests, driving this Mac's pointer and keyboard. A test is named for its file in
 Tests/UITests, so WorkspaceTests.swift is `workspace`. It drives a copy of the app against a thrush-server and a local
-page of its own, on the Mac a person has, with Reduce Transparency and Reduce Motion off, or Reduce Transparency on
-with --reduce-transparency, and with --appearance in Dark or Light, and this Mac goes back after. Its captures and logs
-land in .build/ui/TEST."""
+page of its own, on the Mac a person has, with Reduce Transparency and Reduce Motion off, or either on with
+--reduce-transparency or --reduce-motion, and with --appearance in Dark or Light, and this Mac goes back after. Its
+captures and logs land in .build/ui/TEST."""
 import argparse
 from contextlib import ExitStack, contextmanager
 import functools
@@ -389,10 +389,10 @@ def read_default(domain, key):
 
 
 @contextmanager
-def persons_mac(appearance, reduces_transparency=False):
+def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
     """Gives a test the Mac a person has, then puts this one back as it was. The hosted image turns on Reduce
     Transparency and Reduce Motion, which take the app's glass and motion away, so both go off, unless
-    `reduces_transparency` asks for a person who keeps Reduce Transparency on. It also leaves the
+    `reduces_transparency` or `reduces_motion` asks for a person who keeps that one on. It also leaves the
     desktop solid black, which gives glass nothing to show, so a black desktop gets one of macOS's own pictures.
     `appearance` puts the Mac in Dark or Light, since the apps follow the system. Each prints what it reads back, and
     the desktop the picture it sets, so the log shows the Mac the test saw."""
@@ -402,7 +402,7 @@ def persons_mac(appearance, reduces_transparency=False):
     desktop = system_events("get picture of desktop 1")
     try:
         for key in reductions:
-            on = reduces_transparency and key == "reduceTransparency"
+            on = {"reduceTransparency": reduces_transparency, "reduceMotion": reduces_motion}[key]
             subprocess.run(["defaults", "write", access, key, "-bool", str(on).lower()], check=False)
             print(f"{key}: {read_default(access, key)}", flush=True)
         if desktop == BLACK:
@@ -431,6 +431,8 @@ def main():
     parser.add_argument("--appearance", choices=("dark", "light"), help="Put this Mac in Dark or Light for the test.")
     parser.add_argument("--reduce-transparency", action="store_true",
                         help="Keep Reduce Transparency on for the test, as some people do.")
+    parser.add_argument("--reduce-motion", action="store_true",
+                        help="Keep Reduce Motion on for the test, as some people do.")
     args = parser.parse_args()
     if args.test not in TESTS and not (args.test is None and args.build_only):
         parser.error(f"Choose one of {', '.join(TESTS)}.")
@@ -469,7 +471,7 @@ def main():
             update = stack.enter_context(feed(bundle, work, signing)) if updates else {}
             configure(plan, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
             failures = []
-            with persons_mac(args.appearance, args.reduce_transparency):
+            with persons_mac(args.appearance, args.reduce_transparency, args.reduce_motion):
                 # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
                 # test before it left open.
                 for test in re.findall(r"^    func (test\w+)\(", source.read_text(), re.M):
