@@ -240,9 +240,10 @@ struct LocationRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(1)
-            // The secondary label color reads under 3:1 on the glass, so the detail takes more of the label's.
+            // The secondary label color reads under 3:1 on the glass, so the detail takes more of the label's, and all of
+            // it on the highlighted row's fill.
             Text(location.isFolder ? "New terminal here" : location.title ?? "")
-                .foregroundStyle(Color(nsColor: .labelColor).opacity(0.72))
+                .foregroundStyle(Color(nsColor: .labelColor).opacity(showsButtons ? 1 : 0.72))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if showsButtons, !isFavorite, workspace.recents.contains(where: { $0.url == location.url }) {

@@ -346,7 +346,9 @@ struct TabLabel: View {
         Text(tab.shownTitle)
             .font(.system(size: 13, weight: isSelected ? .medium : .regular))
             .lineLimit(1)
-            .foregroundStyle(isSelected ? .primary : .secondary)
+            // The secondary label color reads under 4.5:1 on the strip's glass, so a tab that isn't selected takes more
+            // of the label's.
+            .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color(nsColor: .labelColor).opacity(0.72)))
             // What the title card says under the title is the tab's help.
             .accessibilityHint(Text(verbatim: TitleCard.place(of: tab.focused.location) ?? ""))
     }

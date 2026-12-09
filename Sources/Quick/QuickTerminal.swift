@@ -517,9 +517,12 @@ private final class Sheet: NSPanel {
         }
     }
 
-    /// The window under the sheet's that draws its shadow, which reaches up under the menu bar with it.
+    /// The window under the sheet's that draws its shadow, which reaches up under the menu bar with it. It only draws,
+    /// so accessibility finds nothing in it, as the pointer doesn't.
     private final class ShadowWindow: NSWindow {
         override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+        override func isAccessibilityElement() -> Bool { false }
+        override func accessibilityHitTest(_ point: NSPoint) -> Any? { nil }
     }
 
     /// The room above the sheet, where a click is a click outside it and sends it away.

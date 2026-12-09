@@ -78,6 +78,8 @@ struct SettingsList: View {
                         }
                         .accessibility(of: setting)
                         .accessibilityAddTraits(.isButton)
+                        // The row reads as one element, so it takes the click's action itself.
+                        .accessibilityAction { act(setting) }
                 }
             }
         }
