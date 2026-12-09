@@ -544,8 +544,8 @@ An update never interrupts. The app looks at Mutation's releases when it opens a
 | --- | --- |
 | An update is ready | Check for Updates in the Mutation menu becomes Restart to Update…, and the palette lists it. One notification, the system's, says "Mutation 0.14 is ready" and "It installs when you quit, and every terminal keeps running.", with a Restart button. It's sent once for a version. |
 | A click on the notification, Restart to Update… or its row in the palette | The update's release notes open over the front window, with Later and Restart |
-| Restart, in the notes or on the notification | The app quits and opens again as the new version, with every window, tab and split where it was and every terminal still running. It never asks about running programs, as Quit doesn't. |
-| Check for Updates | The system's alert says what it found: "Mutation is up to date", with the version, or that a newer one is downloading and installs when you quit |
+| Check for Updates | A newer release's notes open at once, as above, while it downloads in the background, and it sends no notification. Otherwise the system's alert says "Mutation is up to date", with the version, or why it couldn't look. |
+| Restart, in the notes or on the notification | The app quits and opens again as the new version, with every window, tab and split where it was and every terminal still running. It never asks about running programs, as Quit doesn't. Before the update has downloaded, the system's small spinner takes Restart's title until it has, then it restarts. |
 | What's New, in the Help menu | The running version's release notes, with Done |
 
 **The release notes are a page you read, so they're a panel of the palette's glass.** The close and paste sheets are the system's alert because each asks a question before something happens, and an alert's narrow column holds a sentence or two. Notes are headings, bullets and code, and they read best at a page's width.

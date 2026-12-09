@@ -300,10 +300,13 @@ RELEASE_NOTES = """## New Features
 
 @contextmanager
 def feed(bundle, work, signing):
-    """Serves a feed whose latest release is the app tests' copy a version later, signed as the copy is. Yields the
-    release's version for the test, and the default that points the copy at the feed."""
+    """Serves a feed whose latest release is the app tests' copy a version later, signed as the copy is. Its first answer,
+    to the look the app takes as it opens, lists the copy's own version, as before a release is out, so the test's
+    Check for Updates is what finds the new one. Yields the release's version for the test, and the default that points
+    the copy at the feed."""
     info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
-    major, minor = (info["CFBundleShortVersionString"].split(".") + ["0"])[:2]
+    running = info["CFBundleShortVersionString"]
+    major, minor = (running.split(".") + ["0"])[:2]
     version = f"{major}.{int(minor) + 1}.0"
     site = work / "feed"
     newer = site / "Mutation.app"
@@ -315,16 +318,27 @@ def feed(bundle, work, signing):
     subprocess.run(["ditto", "-c", "-k", "--keepParent", newer, site / "Mutation.zip"], check=True)
     shutil.rmtree(newer)
 
+    listed = threading.Event()
+
     class Files(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
+        def do_GET(self):
+            if self.path == "/latest.json" and not listed.is_set():
+                listed.set()
+                self.path = "/running.json"
+            super().do_GET()
+
     with LoopbackServer(("127.0.0.1", 0), functools.partial(Files, directory=site)) as server:
         address = f"http://127.0.0.1:{server.server_port}"
-        release = json.dumps({"tag_name": f"v{version}", "html_url": f"{address}/notes", "body": RELEASE_NOTES,
-            "published_at": "2026-12-07T20:30:00Z",
-            "assets": [{"name": "Mutation.zip", "browser_download_url": f"{address}/Mutation.zip"}]})
+        def listing(tag):
+            return json.dumps({"tag_name": f"v{tag}", "html_url": f"{address}/notes", "body": RELEASE_NOTES,
+                "published_at": "2026-12-07T20:30:00Z",
+                "assets": [{"name": "Mutation.zip", "browser_download_url": f"{address}/Mutation.zip"}]})
+        release = listing(version)
         (site / "latest.json").write_text(release)
+        (site / "running.json").write_text(listing(running))
         # What's New in the new version asks for its release by its tag, beside the latest.
         (site / "tags").mkdir()
         (site / "tags" / f"v{version}").write_text(release)

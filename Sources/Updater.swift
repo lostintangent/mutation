@@ -3,7 +3,7 @@ import Security
 
 /// Keeps Mutation up to date from Mutation's releases on GitHub. It looks when the app opens and once a day,
 /// downloads a newer app in the background and puts it in this one's place as the app quits, so the next launch is the
-/// new version. Nothing asks and no window opens.
+/// new version. Nothing asks, and no window opens unless Check for Updates finds one.
 ///
 /// It installs only an app that satisfies this one's designated requirement, so a release can't be swapped for an app
 /// someone else signed. A build signed ad hoc, as a developer's is, requires its own hash, so it never updates itself.
@@ -28,6 +28,10 @@ import Security
     @ObservationIgnored private var downloading: (version: String, task: Task<Void, Never>)?
     /// Whether the app opens again once it has quit and installed the update.
     @ObservationIgnored private var relaunches = false
+    /// The version whose notes Check for Updates opened, which needs no notification once it's ready.
+    @ObservationIgnored private var shown: String?
+    /// Whether Restart is waiting for the update to download.
+    private(set) var restarting = false
 
     /// The running version, such as 0.14.0.
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -63,37 +67,50 @@ import Security
         }
     }
 
-    /// Check for Updates: the system's alert says whether Mutation is up to date, or that a newer one is downloading.
-    /// It's AppKit's alert rather than SwiftUI's, because the menu item answers with no window open too, and SwiftUI's
-    /// alert needs a view in a window to hang from.
+    /// Check for Updates: a newer release's notes open at once, with Later and Restart, while it downloads. Otherwise
+    /// the system's alert says Mutation is up to date, or why it couldn't look.
     func checkNow() {
         Task {
-            let alert = NSAlert()
             if let obstacle = Self.obstacle {
-                alert.messageText = "This copy of Mutation doesn't update itself"
-                alert.informativeText = obstacle
-            } else {
-                do {
-                    if let release = try await check() {
-                        alert.messageText = "Mutation \(Self.name(release.version)) is downloading"
-                        alert.informativeText = "It installs when you quit."
-                    } else {
-                        alert.messageText = "Mutation is up to date"
-                        alert.informativeText = "Version \(Self.name(Self.version))"
-                    }
-                } catch {
-                    alert.messageText = "Mutation couldn't check for updates"
-                    alert.informativeText = error.localizedDescription
-                }
+                return Self.alert("This copy of Mutation doesn't update itself", obstacle)
             }
-            alert.runModal()
+            do {
+                if let release = try await check() {
+                    shown = release.version
+                    ReleaseNotes.shared.showUpdate(release)
+                } else {
+                    Self.alert("Mutation is up to date", "Version \(Self.name(Self.version))")
+                }
+            } catch {
+                Self.alert("Mutation couldn't check for updates", error.localizedDescription)
+            }
         }
     }
 
-    /// Restart to Update: quits as Quit does, keeping every terminal, and opens again as the new version.
+    /// Restart to Update: quits as Quit does, keeping every terminal, and opens again as the new version. An update
+    /// still downloading, as one Check for Updates just found may be, restarts once it's in.
     func restart() {
-        relaunches = true
-        NSApp.terminate(nil)
+        guard !restarting else { return }
+        restarting = true
+        Task {
+            await downloading?.task.value
+            restarting = false
+            guard ready != nil else {
+                ReleaseNotes.shared.close()
+                return Self.alert("Mutation couldn't download its update", "Check for Updates tries again.")
+            }
+            relaunches = true
+            NSApp.terminate(nil)
+        }
+    }
+
+    /// The system's alert, which is AppKit's rather than SwiftUI's, because the menu answers with no window open too,
+    /// and SwiftUI's alert needs a view in a window to hang from.
+    private static func alert(_ message: String, _ information: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = information
+        alert.runModal()
     }
 
     /// Puts the downloaded app in this one's place as the app quits, and after Restart to Update opens it once this
@@ -156,7 +173,7 @@ import Security
             if let staged, staged != app { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
             staged = app
             ready = release
-            Notifications.shared.announce(update: Self.name(release.version))
+            if shown != release.version { Notifications.shared.announce(update: Self.name(release.version)) }
         }
         downloading = (release.version, task)
     }

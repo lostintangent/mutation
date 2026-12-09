@@ -2,12 +2,12 @@ import AppKit
 import XCTest
 
 /// Updates Mutation from a feed the runner serves, whose latest release is this app a version later, both signed by one
-/// throwaway identity. The update downloads in the background, and the Mutation menu offers Restart to Update…, which
-/// opens its release notes with Later and Restart. They scroll with Page Down, and Esc, ⌘W and Later close them without
-/// touching the tab beneath. Restart quits the app, which takes the new version's place and opens again, with its
-/// terminal still running on the server the older app left. Then What's New shows the new version's
-/// notes, and Check for Updates says it's up to date. The app runs its own server here, as it does for a person, rather
-/// than the runner's.
+/// throwaway identity. The feed lists no update as the app opens, so Check for Updates finds it and opens its release
+/// notes at once, with Later and Restart. They scroll with Page Down, and Esc, ⌘W and Later close them without touching
+/// the tab beneath. Once the update has downloaded, the Mutation menu offers Restart to Update…, which opens the notes
+/// again. Restart quits the app, which takes the new version's place and opens again, with its terminal still running
+/// on the server the older app left. Then What's New shows the new version's notes, and Check for Updates says it's up
+/// to date. The app runs its own server here, as it does for a person, rather than the runner's.
 final class UpdateTests: AppTestCase {
     func testRestartToUpdateKeepsTheTerminalRunning() throws {
         let env = ProcessInfo.processInfo.environment
@@ -21,13 +21,12 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
         let shell = try process(after: "before")
 
-        // The update downloads in the background, and the Mutation menu offers it, with its notes first.
+        // Check for Updates finds the update and opens its notes at once.
         let name = version.hasSuffix(".0") ? String(version.dropLast(2)) : version
         let shown = "What's New shows the running version's notes, which come from its release on GitHub."
-        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 90), "The update should be ready. \(app.debugDescription)")
-        save("update-ready", of: XCUIScreen.main)
-        app.menuItems["Restart to Update…"].click()
-        XCTAssertTrue(app.staticTexts["Mutation \(name) is ready"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(menu(offers: "Check for Updates…", timeout: 10), app.debugDescription)
+        app.menuItems["Check for Updates…"].click()
+        XCTAssertTrue(app.staticTexts["Mutation \(name) is ready"].waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.staticTexts[shown].exists, "The notes should show. \(app.debugDescription)")
         save("update-notes", of: XCUIScreen.main)
         // Notes longer than the panel scroll with Page Down.
@@ -43,12 +42,12 @@ final class UpdateTests: AppTestCase {
             ("Later", { self.app.buttons["Later"].firstMatch.click() }),
         ]
         for (index, (closing, close)) in closings.enumerated() {
-            if index > 0 { try openNotes() }
+            if index > 0 { try openNotes(timeout: index == 1 ? 90 : 10) }
             close()
             XCTAssertTrue(app.staticTexts[shown].waitForNonExistence(timeout: 5), "\(closing) should close the notes.")
             XCTAssertTrue(app.textViews.firstMatch.exists, "\(closing) should leave the terminal beneath.")
         }
-        try openNotes()
+        try openNotes(timeout: 10)
         let before = Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).map(\.processIdentifier))
         app.buttons["Restart"].firstMatch.click()
 
@@ -82,9 +81,9 @@ final class UpdateTests: AppTestCase {
         app.buttons["OK"].firstMatch.click()
     }
 
-    /// Opens the update's notes from the Mutation menu.
-    private func openNotes() throws {
-        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: 10), app.debugDescription)
+    /// Opens the update's notes from the Mutation menu, which offers Restart to Update… once the update has downloaded.
+    private func openNotes(timeout: TimeInterval) throws {
+        XCTAssertTrue(menu(offers: "Restart to Update…", timeout: timeout), "The update should be ready. \(app.debugDescription)")
         app.menuItems["Restart to Update…"].click()
         XCTAssertTrue(app.buttons["Restart"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
     }

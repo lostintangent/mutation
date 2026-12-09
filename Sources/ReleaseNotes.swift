@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// A release's notes in a panel of the palette's glass over the front window: an update's, with Later and Restart, from
-/// its notification, Restart to Update… or the palette, or the running version's from What's New, with Done. Notes are
-/// a page to read rather than a question to answer, so they aren't an alert. Esc, ⌘W and a click outside close it.
+/// Check for Updates, its notification, Restart to Update… or the palette, or the running version's from What's New,
+/// with Done. Notes are a page to read rather than a question to answer, so they aren't an alert. Esc, ⌘W and a click
+/// outside close it.
 @MainActor @Observable final class ReleaseNotes {
     static let shared = ReleaseNotes()
 
@@ -44,10 +45,10 @@ import SwiftUI
         clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
     }
 
-    /// Shows the update that's ready.
-    func showUpdate() {
-        guard let ready = Updater.shared.ready else { return }
-        show(.update(ready))
+    /// Shows an update's notes: the one Check for Updates found, or the one that's ready.
+    func showUpdate(_ release: Updater.Release? = nil) {
+        guard let release = release ?? Updater.shared.ready else { return }
+        show(.update(release))
     }
 
     /// What's New: shows the running version's notes, with a spinner in their place until GitHub sends them.
@@ -302,9 +303,16 @@ private struct Content: View {
                 if case .update = notes.subject {
                     Button("Later") { notes.close() }
                         .buttonStyle(.glass)
-                    Button("Restart") { Updater.shared.restart() }
-                        .buttonStyle(.glassProminent)
-                        .keyboardShortcut(.defaultAction)
+                    Button {
+                        Updater.shared.restart()
+                    } label: {
+                        // While Restart waits for the download, a spinner takes its title's place at its width.
+                        Text("Restart")
+                            .opacity(Updater.shared.restarting ? 0 : 1)
+                            .overlay { if Updater.shared.restarting { ProgressView().controlSize(.small) } }
+                    }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Done") { notes.close() }
                         .buttonStyle(.glassProminent)
