@@ -513,7 +513,6 @@ struct StripControl: NSViewRepresentable {
             override func isAccessibilityElement() -> Bool { true }
             override func isAccessibilityEnabled() -> Bool { true }
             override func accessibilityRole() -> NSAccessibility.Role? { .button }
-            override func accessibilitySubrole() -> NSAccessibility.Subrole? { kind == .close ? .closeButton : nil }
             override func accessibilityLabel() -> String? {
                 switch kind {
                 case .close: "Close Tab"
