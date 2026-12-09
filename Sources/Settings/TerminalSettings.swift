@@ -90,6 +90,12 @@ struct TerminalSettings: DynamicProperty {
     /// The theme in use as a terminal draws it over the window's material, focused or stepped back, or with Reduce
     /// Transparency or Increase Contrast, opaque with its original inks.
     @MainActor func theme(focused: Bool) -> TerminalTheme {
+        Self.theme(focused: focused, scheme: scheme, reducesTransparency: reducesTransparency, contrast: contrast)
+    }
+
+    /// The same theme for a view that reads only the appearance it's drawn in, and none of the settings.
+    @MainActor static func theme(focused: Bool, scheme: ColorScheme, reducesTransparency: Bool,
+                                 contrast: ColorSchemeContrast) -> TerminalTheme {
         let inUse = Gallery.shared.inUse
         guard !reducesTransparency, contrast != .increased else { return inUse.original(scheme) }
         var theme = inUse.onGlass(scheme)
