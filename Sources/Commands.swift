@@ -14,22 +14,22 @@ struct WorkspaceCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             if updater.ready != nil {
-                Button("Restart to Update…", systemImage: Symbol.restartToUpdate) { ReleaseNotes.shared.showUpdate() }
+                Button("Restart to Update…", symbol: Symbol.restartToUpdate) { ReleaseNotes.shared.showUpdate() }
             } else {
-                Button("Check for Updates…", systemImage: Symbol.checkForUpdates) { updater.checkNow() }
+                Button("Check for Updates…", symbol: Symbol.checkForUpdates) { updater.checkNow() }
             }
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…", systemImage: Symbol.settings, action: toggleSettings)
+            Button("Settings…", symbol: Symbol.settings, action: toggleSettings)
                 .keyboardShortcut(",")
-            Toggle("Secure Keyboard Entry", systemImage: Symbol.secureKeyboardEntry,
+            Toggle("Secure Keyboard Entry", symbol: Symbol.secureKeyboardEntry,
                    isOn: Bindable(SecureKeyboardEntry.shared).isOn)
         }
         CommandGroup(replacing: .help) {
-            Button("What's New", systemImage: Symbol.whatsNew) { ReleaseNotes.shared.showRunning() }
+            Button("What's New", symbol: Symbol.whatsNew) { ReleaseNotes.shared.showRunning() }
         }
         CommandGroup(after: .appTermination) {
-            Button("Quit and Close All Terminals", systemImage: Symbol.quitAndClose) {
+            Button("Quit and Close All Terminals", symbol: Symbol.quitAndClose) {
                 WindowController.closeAll(in: NSApp.mainWindow) {
                     workspace.closesTerminals = true
                     NSApp.terminate(nil)
@@ -39,24 +39,24 @@ struct WorkspaceCommands: Commands {
         }
         CommandGroup(replacing: .sidebar) {}
         CommandGroup(replacing: .newItem) {
-            Button("New Tab", systemImage: Symbol.newTab) {
+            Button("New Tab", symbol: Symbol.newTab) {
                 guard let window else { return newWindow() }
                 workspace.newTab(in: window)
             }
             .keyboardShortcut("t")
-            Button("New Window", systemImage: Symbol.newWindow) { newWindow() }
+            Button("New Window", symbol: Symbol.newWindow) { newWindow() }
                 .keyboardShortcut("n")
             Divider()
-            Button("Split Right", systemImage: Symbol.splitRight) { split(.horizontal) }
+            Button("Split Right", symbol: Symbol.splitRight) { split(.horizontal) }
                 .keyboardShortcut("d")
                 .disabled(!shown.hasWindow)
-            Button("Split Down", systemImage: Symbol.splitDown) { split(.vertical) }
+            Button("Split Down", symbol: Symbol.splitDown) { split(.vertical) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
         }
         CommandGroup(replacing: .saveItem) {
             // The menu can't watch which window is in front, so Close is always on.
-            Button("Close", systemImage: Symbol.close) {
+            Button("Close", symbol: Symbol.close) {
                 // Another window in front, such as About, closes as any Mac window does.
                 guard let window, let controller = NSApp.keyWindow?.windowController as? WindowController else {
                     NSApp.keyWindow?.performClose(nil)
@@ -65,20 +65,20 @@ struct WorkspaceCommands: Commands {
                 controller.close(window.selectedTab.focused)
             }
             .keyboardShortcut("w")
-            Button("Close Window", systemImage: Symbol.closeWindow) { NSApp.mainWindow?.performClose(nil) }
+            Button("Close Window", symbol: Symbol.closeWindow) { NSApp.mainWindow?.performClose(nil) }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
-            Button("Reopen Closed Tab", systemImage: Symbol.reopen) { workspace.reopen(in: window) }
+            Button("Reopen Closed Tab", symbol: Symbol.reopen) { workspace.reopen(in: window) }
             .keyboardShortcut("t", modifiers: [.command, .shift])
             .disabled(!shown.canReopen)
             Divider()
-            Button("Clear Recents", systemImage: Symbol.clearRecents) { workspace.clearRecents() }
+            Button("Clear Recents", symbol: Symbol.clearRecents) { workspace.clearRecents() }
                 .disabled(!shown.hasRecents)
         }
         CommandGroup(after: .pasteboard) {
             // The terminal with the keyboard selects the output of the command at the top of its view, or of the last
             // one to finish at the latest.
-            Button("Select Output", systemImage: Symbol.selectOutput) {
+            Button("Select Output", symbol: Symbol.selectOutput) {
                 NSApp.sendAction(Selector(("selectOutput:")), to: nil, from: nil)
             }
             .keyboardShortcut("a", modifiers: [.command, .shift])
@@ -86,78 +86,78 @@ struct WorkspaceCommands: Commands {
         }
         CommandGroup(after: .toolbar) {
             // The window's monitor takes ⌘= for ⌘+, since they share a key.
-            Button("Zoom In", systemImage: Symbol.zoomIn) { zoom(by: 1) }
+            Button("Zoom In", symbol: Symbol.zoomIn) { zoom(by: 1) }
                 .keyboardShortcut("+")
                 .disabled(!canZoom(by: 1))
-            Button("Zoom Out", systemImage: Symbol.zoomOut) { zoom(by: -1) }
+            Button("Zoom Out", symbol: Symbol.zoomOut) { zoom(by: -1) }
                 .keyboardShortcut("-")
                 .disabled(!canZoom(by: -1))
-            Button("Actual Size", systemImage: Symbol.actualSize) { zoom(by: nil) }
+            Button("Actual Size", symbol: Symbol.actualSize) { zoom(by: nil) }
                 .keyboardShortcut("0")
                 .disabled(shown.zoom == 0)
             Divider()
             // A page's commands act on the window's page, which the quick terminal's sheet covers while it shows. Over
             // a terminal they stay in the menu, disabled.
-            Button("Back", systemImage: Symbol.back) { shown.page?.goBack() }
+            Button("Back", symbol: Symbol.back) { shown.page?.goBack() }
                 .disabled(shown.page?.canGoBack != true)
                 .keyboardShortcut("[")
-            Button("Forward", systemImage: Symbol.forward) { shown.page?.goForward() }
+            Button("Forward", symbol: Symbol.forward) { shown.page?.goForward() }
                 .disabled(shown.page?.canGoForward != true)
                 .keyboardShortcut("]")
-            Button("Reload Page", systemImage: Symbol.reload) { shown.page?.reload() }
+            Button("Reload Page", symbol: Symbol.reload) { shown.page?.reload() }
                 .disabled(shown.page == nil)
                 .keyboardShortcut("r")
             // Find acts on a terminal too, since a disabled item would still take ⌘F and ⌘G from its find bar.
-            Button("Find…", systemImage: Symbol.find) { find(.showFindInterface) }
+            Button("Find…", symbol: Symbol.find) { find(.showFindInterface) }
                 .keyboardShortcut("f")
                 .disabled(!shown.canFind)
-            Button("Find Next", systemImage: Symbol.findNext) { find(.nextMatch) }
+            Button("Find Next", symbol: Symbol.findNext) { find(.nextMatch) }
                 .keyboardShortcut("g")
                 .disabled(!shown.canFind)
-            Button("Find Previous", systemImage: Symbol.findPrevious) { find(.previousMatch) }
+            Button("Find Previous", symbol: Symbol.findPrevious) { find(.previousMatch) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(!shown.canFind)
             Divider()
-            Button(Palette.command, systemImage: Symbol.palette) {
+            Button(Palette.command, symbol: Symbol.palette) {
                 window.map { workspace.controller(of: $0)?.palette.toggle() }
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
             .disabled(!shown.hasWindow)
-            Button("Theme", systemImage: Symbol.theme) {
+            Button("Theme", symbol: Symbol.theme) {
                 window.map { workspace.controller(of: $0)?.palette.show(Gallery.shared.list) }
             }
             .disabled(!shown.hasWindow)
-            Button("Open Location", systemImage: Symbol.openLocation) {
+            Button("Open Location", symbol: Symbol.openLocation) {
                 window?.isLocating = true
             }
             .keyboardShortcut("l")
             .disabled(!shown.hasWindow)
         }
         CommandGroup(before: .windowArrangement) {
-            Button("Show Previous Tab", systemImage: Symbol.previousTab) {
+            Button("Show Previous Tab", symbol: Symbol.previousTab) {
                 window?.selectTab(offset: -1)
             }
                 .keyboardShortcut("[", modifiers: [.command, .shift])
                 .disabled(!shown.hasOtherTabs)
-            Button("Show Next Tab", systemImage: Symbol.nextTab) {
+            Button("Show Next Tab", symbol: Symbol.nextTab) {
                 window?.selectTab(offset: 1)
             }
                 .keyboardShortcut("]", modifiers: [.command, .shift])
                 .disabled(!shown.hasOtherTabs)
-            Button("Rename Tab", systemImage: Symbol.renameTab) {
+            Button("Rename Tab", symbol: Symbol.renameTab) {
                 if let window { window.renaming = window.selectedTab.id }
             }
                 .disabled(!shown.canRename)
             Button(shown.isMuted ? "Unmute Tab" : "Mute Tab",
-                   systemImage: shown.isMuted ? Symbol.unmute : Symbol.mute) {
+                   symbol: shown.isMuted ? Symbol.unmute : Symbol.mute) {
                 if let tab = window?.selectedTab { workspace.toggleMute(tab) }
             }
                 .disabled(!shown.hasWindow)
-            Button("Move Tab to New Window", systemImage: Symbol.moveToNewWindow) {
+            Button("Move Tab to New Window", symbol: Symbol.moveToNewWindow) {
                 if let window { workspace.moveToNewWindow(window.selectedTab, from: window) }
             }
                 .disabled(!shown.hasOtherTabs)
-            Button("Merge All Windows", systemImage: Symbol.mergeAllWindows) {
+            Button("Merge All Windows", symbol: Symbol.mergeAllWindows) {
                 if let window { workspace.mergeAllWindows(into: window) }
             }
                 .disabled(!shown.hasOtherWindows)
@@ -168,38 +168,38 @@ struct WorkspaceCommands: Commands {
                     .disabled(shown.tabs < (number == 9 ? 1 : number))
             }
             Divider()
-            Button("Focus Split Left", systemImage: Symbol.focusLeft) { focus(.left) }
+            Button("Focus Split Left", symbol: Symbol.focusLeft) { focus(.left) }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 .disabled(!shown.neighbors.contains(.left))
-            Button("Focus Split Right", systemImage: Symbol.focusRight) { focus(.right) }
+            Button("Focus Split Right", symbol: Symbol.focusRight) { focus(.right) }
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 .disabled(!shown.neighbors.contains(.right))
-            Button("Focus Split Up", systemImage: Symbol.focusUp) { focus(.up) }
+            Button("Focus Split Up", symbol: Symbol.focusUp) { focus(.up) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
                 .disabled(!shown.neighbors.contains(.up))
-            Button("Focus Split Down", systemImage: Symbol.focusDown) { focus(.down) }
+            Button("Focus Split Down", symbol: Symbol.focusDown) { focus(.down) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 .disabled(!shown.neighbors.contains(.down))
-            Button("Move Divider Left", systemImage: Symbol.moveDividerLeft) { moveDivider(.left) }
+            Button("Move Divider Left", symbol: Symbol.moveDividerLeft) { moveDivider(.left) }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .control])
                 .disabled(!shown.dividers.contains(.left))
-            Button("Move Divider Right", systemImage: Symbol.moveDividerRight) { moveDivider(.right) }
+            Button("Move Divider Right", symbol: Symbol.moveDividerRight) { moveDivider(.right) }
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .control])
                 .disabled(!shown.dividers.contains(.right))
-            Button("Move Divider Up", systemImage: Symbol.moveDividerUp) { moveDivider(.up) }
+            Button("Move Divider Up", symbol: Symbol.moveDividerUp) { moveDivider(.up) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .control])
                 .disabled(!shown.dividers.contains(.up))
-            Button("Move Divider Down", systemImage: Symbol.moveDividerDown) { moveDivider(.down) }
+            Button("Move Divider Down", symbol: Symbol.moveDividerDown) { moveDivider(.down) }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .control])
                 .disabled(!shown.dividers.contains(.down))
             Button(shown.isMaximized ? "Restore Split" : "Maximize Split",
-                   systemImage: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
+                   symbol: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
                 maximize()
             }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(!shown.canMaximize)
             Divider()
-            Button("Quick Terminal", systemImage: Symbol.quickTerminal) { QuickTerminal.shared.toggle() }
+            Button("Quick Terminal", symbol: Symbol.quickTerminal) { QuickTerminal.shared.toggle() }
             Divider()
         }
     }
@@ -286,6 +286,31 @@ struct WorkspaceCommands: Commands {
         let tab = window.selectedTab
         workspace.controller(of: window)?.step(divider, of: tab, resizing: tab.focus, toward: direction)
     }
+}
+
+private extension Button<Label<Text, Image>> {
+    @MainActor init(_ title: String, symbol: String, action: @escaping () -> Void) {
+        self.init(action: action) { Label { Text(title) } icon: { menuImage(symbol, title) } }
+    }
+}
+
+private extension Toggle<Label<Text, Image>> {
+    @MainActor init(_ title: String, symbol: String, isOn: Binding<Bool>) {
+        self.init(isOn: isOn) { Label { Text(title) } icon: { menuImage(symbol, title) } }
+    }
+}
+
+/// The menu bar's images, each made once so a rebuilt menu finds it unchanged.
+@MainActor private var menuImages: [[String]: Image] = [:]
+
+/// A symbol as a menu item's image, made once. Given a `systemImage`, SwiftUI resolves each item's glyph and its
+/// metrics, about a millisecond a symbol at launch, when AppKit's menu needs only the image. The item's title describes
+/// it, since with no description SwiftUI looks up the symbol's spoken name.
+@MainActor private func menuImage(_ name: String, _ title: String) -> Image {
+    if let image = menuImages[[name, title]] { return image }
+    let image = Image(nsImage: NSImage(systemSymbolName: name, accessibilityDescription: title) ?? NSImage())
+    menuImages[[name, title]] = image
+    return image
 }
 
 /// What the menus show of the window in front and its tab, so the menu bar rebuilds only when what it shows changes.
