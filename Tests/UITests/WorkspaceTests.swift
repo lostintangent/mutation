@@ -20,18 +20,18 @@ final class WorkspaceTests: AppTestCase {
         XCTAssertEqual(visibleTerminals().count, 3)
         save("splits")
 
-        // In the split you're in, the handle shows only in its top trailing corner, so the pointer in its middle shows
-        // none. Anywhere in a split you're not in shows that one's.
+        // In the split you're in, the handle goes once the pointer rests off it, out of the way of what you type, and
+        // shows while the pointer rests on its place. Anywhere in a split you're not in shows that one's.
         let focused = frame(of: third), rest = frame(of: second)
         let closeSplit = window.buttons["Close Split"]
         point(x: focused.midX, y: focused.midY).hover()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(closeSplit.exists, "The focused split's middle shouldn't show a handle.")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(closeSplit.exists, "The focused split's handle should go once the pointer rests.")
         save("handles-rest")
         save("divider-rest")
-        point(x: focused.maxX - 120, y: focused.minY + 20).hover()
+        point(x: focused.maxX - 62, y: focused.minY + 17).hover()
         XCTAssertTrue(wait { closeSplit.exists && closeSplit.isHittable },
-                      "The focused split's corner should show its handle.")
+                      "The pointer on the focused split's handle should show it.")
         save("handles-hover")
         point(x: rest.midX, y: rest.midY).hover()
         XCTAssertTrue(wait { closeSplit.exists && closeSplit.isHittable },
@@ -155,10 +155,10 @@ final class WorkspaceTests: AppTestCase {
         save("tab")
 
         // The handle's buttons act on their own split: Split Down splits this tab of one split, which has nothing to
-        // maximize, and the new split's Close Split closes it. Each is the split you're in, so the pointer reaches for
-        // its handle in its top trailing corner.
+        // maximize, and the new split's Close Split closes it. Each is the split you're in, so the pointer rests on its
+        // handle's place, where it stays.
         let single = frame(of: tab)
-        point(x: single.maxX - 140, y: single.minY + 20).hover()
+        point(x: single.maxX - 20, y: single.minY + 17).hover()
         let splitDown = window.buttons["Split Down"]
         XCTAssertTrue(splitDown.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(window.buttons["Maximize Split"].exists, "A tab of one split has nothing to maximize.")
@@ -166,14 +166,14 @@ final class WorkspaceTests: AppTestCase {
         splitDown.hover()
         Thread.sleep(forTimeInterval: 0.5)
         save("handle-button")
-        press(splitDown, reachingFrom: point(x: single.maxX - 130, y: single.minY + 20))
+        press(splitDown, reachingFrom: point(x: single.maxX - 20, y: single.minY + 17))
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, "Split Down in the handle should split the tab.")
         let lower = try XCTUnwrap(visibleTerminals().map(\.frame).max { $0.minY < $1.minY })
-        point(x: lower.maxX - 140, y: lower.minY + 20).hover()
+        point(x: lower.maxX - 62, y: lower.minY + 17).hover()
         let close = window.buttons["Close Split"]
         XCTAssertTrue(wait { close.exists && close.isHittable }, app.debugDescription)
         save("handle-below")
-        press(close, reachingFrom: point(x: lower.maxX - 130, y: lower.minY + 20))
+        press(close, reachingFrom: point(x: lower.maxX - 62, y: lower.minY + 17))
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 && self.terminal(tab) != nil },
                       "Close Split in the handle should close its own split.")
         app.typeKey("1", modifierFlags: .command)

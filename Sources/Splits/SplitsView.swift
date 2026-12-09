@@ -173,7 +173,7 @@ package struct SplitsView: View {
                     .allowsHitTesting(false)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-            // A divider lights under the pointer, and a split's handle shows as the pointer reaches for it. A divider
+            // A divider lights under the pointer, and a split's handle shows as the pointer moves in it. A divider
             // being dragged keeps its light, and nothing else lights mid-drag.
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard !isResizing else { return }
@@ -187,7 +187,8 @@ package struct SplitsView: View {
                     return light([])
                 }
                 let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
-                motion.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false)
+                motion.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false,
+                               isFocused: reach?.split == tab.focus)
                 light(lit)
             }
             .onAppear { motion.attach(to: controller.window?.contentView) }
@@ -217,26 +218,13 @@ package struct SplitsView: View {
 
     // MARK: Showing a split's handle
 
-    /// The size of the focused split's top trailing corner, where the pointer reaches for its handle.
-    static let handleCorner = CGSize(width: 160, height: 40)
-
-    /// Where the pointer reaches for a split's handle, below the strip: anywhere in a split you're not in, since that's
-    /// where you'd look for its buttons, or the top trailing corner of the focused one, where they'd otherwise cover
-    /// what you're working on.
-    static func handleReach(of canvas: CGRect, isFocused: Bool) -> CGRect {
-        let frame = belowStrip(canvas)
-        guard isFocused else { return frame }
-        return CGRect(x: frame.maxX - handleCorner.width, y: frame.minY, width: handleCorner.width,
-                      height: handleCorner.height).intersection(frame)
-    }
-
-    /// The terminal's split whose handle a pointer reaches for, and whether it's on the handle's own glass. A page has
-    /// no handle, and a maximized split covers the others.
+    /// The terminal's split a pointer is in below the strip, which reaches for its handle, and whether it's on the
+    /// handle's own glass. A page has no handle, and a maximized split covers the others.
     private func handle(near point: CGPoint) -> (split: UUID, isOn: Bool)? {
         motion.canvases.first { canvas in
             guard !canvas.isClosing, let split = canvas.split, split.page == nil,
                   !tab.isMaximized || canvas.id == tab.focus else { return false }
-            return Self.handleReach(of: canvas.frame.value, isFocused: canvas.id == tab.focus).contains(point)
+            return Self.belowStrip(canvas.frame.value).contains(point)
         }.map { canvas in (canvas.id, Self.handle(on: canvas.frame.value, in: tab).contains(point)) }
     }
 

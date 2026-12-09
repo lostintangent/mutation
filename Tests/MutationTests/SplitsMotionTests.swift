@@ -207,20 +207,9 @@ struct SplitsMotionTests {
     }
 }
 
-/// A split's handle shows once the pointer has stayed in its reach, which is the whole of a split you're not in and the
-/// top trailing corner of the one you are, but never appears under the pointer, so a click meant for the terminal can't
-/// land on one of its buttons.
+/// A split's handle shows once the pointer has stayed in the split, goes from the focused split once the pointer rests
+/// there, and never appears under the pointer, so a click meant for the terminal can't land on one of its buttons.
 @MainActor struct SplitHandleTests {
-    @Test func aHandleIsReachedAnywhereInASplitYoureNotInAndInTheFocusedOnesCorner() {
-        let canvas = CGRect(x: 400, y: 0, width: 500, height: 600)
-        #expect(SplitsView.handleReach(of: canvas, isFocused: false)
-                == CGRect(x: 400, y: StripMotion.height, width: 500, height: 600 - StripMotion.height))
-        #expect(SplitsView.handleReach(of: canvas, isFocused: true)
-                == CGRect(x: 900 - 160, y: StripMotion.height, width: 160, height: 40))
-        let narrow = CGRect(x: 0, y: 300, width: 120, height: 20)
-        #expect(SplitsView.handleReach(of: narrow, isFocused: true) == narrow, "The corner stays inside its split.")
-    }
-
     /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
     @Test func aLandedSlabGoesOnceItHasFaded() async throws {
         let id = UUID(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
@@ -265,6 +254,30 @@ struct SplitsMotionTests {
         #expect(await settles { motion.hovered == split }, "The handle should come back once the pointer moves.")
         motion.hideHandle(pressing: true)
         #expect(motion.hovered == nil, "A press off the handle should hide it.")
+    }
+
+    @Test func theFocusedSplitsHandleGoesOnceThePointerRestsOffIt() async throws {
+        let motion = SplitsMotion(), split = UUID()
+        // Moves the pointer in the split every 0.1 s, well inside the rest that hides its handle, until `condition`.
+        func moves(until condition: () -> Bool) async -> Bool {
+            for _ in 0..<50 where !condition() {
+                motion.pointer(reaching: split, onHandle: false, isFocused: true)
+                try? await Task.sleep(for: .seconds(SplitsMotion.handleIdle / 5))
+            }
+            return condition()
+        }
+        #expect(await moves { motion.hovered == split }, "A pointer moving in the focused split should show its handle.")
+        for _ in 0..<10 {
+            motion.pointer(reaching: split, onHandle: false, isFocused: true)
+            try await Task.sleep(for: .seconds(SplitsMotion.handleIdle / 5))
+        }
+        #expect(motion.hovered == split, "The handle should stay while the pointer keeps moving.")
+        #expect(await settles { motion.hovered == nil }, "The handle should go once the pointer rests.")
+        #expect(await moves { motion.hovered == split }, "The handle should come back once the pointer moves.")
+
+        motion.pointer(reaching: split, onHandle: true, isFocused: true)
+        try await Task.sleep(for: .seconds(SplitsMotion.handleIdle * 2))
+        #expect(motion.hovered == split, "A pointer resting on the handle should keep it.")
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {

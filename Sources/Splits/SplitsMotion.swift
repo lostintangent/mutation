@@ -72,6 +72,8 @@ import SwiftUI
     @ObservationIgnored private(set) var isOnHandle = false
     /// What shows or hides the handle once the pointer rests, which a move of the pointer starts again.
     @ObservationIgnored private var resting: Task<Void, Never>?
+    /// What hides the focused split's handle once the pointer rests in it, which a move of the pointer starts again.
+    @ObservationIgnored private var idling: Task<Void, Never>?
     /// The dividers lit because the pointer is within their reach.
     var lit: Set<SplitTree.Divider> = []
     /// The split whose handle shows for a moment as the chip flies back into it.
@@ -334,16 +336,26 @@ import SwiftUI
         return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
     }
 
-    /// How long the pointer stays in a split's reach before its handle shows, so sweeping across splits on the way to
-    /// a tab shows nothing, and how long it rests where the handle would be before the handle comes in under it.
-    static let handleDwell = 0.1, handleRest = 0.15
+    /// How long the pointer stays in a split before its handle shows, so sweeping across splits on the way to a tab
+    /// shows nothing, how long it rests where the handle would be before the handle comes in under it, and how long it
+    /// rests in the focused split before the handle goes, out of the way of what you type.
+    static let handleDwell = 0.1, handleRest = 0.15, handleIdle = 0.5
 
-    /// Follows the pointer as it moves over the tab: in `split`'s reach for its handle, and whether it's `onHandle`,
-    /// or nil elsewhere. The handle shows once the pointer has stayed in the reach 0.1 s, and stays until the pointer
-    /// leaves it. It never appears under the pointer, so a pointer on its place gets it only once it rests there
-    /// 0.15 s, and a click meant for the terminal can't land on a button.
-    func pointer(reaching split: UUID?, onHandle: Bool) {
+    /// Follows the pointer as it moves over the tab: in `split`, which reaches for its handle, whether it's `onHandle`
+    /// and whether the split `isFocused`, or nil elsewhere. The handle shows once the pointer has stayed in the split
+    /// 0.1 s, and stays until the pointer leaves it, or in the focused split until the pointer rests off the handle
+    /// 0.5 s. It never appears under the pointer, so a pointer on its place gets it only once it rests there 0.15 s,
+    /// and a click meant for the terminal can't land on a button.
+    func pointer(reaching split: UUID?, onHandle: Bool, isFocused: Bool = false) {
         isOnHandle = split != nil && onHandle
+        idling?.cancel()
+        if split != nil, isFocused, !onHandle {
+            idling = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.handleIdle))
+                guard !Task.isCancelled else { return }
+                self?.hideHandle(pressing: false)
+            }
+        }
         guard let split else {
             resting?.cancel()
             reaching = nil
