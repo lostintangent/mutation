@@ -867,8 +867,8 @@ import os
         /// Each time the main thread woke, until it slept again, with the processor time it used meanwhile.
         private var work: [(start: Double, end: Double, used: Double)] = []
         private var awake: (time: Double, used: Double)?
-        /// When the frame AppKit is about to draw began, until it draws it.
-        private var drawing: Double?
+        /// When the frame AppKit is about to draw began, until it draws it, and when the display shows it.
+        private var drawing: (time: Double, shown: Double)?
         private var marker: Marker?
 
         /// One display frame: how many the display showed twice before the next, the main thread's processor and
@@ -894,9 +894,9 @@ import os
             let marker = Marker(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
             marker.wantsLayer = true
             marker.drawn = { [weak self] in
-                guard let time = self?.drawing else { return }
+                guard let drawing = self?.drawing else { return }
                 self?.drawing = nil
-                MotionCheck.sample(at: time)
+                MotionCheck.sample(at: drawing.time, shown: drawing.shown)
             }
             window.contentView!.addSubview(marker)
             self.marker = marker
@@ -947,7 +947,7 @@ import os
             ticks.append((link.timestamp, Self.processUsed()))
             interval = link.duration
             // A frame AppKit never drew showed the one before it again, so it isn't noted.
-            drawing = CACurrentMediaTime()
+            drawing = (CACurrentMediaTime(), link.targetTimestamp)
             marker?.needsDisplay = true
             let waiting = waiters
             waiters = []

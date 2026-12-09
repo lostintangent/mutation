@@ -269,8 +269,8 @@ import WebKit
     }
 
     /// Notes where every tab, canvas and the sheet are in the display frame that began at `time`, while a moment
-    /// plays.
-    static func sample(at time: Double = CACurrentMediaTime()) {
+    /// plays. Core Animation slides the sheet, so it's where the frame AppKit commits now shows it, at `shown`.
+    static func sample(at time: Double = CACurrentMediaTime(), shown: Double? = nil) {
         guard let (_, content, strip, splits) = moment else { return }
         var sample = Sample(time: time, noted: CACurrentMediaTime())
         sample.bounds = content.bounds.divided(atDistance: StripMotion.height, from: .minYEdge).remainder
@@ -293,7 +293,7 @@ import WebKit
             let shown = shown.intersection(sample.bounds)
             if !shown.isEmpty, !canvases.contains(where: { $0.contains(shown) }) { sample.canvases[view] = shown }
         }
-        if let sheet = QuickTerminal.shared.window, sheet.isVisible { sample.sheet = (sheet.frame, sheet.alphaValue) }
+        sample.sheet = QuickTerminal.shared.onScreen(at: shown ?? time)
         sample.card = (content.window?.windowController as? WindowController)?.titleCardFrame
         samples.append(sample)
     }
