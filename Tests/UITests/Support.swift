@@ -9,6 +9,13 @@ import XCTest
     /// Counts the test's commands, so each one's marker is its own and an earlier run's line never answers.
     var step = 0
 
+    /// Ends the app even when a failure stops the test partway, where the test's own `defer` never runs, so the next
+    /// test launches its own copy rather than finding this one still open.
+    override func tearDown() async throws {
+        app?.terminate()
+        try await super.tearDown()
+    }
+
     /// Opens Mutation against the test's server, with any arguments of the test's own, and waits for its window's
     /// first terminal.
     func launch(_ arguments: [String] = []) throws {
