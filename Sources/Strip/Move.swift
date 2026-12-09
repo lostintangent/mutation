@@ -159,10 +159,11 @@ import SwiftUI
                     Self.fadeIn(Self.window(holding: tab.focus))
                 } else {
                     // A window's only tab takes its window along, which opens where the tab was dropped.
-                    Self.fadeIn(window)
+                    if Motion.reducesMotion { window.alphaValue = 0 }
                     window.setFrame(frame, display: false)
                     _ = source.strip.putBack(at: nil)
                     source.strip.settled(tab.id)
+                    Self.fadeIn(window)
                 }
             }
         case nil:
@@ -246,14 +247,27 @@ import SwiftUI
     }
 
     /// With Reduce Motion a window a drop opens fades in where it opens as the small window fades out, rather than
-    /// appearing at once.
+    /// appearing at once. It draws first, so the fade plays over what it shows rather than while it lays out, and the
+    /// fade steps the window's alpha itself on the display's frames, since AppKit plays no window animation with
+    /// Reduce Motion on.
     private static func fadeIn(_ window: NSWindow?) {
         guard let window, Motion.reducesMotion else { return }
         window.alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.15
-            window.animator().alphaValue = 1
+        draw(window)
+        CATransaction.flush()
+        var alpha = SpringValue(0)
+        alpha.move(to: 1, on: Motion.fade(0.15))
+        var clock: FrameClock?
+        clock = FrameClock { seconds in
+            alpha.step(seconds)
+            window.alphaValue = alpha.value
+            guard !alpha.isMoving else { return true }
+            // The clock lets its display go once the fade is done.
+            RunLoop.main.perform { MainActor.assumeIsolated { clock?.attach(to: nil); clock = nil } }
+            return false
         }
+        clock?.attach(to: window.contentView)
+        clock?.start()
     }
 
     /// Lays a window out and draws it now, where the chip lands as a tab, so the tab is there before the chip over its
