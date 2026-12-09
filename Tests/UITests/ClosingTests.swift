@@ -57,8 +57,9 @@ final class ClosingTests: AppTestCase {
         closeSettings()
         XCTAssertTrue(wait { self.terminal(busy) != nil }, "Esc should close Settings alone.")
 
-        // The window's close button asks for the whole window.
-        app.windows.firstMatch.buttons[XCUIIdentifierCloseWindow].click()
+        // The window's close button asks for the whole window. Each tab's close button is a close button too, inside
+        // the tab group, so the window's is the one among its own children.
+        app.windows.firstMatch.children(matching: .button)[XCUIIdentifierCloseWindow].click()
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "Closing the window should ask first.")
         XCTAssertTrue(sheet.staticTexts["Close this window?"].exists, sheet.debugDescription)
         app.typeKey(.escape, modifierFlags: [])
