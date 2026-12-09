@@ -100,14 +100,14 @@ One run at fbc3eee0 with moving a split, on the same Mac with one-minute load av
 
 ### Resizing at 5 and 20 tabs
 
-Three rounds at 881fb8b that play only Resize window, six times at 5 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 40 and 310. Times are work in milliseconds per frame.
+Three rounds at e0a1557 on Thrush 576effbf that play only Resize window, six times at 5 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 7 and 12. Times are work in milliseconds per frame.
 
 | Tabs | Frames | Work median | Work p95 | Over 8.3 ms |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 1,630 | 6.87 | **9.51** | **19%** |
-| 20 | 1,725 | 7.58 | **10.8** | **36%** |
+| 5 | 1,708 | 7.01 | **10.8** | **23%** |
+| 20 | 1,722 | 7.64 | **10.2** | **37%** |
 
-Most frames meet the bar at both counts, and the slowest fifth to third don't. A profile of a resize at 5 tabs puts about half of each frame in SwiftUI updating the window at its new width, and the rest in AppKit laying out and sizing the window, Core Animation's commit and drawing the three terminals. The strip's share is under a millisecond. The 15 more tabs add about 0.7 ms at the median and 1.3 ms at p95, though each hidden tab keeps its size and SwiftUI never aligns it.
+Most frames meet the bar at both counts, and the slowest quarter to third don't. A profile of a resize at 5 tabs puts about half of each frame in SwiftUI updating the window at its new width, and the rest in AppKit laying out and sizing the window, Core Animation's commit and drawing the three terminals. The strip's share is under a millisecond. The frames where a terminal's grid gains or loses a column, about 2 in 5 with three splits, cost up to about 1.4 ms more at the median, and the size badges that show each new grid cost about 0.6 ms at the median at 5 tabs. The 15 more tabs add about 0.6 ms at the median and nothing at p95, though each hidden tab keeps its size and SwiftUI never aligns it.
 
 ### The quick terminal
 
