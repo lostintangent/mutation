@@ -458,6 +458,9 @@ import os
             // New Tab and Reopen at 20 come after the build has read the app's memory, since each closes the tab it
             // opened, and a hosted Mac's window server keeps a closed tab's last surface for 37 to 95 s.
             stopwatch.start(on: nsWindow)
+            // A moment's frames start at the last tick before it, so the display ticks again before the first one, or
+            // its first frame would run back to the tick before the build.
+            await rest(0.5)
             await round {
                 for _ in 0..<4 {
                     await self.play("New Tab at 20") { self.newTab() }
