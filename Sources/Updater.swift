@@ -94,13 +94,15 @@ import Security
         restarting = true
         Task {
             await downloading?.task.value
-            restarting = false
             guard ready != nil else {
+                restarting = false
                 ReleaseNotes.shared.close()
                 return Self.alert("Mutation couldn't download its update", "Check for Updates tries again.")
             }
             relaunches = true
-            NSApp.terminate(nil)
+            // Quitting waits for the workspace to save on the main actor, which can't happen while a task holds it,
+            // so the app quits on the run loop's next turn.
+            RunLoop.main.perform { NSApp.terminate(nil) }
         }
     }
 
