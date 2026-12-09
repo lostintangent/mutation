@@ -252,13 +252,15 @@ import Thrush
 
     // MARK: Focus
 
-    /// Gives the keyboard to a split once its views are in the window, which SwiftUI places after this update, so the
-    /// keyboard waits up to a second for them. A split that holds the keyboard already keeps it where it is, in its find
-    /// field say. The keys typed on the way reach the split once it takes the keyboard, or nowhere.
+    /// Gives the keyboard to a split. A split already in the window, as a shown tab's is, takes it in this update, so
+    /// the frame that shows the split draws it with the keyboard. A new split's views are placed by SwiftUI after this
+    /// update, so its keyboard waits up to a second for them. A split that holds the keyboard already keeps it where it
+    /// is, in its find field say. The keys typed on the way reach the split once it takes the keyboard, or nowhere.
     func focus(_ split: UUID) {
         if pendingFocus != split { heldKeys = [] }
         pendingFocus = split
         focusing?.cancel()
+        takeKeyboard(split)
         focusing = Task { @MainActor in
             await Task.yield()
             let deadline = ContinuousClock.now + .seconds(1)
