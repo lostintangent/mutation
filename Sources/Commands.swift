@@ -288,15 +288,31 @@ struct WorkspaceCommands: Commands {
     }
 }
 
-private extension Button<Label<Text, Image>> {
+private extension Button<MenuLabel> {
     @MainActor init(_ title: String, symbol: String, action: @escaping () -> Void) {
-        self.init(action: action) { Label { Text(title) } icon: { menuImage(symbol, title) } }
+        self.init(action: action) { MenuLabel(title: title, symbol: symbol) }
     }
 }
 
-private extension Toggle<Label<Text, Image>> {
+private extension Toggle<MenuLabel> {
     @MainActor init(_ title: String, symbol: String, isOn: Binding<Bool>) {
-        self.init(isOn: isOn) { Label { Text(title) } icon: { menuImage(symbol, title) } }
+        self.init(isOn: isOn) { MenuLabel(title: title, symbol: symbol) }
+    }
+}
+
+/// An item's title, with its symbol once the menus show the window in front. SwiftUI builds a label's item for about
+/// 0.4 ms more than a title's, which would hold back the launch's first frame by about 20 ms, so the menu bar the launch
+/// builds has titles alone and its first update brings the symbols.
+private struct MenuLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        if Workspace.shared.menuState.showsSymbols {
+            Label { Text(title) } icon: { menuImage(symbol, title) }
+        } else {
+            Text(title)
+        }
     }
 }
 
@@ -337,12 +353,15 @@ struct MenuState: Equatable {
     var zoom = 0.0
     /// The focused split's page, which the page commands act on while no quick terminal covers it.
     var page: Page?
+    /// Whether the items show their symbols, which the menu bar the launch builds leaves out.
+    var showsSymbols = false
     /// Whether the keyboard is in a page or a terminal, which both find.
     var canFind: Bool { page != nil || hasTerminal }
 
     init() {}
 
     @MainActor init(_ workspace: Workspace) {
+        showsSymbols = true
         canReopen = workspace.canReopen
         hasRecents = !workspace.recents.isEmpty
         let isQuickShown = QuickTerminal.shared.isShown
