@@ -265,7 +265,12 @@ import Thrush
         strip.sync(width: 900)
         let to = try #require(strip.slots.first { $0.id == target.id }).x.target
         let moved = strip.selectionX.value - from
-        #expect(moved != 0 && abs(moved) < abs(to - from) && (moved > 0) == (to > from))
+        // With Reduce Motion it's there at once.
+        if Motion.reducesMotion {
+            #expect(strip.selectionX.value == to)
+        } else {
+            #expect(moved != 0 && abs(moved) < abs(to - from) && (moved > 0) == (to > from))
+        }
     }
 
     /// Past 24 pt below the strip a tab leaves it, and the window shows what it showed before the press, or what

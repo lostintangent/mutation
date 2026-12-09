@@ -503,11 +503,12 @@ import SwiftUI
 
         // The selected tab stays in view when the tabs scroll, clear of a faded end, and where the capsule is
         // narrower than it, its leading end shows. The pinned tabs scroll only as far as a short row needs, so a
-        // pinned tab asks the row to scroll only then.
+        // pinned tab asks the row to scroll only then. A tab in hand scrolls the row only at a faded end, so the row
+        // stays where it is under the pointer as the tab passes its neighbors.
         let visible = min(content.target, room)
         let pinnedLimit = Self.pinnedLimit(lead: lead.target, room: room)
         var offset = scroll.target
-        if let slot = live.first(where: { $0.id == selection }) {
+        if held == nil, let slot = live.first(where: { $0.id == selection }) {
             let x = slot.x.target, end = x + slot.width.target
             if slot.isPinned {
                 offset = max(offset, end - visible)
