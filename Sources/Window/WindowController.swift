@@ -723,6 +723,12 @@ import Thrush
         /// VoiceOver finds the open palette in the window itself, not in a nameless group that spans it.
         override func isAccessibilityElement() -> Bool { false }
 
+        /// A closed palette shows nothing, so it gives accessibility nothing, as it takes no clicks. Otherwise the window
+        /// lists what's left of it as its own, though none of it says the window is its parent.
+        override func accessibilityChildren() -> [Any]? {
+            palette.isOpen ? super.accessibilityChildren() : []
+        }
+
         override func hitTest(_ point: NSPoint) -> NSView? {
             palette.isOpen ? super.hitTest(point) : nil
         }
