@@ -17,7 +17,13 @@ import SwiftUI
     static let tabsX = capsuleX + inset
     static let tabsY = capsuleY + inset
     static let tabHeight: CGFloat = 28
+    /// A tab's width while the row has room for every tab at it.
     static let tabWidth: CGFloat = 140
+    /// The width a full row narrows its tabs to before they scroll.
+    static let leastTabWidth: CGFloat = 100
+    /// The least width a tab shows its shortcut at, which is more than the least a tab narrows to, so a tab cut at a
+    /// scrolled end never shows a shortcut without its title.
+    static let shortcutWidth: CGFloat = 120
     static let pinnedWidth: CGFloat = 34
     static let tabSpacing: CGFloat = 2
     /// What the line after the pinned tabs adds to the gap there.
@@ -75,6 +81,11 @@ import SwiftUI
     package private(set) var selectionWidth = SpringValue(0)
     /// Whether the window has one tab, which draws no fill, since the capsule around it already says it's the tab.
     private(set) var hasOneTab = true
+    /// The width each tab that isn't pinned takes, as the last layout left it.
+    private var tabsWidth = Double(tabWidth)
+    /// The width the tabs keep after a click closes one, while the pointer stays on their row, so the next close
+    /// button comes under it.
+    private var keptWidth: Double?
     /// The tab the selection is leaving and its tint, and how far the wash has turned to the selected tab's.
     private(set) var selectionFrom: UUID?
     private(set) var washFrom: Tint?
@@ -182,7 +193,7 @@ import SwiftUI
         let row = width - Self.capsuleX - 2 * Self.inset - Self.spacing - Self.newTabWidth
         let kept = max(Self.leastGap + offer, Self.spacing + field) + Self.offeredInset
         let least = Self.spacing + min(offer, PageControls.compactWidth) + Self.offeredInset
-        return max(0, row - kept, min(lead + Self.tabWidth, row - least) - field)
+        return max(0, row - kept, min(lead + Self.leastTabWidth, row - least) - field)
     }
 
     /// The room the tabs have now, beside the field and what's offered as wide as they draw.
@@ -200,7 +211,7 @@ import SwiftUI
 
     /// How far the pinned tabs scroll at most, before the tabs after them begin.
     private static func pinnedLimit(lead: Double, room: Double) -> Double {
-        min(lead, max(0, lead + tabWidth - room))
+        min(lead, max(0, lead + leastTabWidth - room))
     }
 
     /// Where the tabs after the pinned ones begin in the capsule as they draw, and how far they fade at each end they
@@ -214,7 +225,7 @@ import SwiftUI
     }
 
     /// How far tabs fade in a scrolling part of the capsule this wide.
-    private func fadeWidth(around width: Double) -> Double { min(Self.fade, max(0, (width - Self.tabWidth) / 2)) }
+    private func fadeWidth(around width: Double) -> Double { min(Self.fade, max(0, (width - Self.leastTabWidth) / 2)) }
 
     /// How wide the capsule draws now, which leaves room for the field as wide as it draws.
     package var capsuleWidth: Double { Self.capsule(around: min(content.value, shownRoom)) }
@@ -308,9 +319,9 @@ import SwiftUI
         string: "⌘1", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)]).size().width
 
     /// The number ⌘ selects a tab with, 1 through 8 or 9 for the last, which the tab shows at its end. A pinned tab,
-    /// a window's only tab and a tab pulled off the strip show none.
+    /// a window's only tab, a tab pulled off the strip and a tab narrower than 120 pt show none.
     func shortcut(_ slot: Slot) -> Int? {
-        guard !slot.isPinned, !hasOneTab, slot.id != torn,
+        guard !slot.isPinned, !hasOneTab, slot.id != torn, slot.width.target >= Self.shortcutWidth,
               let index = window.tabs.firstIndex(where: { $0.id == slot.id }) else { return nil }
         return index < 8 ? index + 1 : index == window.tabs.count - 1 ? 9 : nil
     }
@@ -473,6 +484,12 @@ import SwiftUI
         let pinned = live.count { $0.isPinned } + (gap?.isPinned == true ? 1 : 0)
         let unpinned = count - pinned
         let separator = pinned > 0 && unpinned > 0 ? Self.hairline : 0
+        let leading = Double(pinned) * (Self.pinnedWidth + Self.tabSpacing) + separator
+        // The tabs share the row at one width while it's under 140 pt, down to 100 pt, and scroll only past that.
+        let fixed = Double(pinned) * Self.pinnedWidth + Double(max(0, count - 1)) * Self.tabSpacing + separator
+        let room = room(field: field.target, offer: offerWidth.target, lead: leading)
+        let shared = unpinned > 0 ? (room - fixed) / Double(unpinned) : Self.tabWidth
+        tabsWidth = min(keptWidth ?? Self.tabWidth, max(Self.leastTabWidth, min(Self.tabWidth, shared)))
 
         var x = 0.0
         var afterPinned = false
@@ -480,7 +497,7 @@ import SwiftUI
         func next(isPinned: Bool) -> (x: Double, width: Double) {
             if afterPinned, !isPinned { x += separator }
             afterPinned = isPinned
-            let place = (x: x, width: Double(isPinned ? Self.pinnedWidth : Self.tabWidth))
+            let place = (x: x, width: isPinned ? Self.pinnedWidth : tabsWidth)
             x += place.width + Self.tabSpacing
             return place
         }
@@ -513,16 +530,16 @@ import SwiftUI
         if hasOneTab != (count < 2) { hasOneTab = count < 2 }
         let total = max(0, x - Self.tabSpacing)
         go(self, \.content, total)
-        go(self, \.lead, Double(pinned) * (Self.pinnedWidth + Self.tabSpacing) + separator)
+        go(self, \.lead, leading)
 
         // The selected tab stays in view when the tabs scroll, clear of a faded end, and where the capsule is
         // narrower than it, its leading end shows. The pinned tabs scroll only as far as a short row needs, so a
-        // pinned tab asks the row to scroll only then. A tab in hand scrolls the row only at a faded end, so the row
-        // stays where it is under the pointer as the tab passes its neighbors.
+        // pinned tab asks the row to scroll only then. A tab in hand, this strip's or one from another window, scrolls
+        // the row only at a faded end, so the row stays where it is under the pointer as its gap opens and moves.
         let visible = min(content.target, room)
         let pinnedLimit = Self.pinnedLimit(lead: lead.target, room: room)
         var offset = scroll.target
-        if held == nil, let slot = live.first(where: { $0.id == selection }) {
+        if held == nil, gap == nil, let slot = live.first(where: { $0.id == selection }) {
             let x = slot.x.target, end = x + slot.width.target
             if slot.isPinned {
                 offset = max(offset, end - visible)
@@ -543,12 +560,29 @@ import SwiftUI
 
     // MARK: The pointer
 
-    /// Follows the pointer over the strip, or nil once it leaves.
+    /// Follows the pointer over the strip, or nil once it leaves. The tabs take back the width a close kept once it
+    /// leaves their row.
     package func pointerMoved(to point: CGPoint?) {
         let moved = point != pointer
         if point != nil, moved { quiet = false }
         pointer = point
         updateHover(moved: moved)
+        if keptWidth != nil, point.map({ $0.y < capsuleFrame.minY || $0.y >= capsuleFrame.maxY }) ?? true {
+            stopKeepingWidths()
+        }
+    }
+
+    /// Keeps every tab at its width as a click closes one, as Safari's tabs do, so the next close button comes under
+    /// the pointer.
+    func keepWidths() {
+        keptWidth = tabsWidth
+    }
+
+    /// Lets the tabs take back the room a close left, as the pointer leaves their row or the window stops being key.
+    func stopKeepingWidths() {
+        guard keptWidth != nil else { return }
+        keptWidth = nil
+        relayout(Motion.slide)
     }
 
     private func updateHover(moved: Bool = false) {

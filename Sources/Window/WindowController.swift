@@ -221,12 +221,14 @@ import Thrush
     }
 
     /// A click in another window closes the palette as a click outside it does, so a theme it previews doesn't outlast
-    /// it, and closes New Tab's list and Settings. The title card goes at once.
+    /// it, and closes New Tab's list and Settings. The title card goes at once, and the tabs take back the width a
+    /// close kept.
     package func windowDidResignKey(_ notification: Notification) {
         palette.cancel()
         closeNewTabList(refocus: true)
         closeSettings(refocus: true)
         strip.dismissCard()
+        strip.stopKeepingWidths()
     }
 
     package func windowWillClose(_ notification: Notification) {

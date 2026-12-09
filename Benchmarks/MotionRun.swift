@@ -217,7 +217,10 @@ import os
                     await self.click(self.strip.closeFrame(of: self.strip.slots[count - 1]))
                     return window.tabs.count == count - 1
                 }
+                // A click's close keeps the tabs' width until the pointer leaves the row, so the next moment waits for
+                // them to take the room back.
                 self.strip.pointerMoved(to: nil)
+                await self.rest(1)
             }
             await round {
                 // Two tabs apart among those clear of the row's faded ends, since selecting a tab under a fade
@@ -313,6 +316,7 @@ import os
                     return window.tabs.count == count - 3
                 }
                 self.strip.pointerMoved(to: nil)
+                await self.rest(1)
                 for _ in 0..<3 {
                     await self.play("Reopen") {
                         let count = window.tabs.count

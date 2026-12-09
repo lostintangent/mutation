@@ -37,7 +37,7 @@ import Thrush
         #expect(!strip.endPress())
     }
 
-    @Test func aResizeMovesNoTab() {
+    @Test func aResizeMovesNoTabWhileTheRowHoldsThem() {
         let (window, _) = Self.window(tabs: 3)
         let strip = StripMotion(window: window)
         strip.sync(width: 900)
@@ -46,12 +46,77 @@ import Thrush
             for slot in strip.slots { _ = (slot.x, slot.width) }
         } onChange: { moved.isSet = true }
         strip.sync(width: 880)
-        strip.sync(width: 500)
-        #expect(!moved.isSet, "Tabs keep their places as the window narrows, and scroll once the row is short.")
-        #expect(strip.scrollLimit > 0)
+        #expect(!moved.isSet, "Tabs keep their places as the window narrows while the row holds them at 140 pt.")
     }
 
-    /// Tabs keep their width and scroll, so New Tab, what the trailing end offers and the corner's capsule always show,
+    /// A full row narrows every tab to one width before it scrolls them, and a tab under 120 pt shows no shortcut.
+    @Test func aFullRowNarrowsItsTabsBeforeItScrolls() {
+        let (window, _) = Self.window(tabs: 6)
+        let strip = StripMotion(window: window)
+        var widths: [Double] = []
+        for width in stride(from: 1400.0, through: 400, by: -20) {
+            strip.sync(width: width)
+            let tab = strip.slots[0].width.target
+            #expect(strip.slots.allSatisfy { $0.width.target == tab }, "at \(width)")
+            #expect(tab <= StripMotion.tabWidth && tab >= StripMotion.leastTabWidth, "at \(width)")
+            #expect(strip.scrollLimit < 0.001 || tab == StripMotion.leastTabWidth,
+                    "Only 100 pt tabs scroll, at \(width)")
+            #expect((strip.shortcut(strip.slots[1]) != nil) == (tab >= StripMotion.shortcutWidth), "at \(width)")
+            widths.append(tab)
+        }
+        #expect(widths.first == StripMotion.tabWidth && widths.last == StripMotion.leastTabWidth)
+        #expect(widths.contains { $0 > StripMotion.leastTabWidth && $0 < StripMotion.tabWidth })
+        #expect(strip.scrollLimit > 0)
+
+        // Selecting a tab on a narrowed row moves no tab.
+        strip.sync(width: 1000)
+        let places = strip.slots.map(\.x.target), sizes = strip.slots.map(\.width.target)
+        #expect(sizes[0] < StripMotion.tabWidth && strip.scrollLimit < 0.001)
+        window.selection = window.tabs[3].id
+        strip.sync(width: 1000)
+        #expect(strip.slots.map(\.x.target) == places && strip.slots.map(\.width.target) == sizes)
+    }
+
+    /// A tab dragged in from another window opens its gap without scrolling the row under the pointer, even before a
+    /// selected tab at the row's end.
+    @Test func aGapForATabFromAnotherWindowLeavesTheRowWhereItIs() {
+        let (window, tabs) = Self.window(tabs: 12)
+        window.selection = tabs[11].id
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let scroll = strip.scroll.target
+        #expect(scroll > 0)
+        let place = strip.frame(of: strip.slots[10])
+        strip.openGap(isPinned: false, at: place.midX)
+        #expect(strip.scroll.target == scroll)
+        strip.closeGap()
+        #expect(strip.scroll.target == scroll)
+    }
+
+    /// A click that closes a tab on a narrowed row keeps the rest at their width while the pointer stays on the row, so
+    /// the next close button comes under it, and they widen once it leaves.
+    @Test func aClickedCloseKeepsTheRestsWidthUntilThePointerLeavesTheRow() throws {
+        let (window, tabs) = Self.window(tabs: 5)
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let width = strip.slots[0].width.target
+        #expect(width < StripMotion.tabWidth)
+        let close = strip.closeFrame(of: strip.slots[2])
+        let point = CGPoint(x: close.midX, y: close.midY)
+        strip.pointerMoved(to: point)
+        strip.keepWidths()
+        _ = window.remove(tabs[2])
+        strip.sync(width: 900)
+        let rest = strip.slots.filter { !$0.isClosing }
+        #expect(rest.allSatisfy { $0.width.target == width })
+        let next = try #require(rest.first { $0.id == tabs[3].id })
+        #expect(strip.closeFrame(of: next).contains(point))
+
+        strip.pointerMoved(to: CGPoint(x: point.x, y: strip.capsuleFrame.maxY + 10))
+        #expect(rest.allSatisfy { $0.width.target == StripMotion.tabWidth })
+    }
+
+    /// Tabs narrow and then scroll, so New Tab, what the trailing end offers and the corner's capsule always show,
     /// with the least gap before what's offered. A window that holds a page keeps room for a page's capsule whichever
     /// tab is selected, and one of only terminals keeps room for a local address's globe.
     @Test func theRowKeepsRoomForWhatTheTrailingEndOffers() {
@@ -70,13 +135,13 @@ import Thrush
 
         // On a short row the tabs keep one tab while the gap closes and the page's capsule shortens to its least, and
         // then give up the rest.
-        #expect(kept(696) == StripMotion.leastGap + PageControls.width + StripMotion.offeredInset)
-        #expect(strip.capsuleFrame.width == StripMotion.tabWidth + 2 * StripMotion.inset)
-        #expect(kept(528) == StripMotion.spacing + PageControls.compactWidth + StripMotion.offeredInset)
-        #expect(strip.capsuleFrame.width == StripMotion.tabWidth + 2 * StripMotion.inset)
+        #expect(kept(656) == StripMotion.leastGap + PageControls.width + StripMotion.offeredInset)
+        #expect(strip.capsuleFrame.width == StripMotion.leastTabWidth + 2 * StripMotion.inset)
+        #expect(kept(488) == StripMotion.spacing + PageControls.compactWidth + StripMotion.offeredInset)
+        #expect(strip.capsuleFrame.width == StripMotion.leastTabWidth + 2 * StripMotion.inset)
         #expect(kept(420) == StripMotion.spacing + PageControls.compactWidth + StripMotion.offeredInset)
         #expect(strip.capsuleFrame.width > 2 * StripMotion.inset)
-        #expect(strip.slots.allSatisfy { $0.width.target == StripMotion.tabWidth })
+        #expect(strip.slots.allSatisfy { $0.width.target == StripMotion.leastTabWidth })
     }
 
     /// Pinned tabs hold the capsule's leading end as the rest scroll beside them, and a tab scrolled under them takes
@@ -234,7 +299,8 @@ import Thrush
         window.isLocating = true
         strip.sync(width: 900)
         walk("open")
-        #expect(strip.slots.map(\.width.value) == widths)
+        // The tabs narrow and then scroll, as in a narrower window.
+        #expect(strip.slots.allSatisfy { $0.width.value == StripMotion.leastTabWidth })
         #expect(strip.scroll.value > 0)
         window.isLocating = false
         strip.sync(width: 900)

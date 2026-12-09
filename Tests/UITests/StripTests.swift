@@ -212,9 +212,9 @@ final class StripTests: AppTestCase {
         save("tab-on-other-window")
     }
 
-    /// A row of more tabs than the window holds scrolls beside its pinned tab, fading where it runs past an end, and
-    /// keeps New Tab and the trailing end in the window down to its least width. A tab held at the row's faded end
-    /// scrolls it to the end.
+    /// A row of more tabs than the window holds at 100 pt scrolls beside its pinned tab, fading where it runs past an
+    /// end, and keeps New Tab and the trailing end in the window down to its least width. A tab held at the row's faded
+    /// end scrolls it to the end.
     func testAFullRow() throws {
         try launch()
         defer { app.terminate() }
@@ -259,7 +259,7 @@ final class StripTests: AppTestCase {
         save("held-to-end")
 
         // Down to the window's least width, New Tab and the trailing end stay in the window.
-        for width: CGFloat in [696, 528, 420] {
+        for width: CGFloat in [656, 488, 420] {
             let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
                 .withOffset(CGVector(dx: 2, dy: 0))
             edge.click(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: width - window.frame.width, dy: 0)),

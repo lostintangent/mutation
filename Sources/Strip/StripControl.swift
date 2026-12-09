@@ -191,6 +191,7 @@ struct StripControl: NSViewRepresentable {
                 closing = nil
                 if let slot = motion.slots.first(where: { $0.id == id && !$0.isClosing }),
                    motion.closeFrame(of: slot).contains(point) {
+                    motion.keepWidths()
                     close(slot.tab)
                 }
                 return

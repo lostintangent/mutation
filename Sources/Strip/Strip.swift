@@ -360,16 +360,19 @@ struct TabLabel: View {
                 }
                 if let shortcut {
                     // The menu bar reads it, so VoiceOver hears it there.
-                    Text("⌘\(shortcut)")
+                    Text(verbatim: "⌘\(shortcut)")
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
                         .fixedSize()
                         .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
             }
         }
         .padding(.horizontal, isPinned ? 0 : 9)
+        // A shortcut fades as its tab narrows past the width that shows it and widens back.
+        .animation(.easeOut(duration: 0.1), value: shortcut == nil)
         // Muting and unmuting cross-fade, and a tab that plays nothing as it unmutes fades its symbol out alone.
         .animation(.easeOut(duration: 0.15), value: tab.isMuted)
         .onChange(of: tab.isPlayingSound) { played, plays in
@@ -387,12 +390,15 @@ struct TabLabel: View {
         Text(tab.shownTitle)
             .font(.system(size: 13, weight: isSelected ? .medium : .regular))
             .lineLimit(1)
-            // The secondary label color reads under 4.5:1 on the strip's glass, so a tab that isn't selected takes more
-            // of the label's.
-            .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color(nsColor: .labelColor).opacity(0.72)))
+            .foregroundStyle(isSelected ? Self.selectedTitle : Self.title)
             // What the title card says under the title is the tab's help.
             .accessibilityHint(Text(verbatim: TitleCard.place(of: tab.focused.location) ?? ""))
     }
+
+    private static let selectedTitle = AnyShapeStyle(.primary)
+    /// The secondary label color reads under 4.5:1 on the strip's glass, so a tab that isn't selected takes more of
+    /// the label's.
+    private static let title = AnyShapeStyle(Color(nsColor: .labelColor).opacity(0.72))
 
     @ViewBuilder private func icon(showsSound: Bool) -> some View {
         if showsClose {
