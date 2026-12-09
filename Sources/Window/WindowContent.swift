@@ -17,17 +17,15 @@ struct WindowContent: View {
         ZStack(alignment: .top) {
             WindowMaterial()
             // Each canvas runs up under the strip, and the terminal keeps its grid below it.
-            ZStack(alignment: .topLeading) {
+            TabLayout {
                 ForEach(window.tabs.filter { $0.id == window.selection || (joined?.contains($0.id) ?? true) }) { tab in
                     // A window whose only tab is in hand shows nothing.
                     let isSelected = tab.id == window.selection && tab.id != controller.strip.torn
-                    // A hidden tab keeps the size it was last laid out at, or the shown tab's as it joins, and takes
-                    // none of the stack's, so resizing the window lays out only the tab that shows. A hidden tab
-                    // catches up as it shows.
+                    // A hidden tab keeps the size it was last laid out at, or the shown tab's as it joins, so
+                    // resizing the window lays out only the tab that shows. A hidden tab catches up as it shows.
                     let held = isSelected ? nil : controller.motion(of: tab).size ?? shown
                     SplitsView(window: window, tab: tab, isActive: isSelected, controller: controller)
-                        .frame(width: held?.width, height: held?.height)
-                        .frame(width: held == nil ? nil : 0, height: held == nil ? nil : 0, alignment: .topLeading)
+                        .layoutValue(key: TabLayout.Held.self, value: held)
                         // A tab draws as one group, so its views keep a container of their own as it hides and
                         // shows. Without one, each change of opacity moves them into or out of a container, and
                         // every move lays out the window again.
@@ -67,5 +65,26 @@ struct WindowContent: View {
     private struct FocusTarget: Equatable {
         let tab: UUID
         let split: UUID
+    }
+
+    /// Lays every tab's canvas at the window's top leading corner, the shown tab at the window's size and each hidden
+    /// tab at the size it holds. Unlike a ZStack, it asks no tab where its edges are, so a frame that adds, shows or
+    /// resizes a tab doesn't walk every hidden tab's views to align them.
+    private struct TabLayout: Layout {
+        /// The size a hidden tab holds, or nil for the tab that shows.
+        struct Held: LayoutValueKey {
+            static let defaultValue: CGSize? = nil
+        }
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            proposal.replacingUnspecifiedDimensions()
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for subview in subviews {
+                subview.place(at: bounds.origin, anchor: .topLeading,
+                              proposal: ProposedViewSize(subview[Held.self] ?? bounds.size))
+            }
+        }
     }
 }
