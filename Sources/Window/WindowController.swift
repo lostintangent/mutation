@@ -164,7 +164,7 @@ import Thrush
                     move.cancel()
                     return true
                 }
-                return self.holds(event) || Self.zoomsIn(event)
+                return self.holds(event) || Self.repeatsMenuItem(for: event) || Self.zoomsIn(event)
             }
             return handled ? nil : event
         }
@@ -181,6 +181,43 @@ import Thrush
                                           keyCode: event.keyCode)
         else { return false }
         return NSApp.mainMenu?.performKeyEquivalent(with: plus) == true
+    }
+
+    // MARK: Menu keys
+
+    /// How long AppKit flashes a menu's title for a key that runs one of its items. A menu key within it of the last
+    /// one makes `NSMenu.performKeyEquivalent` sleep the main thread 25 to 37 ms until the flash has shown. It's AppKit's
+    /// own timing, measured on macOS 27.2, which no document gives.
+    private static let menuFlash: TimeInterval = 0.125
+    /// The last key that ran a menu item, and the item it ran.
+    private static var lastMenuKey: (key: NSEvent, item: NSMenuItem)?
+
+    /// Notes each key that runs a menu item, as AppKit matched it, so the same key pressed again can run it at once.
+    static func noteMenuKeys() {
+        NotificationCenter.default.addObserver(self, selector: #selector(noteMenuKey(_:)),
+                                               name: NSMenu.didSendActionNotification, object: nil)
+    }
+
+    @objc private static func noteMenuKey(_ note: Notification) {
+        guard let key = NSApp.currentEvent, key.type == .keyDown,
+              let item = note.userInfo?["MenuItem"] as? NSMenuItem else { return }
+        lastMenuKey = (key, item)
+    }
+
+    /// Runs the item the same key last ran when the key comes again within AppKit's flash, as a quick ⌘T⌘T or a held
+    /// ⌘⇧] does, so the main thread doesn't sleep through the frames that show it. A key on its own goes to the menus,
+    /// which flash its menu's title. Returns whether it ran the item.
+    private static func repeatsMenuItem(for key: NSEvent) -> Bool {
+        let modifiers: NSEvent.ModifierFlags = [.command, .shift, .option, .control]
+        guard let (last, item) = lastMenuKey, key.keyCode == last.keyCode,
+              key.modifierFlags.intersection(modifiers) == last.modifierFlags.intersection(modifiers),
+              key.timestamp - last.timestamp < menuFlash, let menu = item.menu, let action = item.action
+        else { return false }
+        lastMenuKey = (key, item)
+        // The window's views take a key before the menus do.
+        if key.window?.performKeyEquivalent(with: key) == true { return true }
+        menu.update()
+        return item.isEnabled && NSApp.sendAction(action, to: item.target, from: item)
     }
 
     required init?(coder: NSCoder) { nil }

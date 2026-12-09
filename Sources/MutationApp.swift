@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The quick terminal's menu bar item and hotkey cost a launch about 15 ms, so they wait for its window.
         WindowController.afterFirstFrame { QuickTerminal.shared.start() }
         SecureKeyboardEntry.shared.start()
+        WindowController.noteMenuKeys()
         Server.start()
         Updater.shared.start()
         NSApp.servicesProvider = self
