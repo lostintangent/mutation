@@ -522,7 +522,7 @@ import SwiftUI
         updateHover()
         onLayout?()
         if card != nil { onCard?(false) }
-        clock.start()
+        start()
     }
 
     // MARK: The pointer
@@ -649,7 +649,7 @@ import SwiftUI
             lifted = slot.id
             lift.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.lift)
             updateHover()
-            clock.start()
+            start()
         }
         heldPoint = point
         // A tab stays among its own, pinned or not.
@@ -777,7 +777,7 @@ import SwiftUI
     func settled(_ id: UUID) {
         guard torn != id, let slot = slots.first(where: { $0.id == id }) else { return }
         if Motion.reducesMotion { slot.ink.move(to: 1, on: Motion.fade(0.15)) } else { slot.ink.jump(to: 1) }
-        clock.start()
+        start()
     }
 
     /// Ends a press, and returns whether it was a drag, whose tab settles into its place.
@@ -806,13 +806,25 @@ import SwiftUI
             || slots.contains { $0.x.isMoving || $0.width.isMoving || $0.ink.isMoving }
     }
 
-    /// Moves everything one frame on, and returns whether anything still moves.
+    /// Runs the clock from a change. A stopped clock would first step on the display's next frame, so the motion takes
+    /// its first step here, in the frame of the change that started it.
+    private func start() {
+        if !clock.isRunning { advance(clock.interval) }
+        clock.start()
+    }
+
+    /// Moves everything one frame on, the row under a held tab included, and returns whether anything still moves.
     func step(_ seconds: Double) -> Bool {
         let speed = heldScroll
         if speed != 0 {
             scroll.jump(to: min(max(0, scroll.value + speed * seconds), scrollLimit))
             drag(to: heldPoint)
         }
+        return advance(seconds)
+    }
+
+    /// Moves the springs one frame on, and returns whether anything still moves.
+    @discardableResult private func advance(_ seconds: Double) -> Bool {
         for slot in slots {
             if slot.x.isMoving { slot.x.step(seconds) }
             if slot.width.isMoving { slot.width.step(seconds) }

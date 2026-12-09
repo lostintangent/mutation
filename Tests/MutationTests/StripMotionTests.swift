@@ -255,6 +255,19 @@ import Thrush
         } while strip.step(1.0 / 120)
     }
 
+    @Test func aSelectionMovesInTheFrameThatChangesIt() throws {
+        let (window, tabs) = Self.window(tabs: 3)
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let from = strip.selectionX.value
+        let target = window.selection == tabs[0].id ? tabs[2] : tabs[0]
+        window.selection = target.id
+        strip.sync(width: 900)
+        let to = try #require(strip.slots.first { $0.id == target.id }).x.target
+        let moved = strip.selectionX.value - from
+        #expect(moved != 0 && abs(moved) < abs(to - from) && (moved > 0) == (to > from))
+    }
+
     /// Past 24 pt below the strip a tab leaves it, and the window shows what it showed before the press, or what
     /// would take the tab's place had it closed, or with its only tab nothing.
     @Test func aTabPulledOffTheStripLeavesItsWindowShowingWhatItShowedBefore() throws {
