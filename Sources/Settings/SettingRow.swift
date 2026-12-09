@@ -31,7 +31,8 @@ struct SettingRow: View {
                 .font(.system(size: 13, weight: inPalette ? .regular : .medium))
                 .lineLimit(1)
                 .layoutPriority(1)
-            Spacer(minLength: inPalette ? 12 : 4)
+            // In the list the stack's spacing on each side is gap enough, which leaves the longest title its room.
+            Spacer(minLength: inPalette ? 12 : 0)
             value
         }
         .help(setting.tooltip.map { Text($0) } ?? Text(verbatim: ""))
