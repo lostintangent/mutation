@@ -205,6 +205,11 @@ private struct TabSlot: View {
             }
             .opacity(slot.ink.value * (motion.lifted == slot.id ? 0 : 1))
             .offset(x: slot.x.value)
+            // The row lines its tabs up by their leading and top edges, which are always at 0. Saying so keeps SwiftUI
+            // from asking every view in each label for them whenever the strip lays out again, on every step of a
+            // resize.
+            .alignmentGuide(.leading) { _ in 0 }
+            .alignmentGuide(.top) { _ in 0 }
     }
 }
 
