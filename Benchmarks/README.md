@@ -10,6 +10,7 @@ scripts/bench.sh -- --each 60
 
 **The run.** The script builds the app with its benchmark, `MutationBench` in `Benchmarks`, which Mutation.app ships none of, and copies it under a bundle ID of its own, with its own server, folder and defaults, so it never touches the workspace or login item of a Mutation someone is using. The copy opens one window and plays every motion in [the design](../docs/design.md) at real speed, with a half-second rest after each:
 - From five tabs, New Tab and Close.
+- New Tab twice, pressing ⌘T and again 80 ms later, within the time AppKit flashes the menu for the first, then Close for each. Next Tab held, holding ⌘⇧] for a dozen repeats at the Mac's key repeat rate.
 - Select, Type a line into the selected shell a key at a time and clear it, and Reorder by dragging a tab three places and back.
 - The title card: the pointer rests on a tab until its card shows, moves to the next tab, which the card glides to, and leaves the strip, which the card waits out before it fades.
 - The palette opening, two letters typed into it, and Esc closing it, then opening again with each letter timed on its own.
@@ -37,7 +38,7 @@ Runs on one Mac take turns. Every checkout's copy shares the bundle ID's folder,
 gh workflow run benchmark.yml --ref BRANCH -f base=main
 ```
 
-The app plays the run in process. It presses, drags and clicks the strip with events sent to its window, presses the quick terminal's hotkey with the event the system sends the app for it, and calls what the menus and keys call for the rest, so it needs no permission and never moves the pointer. For the run alone the hotkey is ⌃⌥⇧⌘F20. The run never brings the app forward, but the quick terminal's sheet has the keyboard for the second or so it shows, as it would for anyone who summons it. A motion that doesn't do what it plays fails the run, so the run never measures a motion that didn't happen.
+The app plays the run in process. It presses, drags and clicks the strip with events sent to its window, presses the quick terminal's hotkey and the menu keys of New Tab twice and Next Tab held with the events the system sends the app for them, and calls what the menus and keys call for the rest, so it needs no permission and never moves the pointer. For the run alone the hotkey is ⌃⌥⇧⌘F20. The run never brings the app forward, but the quick terminal's sheet has the keyboard for the second or so it shows, as it would for anyone who summons it. A motion that doesn't do what it plays fails the run, so the run never measures a motion that didn't happen.
 
 **What it measures.** The window's display link marks each frame, and a run loop observer times each stretch the main thread is awake. For each frame, the app records:
 - **Work:** the main thread's processor time. Time other processes take its core doesn't count, so a busy Mac still measures the app.

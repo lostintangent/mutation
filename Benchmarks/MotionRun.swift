@@ -208,6 +208,8 @@ import os
             }
             self.window = window
             self.nsWindow = nsWindow
+            // The menus act on the window in front, which is this one even while the app isn't.
+            workspace.front = window
             strip = controller.strip
             stopwatch.start(on: nsWindow)
             await rest(0.5)
@@ -215,15 +217,36 @@ import os
 
             await round {
                 await self.play("New Tab") { self.newTab() }
-                await self.play("Close") {
-                    let count = window.tabs.count
-                    await self.click(self.strip.closeFrame(of: self.strip.slots[count - 1]))
-                    return window.tabs.count == count - 1
-                }
+                await self.play("Close") { await self.closeLast() }
                 // A click's close keeps the tabs' width until the pointer leaves the row, so the next moment waits for
                 // them to take the room back.
                 self.strip.pointerMoved(to: nil)
                 await self.rest(1)
+            }
+            await round {
+                // The second ⌘T comes within the menu's flash of the first, as a person opening two tabs presses it.
+                await self.play("New Tab twice", for: 0.8) {
+                    let count = window.tabs.count
+                    self.pressMenuKey(17, .maskCommand)
+                    await self.rest(0.08)
+                    self.pressMenuKey(17, .maskCommand)
+                    for _ in 0..<50 where window.tabs.count < count + 2 { await self.rest(0.02) }
+                    return window.tabs.count == count + 2
+                }
+                for _ in 0..<2 { await self.play("Close") { await self.closeLast() } }
+                self.strip.pointerMoved(to: nil)
+                await self.rest(1)
+                // ⌘⇧] held steps through the tabs at the Mac's key repeat rate.
+                await self.play("Next Tab held", for: 1.6) {
+                    let start = window.tabs.firstIndex { $0.id == window.selection } ?? 0
+                    self.pressMenuKey(30, [.maskCommand, .maskShift])
+                    await self.rest(NSEvent.keyRepeatDelay)
+                    for _ in 0..<12 {
+                        self.pressMenuKey(30, [.maskCommand, .maskShift], repeating: true)
+                        await self.rest(NSEvent.keyRepeatInterval)
+                    }
+                    return window.selection == window.tabs[(start + 13) % window.tabs.count].id
+                }
             }
             await round {
                 // Two tabs apart among those clear of the row's faded ends, since selecting a tab under a fade
@@ -501,6 +524,12 @@ import os
             return window.tabs.count == count + 1
         }
 
+        private func closeLast() async -> Bool {
+            let count = window.tabs.count
+            await click(strip.closeFrame(of: strip.slots[count - 1]))
+            return window.tabs.count == count - 1
+        }
+
         private func split(_ axis: SplitTree.Axis) -> Bool {
             let count = window.selectedTab.splits.count
             workspace.split(window, on: axis)
@@ -704,6 +733,20 @@ import os
         private var paletteField: NSTextView? {
             guard palette.isOpen, palette.hasKeyboard else { return nil }
             return nsWindow.firstResponder as? NSTextView
+        }
+
+        /// Presses a key a menu item takes with the event the system puts on the app's queue for it, so it goes through
+        /// the window's key monitor and the menus as a person's does, at the time it's pressed.
+        private func pressMenuKey(_ code: CGKeyCode, _ flags: CGEventFlags, repeating: Bool = false) {
+            guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return }
+            key.flags = flags
+            key.timestamp = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            key.setIntegerValueField(.keyboardEventAutorepeat, value: repeating ? 1 : 0)
+            // The window the system sends a key to.
+            key.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(nsWindow.windowNumber))
+            guard let event = NSEvent(cgEvent: key) else { return }
+            MotionCheck.input()
+            NSApp.postEvent(event, atStart: false)
         }
 
         private func press(_ input: NSResponder, _ characters: String, ignoringModifiers: String? = nil, code: UInt16,
