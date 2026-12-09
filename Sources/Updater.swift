@@ -147,7 +147,8 @@ import Security
 
     /// The release a feed lists.
     private static func release(at feed: URL) async throws -> Release? {
-        var request = URLRequest(url: feed)
+        // Each look asks again, since a cached answer, which GitHub allows for a minute, would miss a release.
+        var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw URLError(.badServerResponse) }
