@@ -37,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Workspace.shared.launch()
-        QuickTerminal.shared.start()
+        // The quick terminal's menu bar item and hotkey cost a launch about 15 ms, so they wait for its window.
+        WindowController.afterFirstFrame { QuickTerminal.shared.start() }
         SecureKeyboardEntry.shared.start()
         Server.start()
         Updater.shared.start()

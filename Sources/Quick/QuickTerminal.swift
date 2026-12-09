@@ -50,16 +50,16 @@ import Thrush
     /// The sheet's height, and how far down the screens the pointer was, as a drag on its bottom edge began.
     @ObservationIgnored private var resizing: (height: CGFloat, pointer: CGFloat)?
 
-    /// Puts the item in the menu bar and listens for the hotkey, as Settings say. Once the launch first leaves the main
-    /// thread idle, the sheet's terminal starts and the sheet is made, so the first summon makes neither in its frames
-    /// and its text is there the moment it comes.
+    /// Puts the item in the menu bar and listens for the hotkey, as Settings say. Once the main thread next goes idle,
+    /// the sheet's terminal starts and the sheet is made, so the first summon makes neither in its frames and its text
+    /// is there the moment it comes.
     func start() {
         applySettings()
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil,
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySettings() }
         }
-        // It runs once, last as the main thread goes to wait, after Core Animation commits the launch's frame.
+        // It runs once, last as the main thread goes to wait, after Core Animation commits the pass's frame.
         let idle = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false,
                                                       .max) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.prepare() }
