@@ -428,11 +428,13 @@ package struct SplitsView: View {
 /// What a canvas with nothing in it shows: the theme's background, as an empty terminal draws it. One that covers
 /// something draws the window's material under it too. It reads the settings itself, since a view holding them
 /// differs from its last one each time its parent runs, and ``SplitsView`` would then run its body for every hidden
-/// tab.
-struct EmptyCanvas: View {
+/// tab. For the same reason it compares by what it's asked to draw, and the settings update it themselves.
+struct EmptyCanvas: View, Equatable {
     var isFocused = false
     var covers = true
     private var settings = TerminalSettings()
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.isFocused == b.isFocused && a.covers == b.covers }
 
     var body: some View {
         let theme = settings.theme(focused: isFocused)

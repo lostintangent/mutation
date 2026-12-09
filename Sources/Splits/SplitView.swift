@@ -115,8 +115,9 @@ extension SplitView {
 
     /// A split's terminal, drawn and typed as Settings say. It reads the settings itself, since a view holding them
     /// differs from its last one each time its parent runs, and every split would then run its body on each frame of a
-    /// motion.
-    private struct Terminal: View {
+    /// motion. For the same reason it compares by what it shows: the settings update it themselves, and the menu's items
+    /// always come from the same split.
+    private struct Terminal: View, Equatable {
         let client: TerminalClient
         let window: Window
         let controller: WindowController
@@ -127,6 +128,11 @@ extension SplitView {
         private var settings = TerminalSettings()
         /// Whether the terminal draws as the focused split, which follows focus a transaction later.
         @State private var looksFocused: Bool?
+
+        nonisolated static func == (a: Self, b: Self) -> Bool {
+            a.client === b.client && a.window === b.window && a.controller === b.controller && a.isActive == b.isActive
+                && a.isFocused == b.isFocused && a.zoom == b.zoom
+        }
 
         var body: some View {
             TerminalView(client, isActive: isActive, isFocused: looksFocused ?? isFocused, settings: settings,
