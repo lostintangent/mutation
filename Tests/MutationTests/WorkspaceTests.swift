@@ -155,6 +155,25 @@ import Testing
         #expect(!window.isEditingAddress)
     }
 
+    /// Each tab knows whether it's selected, so its canvas follows its own selection, as a tab moves between windows
+    /// too.
+    @Test func onlyTheSelectedTabIsMarkedSelected() {
+        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
+                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let (a, b, c) = (Tab(workspace.terminal()), Tab(workspace.terminal()), Tab(workspace.terminal()))
+        let window = Window(tabs: [a, b], selection: b.id)
+        #expect(!a.isSelected && b.isSelected)
+        window.selection = a.id
+        #expect(a.isSelected && !b.isSelected)
+        window.insert(c)
+        #expect(!a.isSelected && c.isSelected)
+        _ = window.remove(c)
+        let other = Window(tabs: [Tab(workspace.terminal())])
+        other.insert(c, at: 0)
+        other.selection = other.tabs[1].id
+        #expect(!c.isSelected && window.tabs.filter(\.isSelected).map(\.id) == [window.selection])
+    }
+
     /// New Web Tab's field edits the blank page it opens, so what's typed loads there.
     @Test func aNewWebTabOpensTheFieldOnABlankPageAtTheEnd() throws {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,

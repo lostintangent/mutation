@@ -150,6 +150,9 @@ import Thrush
     @ObservationIgnored package var isResizing = false
     /// When the tab last came in front, which orders the palette's tabs.
     @ObservationIgnored var lastShown = Date.distantPast
+    /// Whether the tab is its window's selection, which the window keeps in step, so a view of one tab can follow
+    /// its own selection without rerunning for every other tab's.
+    fileprivate(set) var isSelected = false
 
     init(id: UUID = UUID(), tree: SplitTree, splits: [Split], focus: UUID) {
         self.id = id
@@ -287,6 +290,7 @@ import Thrush
         didSet {
             selectedTab.lastShown = .now
             if selection != oldValue { isLocating = false }
+            markSelection()
         }
     }
     /// Whether the location field is open at the strip's trailing end. It belongs to the selected tab, so choosing
@@ -306,9 +310,15 @@ import Thrush
         self.id = id
         self.tabs = tabs
         self.selection = selection.flatMap { id in tabs.first { $0.id == id }?.id } ?? tabs[0].id
+        markSelection()
     }
 
     package var selectedTab: Tab { tabs.first { $0.id == selection } ?? tabs[0] }
+
+    /// Marks the selected tab and unmarks the rest, writing only the tabs that change.
+    private func markSelection() {
+        for tab in tabs where tab.isSelected != (tab.id == selection) { tab.isSelected = tab.id == selection }
+    }
 
     /// How many tabs are pinned, which always come first.
     var pinnedCount: Int { tabs.prefix { $0.isPinned }.count }
@@ -337,6 +347,7 @@ import Thrush
     func remove(_ tab: Tab) -> Int? {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return nil }
         tabs.remove(at: index)
+        tab.isSelected = false
         if selection == tab.id, !tabs.isEmpty { selection = tabs[min(index, tabs.count - 1)].id }
         return index
     }
