@@ -158,6 +158,41 @@ import Thrush
         nsWindow.close()
     }
 
+    @Test func aKeyTypedInASplitUnderAnotherReachesIt() async throws {
+        var reached: [NSResponder?] = []
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { if event.characters == "q" { reached.append(event.window?.firstResponder) } }
+            return event
+        }
+        defer { monitor.map(NSEvent.removeMonitor) }
+        let tab = Tab(terminal(a))
+        tab.insert(terminal(b), beside: a, on: .vertical)
+        tab.insert(terminal(c), beside: b, on: .vertical)
+        tab.focus = a
+        let controller = WindowController(window: Window(tabs: [tab]))
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        func shown(at y: CGFloat) -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: y), in: content) }
+        let top = try #require(await settles { nsWindow.firstResponder === shown(at: content.frame.height * 0.8) }
+            ? shown(at: content.frame.height * 0.8) : nil)
+        // The first split takes half the tab, and the two below it a quarter each.
+        let view = try #require(shown(at: content.frame.height * 3 / 8))
+        #expect(view !== top)
+
+        // A click gives the middle split's terminal the keyboard, and the tab's focus follows it there.
+        nsWindow.makeFirstResponder(view)
+        controller.followKeyboard(onClick: true)
+        #expect(tab.focus == b)
+        try await Task.sleep(for: .milliseconds(100))
+        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "q",
+                                                charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
+        NSApp.sendEvent(key)
+        #expect(await settles { reached.last.flatMap { $0 } === view })
+        nsWindow.close()
+    }
+
     private func terminal(_ id: UUID) -> Split {
         Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
     }

@@ -53,10 +53,10 @@ package struct SplitsView: View {
                     // split or the empty canvas a moved one leaves keeps its place while its neighbors' dividers cross
                     // it, so each shows only part of where it lies.
                     let place = canvas.grid ?? canvas.frame.value
+                    // A canvas clips to where it shows, so a split's views lie in its own frame, where the window
+                    // looks for the view that takes its keyboard. A top split's reaches up under the strip, and its
+                    // terminal insets its grid by as much.
                     let shown = canvas.isClosing ? motion.uncovered(canvas) : canvas.frame.value
-                    // A terminal's canvas reaches up under the strip and insets its grid by as much as the view that
-                    // clips it lies under the strip, so the clip reaches the tab's top unless it hides the split's.
-                    let top = place.minY < shown.minY ? shown.minY : bounds.minY
                     let isMaximized = tab.isMaximized && canvas.id == tab.focus && !canvas.isClosing
                     Group {
                         if let split = canvas.split {
@@ -74,11 +74,11 @@ package struct SplitsView: View {
                             if canvas.isClosing, canvas.split != nil { EmptyCanvas().opacity(1 - canvas.ink.value) }
                         }
                         .padding(.leading, place.minX - shown.minX)
-                        .padding(.top, place.minY - top)
-                        .frame(width: shown.width, height: shown.maxY - top, alignment: .topLeading)
+                        .padding(.top, place.minY - shown.minY)
+                        .frame(width: shown.width, height: shown.height, alignment: .topLeading)
                         .clipped()
                         .padding(.leading, shown.minX)
-                        .padding(.top, top)
+                        .padding(.top, shown.minY)
                         // A maximized split's neighbors keep drawing under it, so they're current when it's restored.
                         .allowsHitTesting(!canvas.isClosing && (!tab.isMaximized || isMaximized))
                         .zIndex(motion.covering == canvas.id ? 2 : canvas.isClosing ? -1 : 0)
