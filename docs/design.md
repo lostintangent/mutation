@@ -46,6 +46,8 @@ A split that doesn't take keys draws its background at 86%, as [focus](#focus) d
 
 ![The same window in Dark and Light with Reduce Transparency. The canvas is the theme's opaque background, and the tabs' capsule, New Tab and the corner's capsule are opaque with an outline.](reduce-transparency.png)
 
+**Hairlines** in the glass, between a capsule's parts and between a list's groups, are the label color at 20%, at least 1.5:1 against the glass beside them in Dark and Light and on the opaque backing.
+
 The material stays active in a window that isn't key, so a build you're watching beside a browser keeps its look. The strip dims with the system's toolbar glass and the cursor draws hollow, which is how an inactive window reads. The window server draws the material, so the app still draws no frames while nothing changes.
 
 ## The strip
@@ -287,11 +289,11 @@ A terminal's split has a handle in its top trailing corner, a capsule of glass w
 
 | Part | Looks like |
 | --- | --- |
-| The capsule | Regular glass 24 pt tall, 8 pt inside the split's trailing edge and 5 pt below its top or the strip, so at the window's edge it lines up under the corner's capsule |
-| Its buttons | Split Right with `rectangle.split.2x1` and Split Down with `rectangle.split.1x2`, a hairline 12 pt tall, then Maximize Split with `arrow.up.left.and.arrow.down.right` and Close Split with `xmark`, which sits at the corner as a window's close button sits at its own. Each is 24 pt square, its symbol at 11.5 pt, or 10.5 pt for the arrows and the xmark, in the label color at 85%. |
-| Its size | 107 pt wide, so while it shows it covers the last 13 columns of the first row |
-| A button under the pointer | A 21 pt circle of the label color at 16% in Dark and 9% in Light, and after a moment the system's tooltip with its name |
-| In a tab of one split | It leaves out Maximize Split and is 83 pt wide, and Close Split closes the tab |
+| The capsule | Regular glass 28 pt tall, 8 pt inside the split's trailing edge and 5 pt below its top or the strip, so at the window's edge it lines up under the corner's capsule |
+| Its buttons | Split Right with `rectangle.split.2x1` and Split Down with `rectangle.split.1x2`, a hairline 14 pt tall, then Maximize Split with `arrow.up.left.and.arrow.down.right` and Close Split with `xmark`, which sits at the corner as a window's close button sits at its own. Each is 26 pt wide and as tall as the capsule, its symbol at 11.5 pt, or 10.5 pt for the arrows and the xmark, in the label color at 85%. 1 pt of glass at each end centers each end's circle on the capsule's end. |
+| Its size | 119 pt wide, so while it shows it covers the last 15 columns of the first row |
+| A button under the pointer | A 22 pt circle of the label color at 16% in Dark and 9% in Light, and after a moment the system's tooltip with its name |
+| In a tab of one split | It leaves out Maximize Split and is 93 pt wide, and Close Split closes the tab |
 | On a maximized split | Restore Split, with `arrow.down.right.and.arrow.up.left`, in Maximize Split's place |
 
 | When | The handle |

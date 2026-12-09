@@ -190,7 +190,7 @@ struct PageControls: View {
                 control("Reload", "arrow.clockwise", enabled: true, action: page.reload)
             }
             if showsSplitButtons {
-                Rectangle().fill(.primary.opacity(0.14)).frame(width: 1, height: 16).frame(width: 5)
+                Rectangle().fill(Hairline.ink).frame(width: 1, height: 16).frame(width: 5)
                 ForEach([Split.Action.maximize, .close], id: \.self) { action in
                     control(action.title(in: tab), action.symbol(in: tab), enabled: true) {
                         action.perform(on: split, in: tab, controller: controller)

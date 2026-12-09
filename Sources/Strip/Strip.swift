@@ -272,7 +272,7 @@ private struct PinnedHairline: View {
         let slots = motion.slots.filter { !$0.isClosing }
         if slots.first?.isPinned == true, let first = slots.first(where: { !$0.isPinned }) {
             Capsule()
-                .fill(.primary.opacity(0.14))
+                .fill(Hairline.ink)
                 .frame(width: 1, height: 14)
                 .offset(x: first.x.value - StripMotion.tabSpacing - (StripMotion.hairline + 1) / 2 + 0.5, y: 7)
         }
@@ -774,7 +774,7 @@ private struct NewTabButton: View {
         // The line after the pinned tabs, which says the halves do different things.
         .overlay(alignment: .leading) {
             Capsule()
-                .fill(.primary.opacity(0.14))
+                .fill(Hairline.ink)
                 .frame(width: 1, height: 16)
                 .offset(x: StripMotion.capsuleHeight - 0.5)
         }
@@ -811,7 +811,7 @@ private struct CornerButton: View {
         // The line between the halves, which says they do different things.
         .overlay {
             Capsule()
-                .fill(.primary.opacity(0.14))
+                .fill(Hairline.ink)
                 .frame(width: 1, height: 16)
         }
         .surface(Capsule())

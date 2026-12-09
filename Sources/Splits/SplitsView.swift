@@ -524,23 +524,29 @@ private struct SplitHandle: View {
     @State private var hovered: Int?
     @Environment(\.colorScheme) private var scheme
 
-    static let height: CGFloat = 24
+    static let height: CGFloat = 28
     /// How far inside its split's trailing edge it sits, as the corner's capsule sits inside the window's.
     static let inset: CGFloat = 8
-    /// Each button's square, and the room the hairline before Maximize or Close takes.
-    private static let button: CGFloat = 24
-    private static let hairline: CGFloat = 11
+    /// Each button's width, as tall as the handle, and the circle under the pointer.
+    private static let button: CGFloat = 26
+    private static let circle: CGFloat = 22
+    /// The glass before the first button and after the last, which centers each end's circle on the capsule's end.
+    private static let end = height / 2 - button / 2
+    /// The room the hairline before Maximize or Close takes.
+    private static let hairline: CGFloat = 13
 
     /// How wide a handle with `count` buttons is.
-    static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline }
+    static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline + 2 * end }
 
-    /// Which of `count` buttons a point in the handle is on, or nil on the hairline or off the handle.
+    /// Which of `count` buttons a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
+    /// belongs to the button beside it.
     static func button(at point: CGPoint, of count: Int) -> Int? {
-        guard (0..<height).contains(point.y) else { return nil }
-        if (0..<2 * button).contains(point.x) { return Int(point.x / button) }
-        let rest = point.x - 2 * button - hairline
-        guard rest >= 0, rest < CGFloat(count - 2) * button else { return nil }
-        return 2 + Int(rest / button)
+        guard (0..<height).contains(point.y), (0..<width(of: count)).contains(point.x) else { return nil }
+        let x = point.x - end
+        if x < 2 * button { return max(0, Int(x / button)) }
+        let rest = x - 2 * button - hairline
+        guard rest >= 0 else { return nil }
+        return min(count - 1, 2 + Int(rest / button))
     }
 
     var body: some View {
@@ -548,16 +554,17 @@ private struct SplitHandle: View {
         HStack(spacing: 0) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                 if index == 2 {
-                    Rectangle().fill(.primary.opacity(0.14)).frame(width: 1, height: 12)
+                    Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
                 Image(systemName: action.symbol(in: tab))
                     .font(.system(size: action == .splitRight || action == .splitDown ? 11.5 : 10.5, weight: .medium))
                     .foregroundStyle(.primary.opacity(0.85))
-                    .frame(width: Self.button, height: Self.button)
+                    .frame(width: Self.button, height: Self.height)
                     .background {
                         if hovered == index {
-                            Circle().fill(.primary.opacity(scheme == .dark ? 0.16 : 0.09)).frame(width: 21, height: 21)
+                            Circle().fill(.primary.opacity(scheme == .dark ? 0.16 : 0.09))
+                                .frame(width: Self.circle, height: Self.circle)
                         }
                     }
                     .help(action.title(in: tab))
@@ -567,6 +574,7 @@ private struct SplitHandle: View {
                     .accessibilityAction { action.perform(on: split, in: tab, controller: controller) }
             }
         }
+        .padding(.horizontal, Self.end)
         .frame(width: Self.width(of: actions.count), height: Self.height)
         .contentShape(Capsule())
         .onContinuousHover(coordinateSpace: .local) { phase in
