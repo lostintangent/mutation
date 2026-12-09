@@ -43,7 +43,9 @@ package struct SplitsView: View {
 
     package var body: some View {
         GeometryReader { proxy in
-            let bounds = CGRect(origin: .zero, size: proxy.size)
+            let live = controller.window?.inLiveResize == true
+            let _ = { if !(Prof.fixSplits && live) || Prof.frozenSize == nil { Prof.frozenSize = proxy.size } }()
+            let bounds = CGRect(origin: .zero, size: Prof.fixSplits ? Prof.frozenSize! : proxy.size)
             let frames = tab.tree.frames(in: bounds, spacing: Self.spacing)
             let many = tab.splits.count > 1
             let _ = motion.follow(tab, in: bounds, animated: isActive && !tab.isResizing)
@@ -67,7 +69,10 @@ package struct SplitsView: View {
                             EmptyCanvas(covers: false)
                         }
                     }
-                        .frame(width: place.width, height: place.height)
+                        .frame(width: Prof.fixTerm && live ? (Prof.frozenPlace[canvas.id] ?? place.size).width : place.width,
+                               height: Prof.fixTerm && live ? (Prof.frozenPlace[canvas.id] ?? place.size).height : place.height,
+                               alignment: .topLeading)
+                        .background { let _ = { if !live { Prof.frozenPlace[canvas.id] = place.size } }(); Color.clear }
                         // What the maximized split covers isn't drawn through its glass.
                         .background { if motion.covering == canvas.id { WindowMaterial() } }
                         .overlay {
@@ -172,7 +177,7 @@ package struct SplitsView: View {
                     .zIndex(3)
                     .allowsHitTesting(false)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
             // A divider lights under the pointer, and a split's handle shows as the pointer reaches for it. A divider
             // being dragged keeps its light, and nothing else lights mid-drag.
             .onContinuousHover(coordinateSpace: .local) { phase in

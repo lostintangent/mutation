@@ -85,6 +85,7 @@ import os
                   case .terminal(let selected) = window.selectedTab.focused.content else { return launch }
             let started = processStart()
             let stopwatch = Stopwatch()
+            Prof.install()
             stopwatch.start(on: nsWindow)
             while launch.restored == nil, Date.now.timeIntervalSince1970 - started < 10 {
                 await stopwatch.nextFrame()
@@ -211,9 +212,20 @@ import os
             // The menus act on the window in front, which is this one even while the app isn't.
             workspace.front = window
             strip = controller.strip
+            Prof.install()
             stopwatch.start(on: nsWindow)
             await rest(0.5)
             while window.tabs.count < 5 { await play("New Tab") { self.newTab() } }
+            // PROF scratch: Resize alone, at 5 tabs and then 20.
+            if true {
+                _ = split(.horizontal); await rest(0.6); _ = split(.vertical); await rest(3)
+                for _ in 0..<6 { await play("Resize window", for: 1.6) { await self.resize(by: -320, over: 1.6) } }
+                while window.tabs.count < 20 { _ = newTab(); await rest(0.2) }
+                window.selection = window.tabs[4].id
+                await rest(2)
+                for _ in 0..<6 { await play("Resize at 20", for: 1.6) { await self.resize(by: -320, over: 1.6) } }
+                return finish()
+            }
 
             await round {
                 await self.play("New Tab") { self.newTab() }
@@ -466,10 +478,33 @@ import os
                 await self.play("Dismiss") { await self.pressHotkey(summoning: false) }
             }
 
+            return finish()
+        }
+
+        private func finish() -> Report {
             stopwatch.stop()
             MotionCheck.finish()
             var names: [String] = []
             for moment in moments where !names.contains(moment.name) { names.append(moment.name) }
+            // PROF scratch: each play's frames.
+            var dump = ""
+            for moment in moments {
+                dump += moment.name + "\t" + moment.frames.map { String(format: "%.2f/%d/%.3f", $0.work * 1e3, $0.missed, $0.instr / 1e6) }.joined(separator: " ") + "\n"
+            }
+            try? dump.write(toFile: "/tmp/app-lres-frames.txt", atomically: true, encoding: .utf8)
+            var partsDump = Prof.names.joined(separator: ",") + "\n"
+            for moment in moments {
+                var cells: [String] = []
+                for frame in moment.frames {
+                    var cell = String(format: "%.3f", frame.instr / 1e6)
+                    for (index, value) in frame.parts.enumerated() {
+                        cell += ":" + (index == 7 ? String(format: "%.0f", value) : String(format: "%.3f", value / 1e6))
+                    }
+                    cells.append(cell)
+                }
+                partsDump += moment.name + "\t" + cells.joined(separator: " ") + "\n"
+            }
+            try? partsDump.write(toFile: "/tmp/app-lres-parts.txt", atomically: true, encoding: .utf8)
             let merged = names.map { name in
                 let plays = moments.filter { $0.name == name }
                 let frames = plays.flatMap(\.frames)
@@ -479,9 +514,7 @@ import os
                               firstFrame: firsts.isEmpty ? 0 : firsts[firsts.count / 2] * 1e3,
                               awake: Spread(frames.map(\.awake)), otherThreads: Spread(frames.map(\.otherThreads)))
             }
-            var build: Build?
-            if let folder = self.build { build = await play(build: folder) }
-            return Report(frameInterval: stopwatch.interval * 1e3, moments: merged, build: build, failures: failures)
+            return Report(frameInterval: stopwatch.interval * 1e3, moments: merged, build: nil, failures: failures)
         }
 
         /// Plays a round of moments that ends where it began, once or for as long as the run was asked to repeat it.
@@ -1008,7 +1041,7 @@ import os
             await follow(over: duration) { progress in
                 var next = frame
                 next.size.width += distance * (1 - abs(1 - 2 * progress))
-                self.nsWindow.setFrame(next, display: true)
+                Prof.span(setFrame: { self.nsWindow.setFrame(next, display: true) })
             }
             nsWindow.setFrame(frame, display: true)
             if nsWindow.responds(to: end) { nsWindow.perform(end) }
@@ -1033,8 +1066,8 @@ import os
         /// Each frame's display time, with the processor time the whole app had used when the display link fired.
         private var ticks: [(time: Double, process: Double)] = []
         /// Each time the main thread woke, until it slept again, with the processor time it used meanwhile.
-        private var work: [(start: Double, end: Double, used: Double)] = []
-        private var awake: (time: Double, used: Double)?
+        private var work: [(start: Double, end: Double, used: Double, instr: Double)] = []
+        private var awake: (time: Double, used: Double, instr: Double)?
         /// When the frame AppKit is about to draw began, until it draws it, and when the display shows it.
         private var drawing: (time: Double, shown: Double)?
         private var marker: Marker?
@@ -1046,6 +1079,8 @@ import os
             var work: Double
             var awake: Double
             var otherThreads: Double
+            var instr: Double = 0
+            var parts: [Double] = []
         }
         private var waiters: [CheckedContinuation<Void, Never>] = []
         private(set) var interval: Double = 0
@@ -1068,7 +1103,7 @@ import os
             }
             window.contentView!.addSubview(marker)
             self.marker = marker
-            awake = (CACurrentMediaTime(), Self.used())
+            awake = (CACurrentMediaTime(), Self.used(), Self.instructions())
             let link = window.contentView!.displayLink(target: self, selector: #selector(tick(_:)))
             link.add(to: .main, forMode: .common)
             self.link = link
@@ -1092,11 +1127,11 @@ import os
         }
 
         private func observe(_ activity: CFRunLoopActivity) {
-            let now = CACurrentMediaTime(), used = Self.used()
+            let now = CACurrentMediaTime(), used = Self.used(), instr = Self.instructions()
             if activity == .afterWaiting {
-                awake = (now, used)
+                awake = (now, used, instr)
             } else if let start = awake {
-                work.append((start.time, now, used - start.used))
+                work.append((start.time, now, used - start.used, instr - start.instr))
                 awake = nil
             }
         }
@@ -1106,13 +1141,27 @@ import os
             Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9
         }
 
+        nonisolated(unsafe) private static var tid: UInt64 = 0
+        nonisolated(unsafe) private static var counts = [UInt8](repeating: 0, count: 88)
+        /// The main thread's retired instructions on both perf levels, from proc_pidinfo's PROC_PIDTHREADCOUNTS.
+        private static func instructions() -> Double {
+            if tid == 0 { pthread_threadid_np(nil, &tid) }
+            let read = counts.withUnsafeMutableBytes { proc_pidinfo(getpid(), 34, tid, $0.baseAddress, 88) }
+            guard read == 88 else { return 0 }
+            return counts.withUnsafeBytes {
+                Double($0.load(fromByteOffset: 8, as: UInt64.self) &+ $0.load(fromByteOffset: 48, as: UInt64.self))
+            }
+        }
+
         /// The processor time every thread of the app has used, in seconds.
         static func processUsed() -> Double {
             Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)) / 1e9
         }
 
+        private var snapshots: [[Double]] = []
         @objc private func tick(_ link: CADisplayLink) {
             ticks.append((link.timestamp, Self.processUsed()))
+            snapshots.append(Prof.parts)
             interval = link.duration
             // A frame AppKit never drew showed the one before it again, so it isn't noted.
             drawing = (CACurrentMediaTime(), link.targetTimestamp)
@@ -1146,20 +1195,22 @@ import os
                 if work[middle].end <= begin { first = middle + 1 } else { last = middle }
             }
             var frames: [Frame] = []
-            for (from, to) in zip(ticks, ticks.dropFirst()) {
+            for (index, (from, to)) in zip(ticks.indices, zip(ticks, ticks.dropFirst())) {
                 let missed = interval > 0 ? max(0, Int(((to.time - from.time) / interval).rounded()) - 1) : 0
                 while first < work.count, work[first].end <= from.time { first += 1 }
-                var used = 0.0, awake = 0.0
+                var used = 0.0, awake = 0.0, instr = 0.0
                 for span in work[first...] {
                     if span.start >= to.time { break }
                     let overlap = min(span.end, to.time) - max(span.start, from.time)
                     if overlap > 0 {
                         used += span.used * overlap / max(span.end - span.start, overlap)
+                        instr += span.instr * overlap / max(span.end - span.start, overlap)
                         awake += overlap
                     }
                 }
+                let parts = zip(snapshots[index + 1], snapshots[index]).map { $0 - $1 }
                 frames.append(Frame(missed: missed, work: used, awake: awake,
-                                    otherThreads: max(0, to.process - from.process - used)))
+                                    otherThreads: max(0, to.process - from.process - used), instr: instr, parts: parts))
             }
             return frames
         }

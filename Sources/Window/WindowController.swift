@@ -562,6 +562,7 @@ import Thrush
               case .terminal(let client) = split.content else { return }
         watched.insert(id)
         withObservationTracking { _ = client.size } onChange: { [weak self] in
+            Prof.parts[7] += 1
             // The size is about to change, so the badge reads it a turn later.
             Task { @MainActor in self?.resized(id, to: client.size) }
         }
@@ -765,8 +766,10 @@ import Thrush
         /// The strip places its tabs for a new width before SwiftUI lays the window out for it, so a resize lays the
         /// strip out once.
         override func setFrameSize(_ size: NSSize) {
-            rootView.controller.strip.sync(width: size.width)
-            super.setFrameSize(size)
+            if !Prof.noStrip || rootView.controller.strip.width == 0 {
+                Prof.span(0) { rootView.controller.strip.sync(width: size.width) }
+            }
+            Prof.span(1) { super.setFrameSize(size) }
         }
 
         /// Keeps the terminals' grids right under the strip, whatever the toolbar keeps. In a window the empty toolbar
@@ -775,8 +778,8 @@ import Thrush
         override func layout() {
             let top = StripMotion.height - (safeAreaInsets.top - additionalSafeAreaInsets.top)
             if additionalSafeAreaInsets.top != top { additionalSafeAreaInsets.top = top }
-            super.layout()
-            rootView.controller.placeBadges()
+            Prof.span(2) { super.layout() }
+            Prof.span(6) { rootView.controller.placeBadges() }
         }
     }
 
