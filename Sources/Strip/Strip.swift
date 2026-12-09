@@ -15,8 +15,10 @@ struct Strip: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             TabsCapsule(motion: motion)
-            TabsLayer(motion: motion)
-            LiftedTab(motion: motion)
+            // StripControl gives VoiceOver the tabs, so what draws them stays out of its way, but for the title field of
+            // a tab being renamed, which takes the keys.
+            TabsLayer(motion: motion).accessibilityHidden(window.renaming == nil)
+            LiftedTab(motion: motion).accessibilityHidden(true)
             NewTabButton(window: window, motion: motion)
             CornerButton(motion: motion, controller: controller)
             StripControl(window: window, motion: motion)
@@ -411,10 +413,10 @@ private struct MarkIcon: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        let (symbol, tint, label): (String, Tint, String) = switch mark {
-        case .failed: ("exclamationmark.circle.fill", .red, "Failed")
-        case .bell: ("bell.fill", .yellow, "Bell")
-        case .finished: ("checkmark.circle.fill", .green, "Finished")
+        let (symbol, tint): (String, Tint) = switch mark {
+        case .failed: ("exclamationmark.circle.fill", .red)
+        case .bell: ("bell.fill", .yellow)
+        case .finished: ("checkmark.circle.fill", .green)
         }
         Image(systemName: symbol)
             .font(.system(size: 13, weight: .semibold))
@@ -430,9 +432,20 @@ private struct MarkIcon: View {
                 CubicKeyframe(0, duration: 0.08)
             }
             .frame(width: 16, height: 16)
-            .accessibilityLabel(label)
+            .accessibilityLabel(mark.name)
             .transition(reducesMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             .onAppear { if mark == .bell, !reducesMotion { swings += 1 } }
+    }
+}
+
+extension Split.Mark {
+    /// The mark's name, as VoiceOver reads it.
+    var name: String {
+        switch self {
+        case .failed: "Failed"
+        case .bell: "Bell"
+        case .finished: "Finished"
+        }
     }
 }
 

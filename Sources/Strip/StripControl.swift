@@ -348,6 +348,185 @@ struct StripControl: NSViewRepresentable {
                   motion.soundFrame(of: slot).contains(point) else { return "" }
             return slot.tab.isMuted ? "Unmute Tab" : "Mute Tab"
         }
+
+        // MARK: Accessibility
+
+        // SwiftUI draws the tabs, but this view takes their clicks, so it's what VoiceOver and Full Keyboard Access
+        // find there: a tab group whose tabs sit where the strip draws them, as AppKit's own tab bars do. SwiftUI's
+        // modifiers can give a view a selected button's traits, but not a tab group's tabs.
+
+        /// Each tab's element, kept by tab, so VoiceOver stays on a tab as the strip changes around it.
+        private var elements: [UUID: TabElement] = [:]
+
+        override func isAccessibilityElement() -> Bool { true }
+        override func accessibilityRole() -> NSAccessibility.Role? { .tabGroup }
+        override func accessibilityLabel() -> String? { "Tabs" }
+        override func accessibilityFrame() -> NSRect { screenFrame(motion.capsuleFrame) }
+        override func accessibilityChildren() -> [Any]? { tabElements() }
+        override func accessibilityTabs() -> [Any]? { tabElements() }
+
+        override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+            // AppKit hit-tests on the main thread and keeps the element there.
+            nonisolated(unsafe) var element: Any?
+            MainActor.assumeIsolated { element = self.element(at: point) }
+            return element
+        }
+
+        /// The tab, or its close or sound button, at a point on the screen, the strip between tabs, or nil outside the
+        /// tabs' capsule.
+        private func element(at point: NSPoint) -> Any? {
+            guard let window else { return nil }
+            let local = convert(window.convertPoint(fromScreen: point), from: nil)
+            guard motion.capsuleFrame.contains(local) else { return nil }
+            guard let slot = motion.slot(at: local), let element = tabElements().first(where: { $0.id == slot.id }) else {
+                return self
+            }
+            if motion.canClose(slot), motion.closeFrame(of: slot).contains(local) { return element.closeButton }
+            if motion.hasSoundButton(slot), motion.soundFrame(of: slot).contains(local) { return element.soundButton }
+            return element
+        }
+
+        private func tabElements() -> [TabElement] {
+            let slots = motion.slots.filter { !$0.isClosing }
+            elements = Dictionary(uniqueKeysWithValues: slots.map { ($0.id, elements[$0.id] ?? TabElement(self, $0.id)) })
+            return slots.compactMap { elements[$0.id] }
+        }
+
+        private func screenFrame(_ rect: CGRect) -> NSRect {
+            window?.convertToScreen(convert(rect, to: nil)) ?? .zero
+        }
+
+        /// A tab's title, then what its icon shows and whether a split fills it, as VoiceOver reads them.
+        private static func label(of tab: Tab) -> String {
+            var words = [tab.shownTitle]
+            if case .terminal(let client) = tab.focused.content, let progress = client.progress {
+                switch progress.state {
+                case .normal: words.append("\(progress.percent)%")
+                case .error: words += ["\(progress.percent)%", "Failed"]
+                case .paused: words += ["\(progress.percent)%", "Paused"]
+                case .indeterminate: words.append("In progress")
+                }
+            } else if let mark = tab.mark {
+                words.append(mark.name)
+            } else if tab.hasUnseenOutput {
+                words.append("Activity")
+            }
+            if tab.isMaximized { words.append("Maximized") }
+            return words.joined(separator: ", ")
+        }
+
+        /// Reads a tab on the main actor, where AppKit asks its elements, or gives nil once it's closing or gone.
+        nonisolated fileprivate func read<T: Sendable>(_ id: UUID, _ body: @MainActor (Control, StripMotion.Slot) -> T?) -> T? {
+            MainActor.assumeIsolated {
+                motion.slots.first { $0.id == id && !$0.isClosing }.flatMap { body(self, $0) }
+            }
+        }
+
+        /// A tab as VoiceOver and Full Keyboard Access find it: a tab button named by its title, selected or not, that a
+        /// press selects, with the menu a right-click shows, the place its title card names as its help, and its close
+        /// and sound buttons where the strip shows them.
+        final class TabElement: NSAccessibilityElement {
+            private unowned let control: Control
+            fileprivate let id: UUID
+            fileprivate let closeButton: ButtonElement
+            fileprivate let soundButton: ButtonElement
+
+            init(_ control: Control, _ id: UUID) {
+                self.control = control
+                self.id = id
+                closeButton = ButtonElement(control, id, kind: .close)
+                soundButton = ButtonElement(control, id, kind: .sound)
+                super.init()
+                closeButton.setAccessibilityParent(self)
+                soundButton.setAccessibilityParent(self)
+            }
+
+            override func isAccessibilityElement() -> Bool { true }
+            override func isAccessibilityEnabled() -> Bool { true }
+            override func accessibilityRole() -> NSAccessibility.Role? { .radioButton }
+            override func accessibilitySubrole() -> NSAccessibility.Subrole? { .tabButtonSubrole }
+            override func accessibilityLabel() -> String? { control.read(id) { Control.label(of: $1.tab) } }
+            override func accessibilityHelp() -> String? {
+                control.read(id) { TitleCard.place(of: $1.tab.focused.location) }
+            }
+            override func accessibilityValue() -> Any? { NSNumber(value: isAccessibilitySelected()) }
+            override func isAccessibilitySelected() -> Bool { control.read(id) { $0.model.selection == $1.id } ?? false }
+            override func accessibilityParent() -> Any? { control }
+            override func accessibilityFrame() -> NSRect {
+                control.read(id) { $0.screenFrame($0.motion.frame(of: $1)) } ?? .zero
+            }
+            override func accessibilityChildren() -> [Any]? {
+                let shows = control.read(id) { ($0.motion.canClose($1), $0.motion.hasSoundButton($1)) } ?? (false, false)
+                return (shows.0 ? [closeButton] : []) + (shows.1 ? [soundButton] : [])
+            }
+
+            override func accessibilityPerformPress() -> Bool {
+                control.read(id) { control, slot in
+                    control.model.selection = slot.id
+                    return true
+                } ?? false
+            }
+
+            override func accessibilityPerformShowMenu() -> Bool {
+                control.read(id) { control, slot in
+                    let frame = control.motion.frame(of: slot)
+                    control.menu(for: slot.tab).popUp(positioning: nil, at: CGPoint(x: frame.minX, y: frame.maxY), in: control)
+                    return true
+                } ?? false
+            }
+        }
+
+        /// A tab's close button, or its sound button, which mutes or unmutes it.
+        final class ButtonElement: NSAccessibilityElement {
+            enum Kind { case close, sound }
+            private unowned let control: Control
+            private let id: UUID
+            private let kind: Kind
+
+            init(_ control: Control, _ id: UUID, kind: Kind) {
+                self.control = control
+                self.id = id
+                self.kind = kind
+                super.init()
+            }
+
+            override func isAccessibilityElement() -> Bool { true }
+            override func isAccessibilityEnabled() -> Bool { true }
+            override func accessibilityRole() -> NSAccessibility.Role? { .button }
+            override func accessibilitySubrole() -> NSAccessibility.Subrole? { kind == .close ? .closeButton : nil }
+            override func accessibilityLabel() -> String? {
+                switch kind {
+                case .close: "Close Tab"
+                case .sound: control.read(id) { $1.tab.isMuted ? "Unmute Tab" : "Mute Tab" }
+                }
+            }
+            override func accessibilityValue() -> Any? {
+                guard kind == .sound else { return nil }
+                let state: String? = control.read(id) { $1.tab.soundState }
+                return state
+            }
+            override func accessibilityFrame() -> NSRect {
+                let kind = kind
+                return control.read(id) { control, slot in
+                    control.screenFrame(kind == .close ? control.motion.closeFrame(of: slot) : control.motion.soundFrame(of: slot))
+                } ?? .zero
+            }
+
+            override func accessibilityPerformPress() -> Bool {
+                let kind = kind
+                return control.read(id) { control, slot in
+                    switch kind {
+                    case .close:
+                        guard control.motion.canClose(slot) else { return false }
+                        control.close(slot.tab)
+                    case .sound:
+                        guard control.motion.hasSoundButton(slot) else { return false }
+                        Workspace.shared.toggleMute(slot.tab)
+                    }
+                    return true
+                } ?? false
+            }
+        }
     }
 
     /// A menu item that runs a closure, with its action's symbol. A contextual menu shows no shortcuts.

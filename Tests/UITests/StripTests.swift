@@ -175,13 +175,11 @@ final class StripTests: AppTestCase {
         // tab selected.
         app.typeKey("5", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(split) != nil }, app.debugDescription)
-        let firstTitle = { () -> CGFloat in
-            let titles = window.staticTexts.allElementsBoundByIndex.map(\.frame)
-            return titles.filter { abs($0.midY - home.minY - 26) < 10 }.map(\.minX).min() ?? 0
-        }
+        let tabs = window.tabGroups["Tabs"]
+        let firstTab = { tabs.tabs.allElementsBoundByIndex.map(\.frame.minX).min() ?? 0 }
         at(home.minX + 200, home.minY + 26).scroll(byDeltaX: 0, deltaY: 1000)
-        XCTAssertTrue(wait { firstTitle() > home.minX + 96 },
-                      "The wheel should scroll the row back to its first tab, at \(firstTitle() - home.minX).")
+        XCTAssertTrue(wait { firstTab() >= tabs.frame.minX - 1 },
+                      "The wheel should scroll the row back to its first tab, at \(firstTab() - tabs.frame.minX).")
         save("row-scrolled")
         at(home.minX + 160, home.minY + 26).click(forDuration: 0.3, thenDragTo: at(home.maxX - 30, home.midY),
                                                   withVelocity: 600, thenHoldForDuration: 0.3)
@@ -201,9 +199,9 @@ final class StripTests: AppTestCase {
         save("split-off", of: XCUIScreen.main)
 
         // Its tab, dropped on the leading edge of the first window's tab beside it, joins that tab, and its emptied
-        // window closes. The drag starts on the tab's title, wherever the window put it.
+        // window closes. The drag starts on the tab, wherever the window put it.
         let leading = own.midX > home.midX
-        let title = try XCTUnwrap(app.windows.allElementsBoundByIndex.first { $0.frame == own }?.staticTexts.firstMatch,
+        let title = try XCTUnwrap(app.windows.allElementsBoundByIndex.first { $0.frame == own }?.tabs.firstMatch,
                                   app.debugDescription).frame
         at(title.midX, title.midY).click(forDuration: 0.3,
                                          thenDragTo: at(leading ? home.minX + 30 : home.maxX - 30, home.minY + 150),
@@ -336,8 +334,8 @@ final class StripTests: AppTestCase {
         }, app.debugDescription)
         open(folder + "/alpha")
         open(folder + "/beta")
-        let alpha = window.staticTexts.matching(NSPredicate(format: "value == %@", "alpha")).firstMatch
-        let beta = window.staticTexts.matching(NSPredicate(format: "value == %@", "beta")).firstMatch
+        let alpha = tabs("alpha", in: window).firstMatch
+        let beta = tabs("beta", in: window).firstMatch
         XCTAssertTrue(alpha.waitForExistence(timeout: 20) && beta.waitForExistence(timeout: 20), app.debugDescription)
         // The card is the tab's tooltip, which accessibility finds as a help tag.
         func card(_ title: String) -> XCUIElement {
