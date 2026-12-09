@@ -190,7 +190,7 @@ private struct TabSlot: View {
     let motion: StripMotion
 
     var body: some View {
-        let isSelected = motion.looksSelected(slot)
+        let isSelected = slot.looksSelected
         let isHovered = motion.hover == slot.id
         let isRenaming = motion.window.renaming == slot.id && !slot.isPinned
         TabLabel(tab: slot.tab, isPinned: slot.isPinned, isSelected: isSelected,

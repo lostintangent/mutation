@@ -249,7 +249,7 @@ import Thrush
         var frame = 0
         repeat {
             // A title shows once it's half in.
-            let shown = strip.slots.filter { strip.looksSelected($0) && $0.width.value > 0 && $0.ink.value >= 0.5 }
+            let shown = strip.slots.filter { $0.looksSelected && $0.width.value > 0 && $0.ink.value >= 0.5 }
             #expect(shown.count == 1, "frame \(frame)")
             frame += 1
         } while strip.step(1.0 / 120)

@@ -54,6 +54,9 @@ import SwiftUI
         var isClosing = false
         /// The width a closing tab keeps while it fades in place, with Reduce Motion, as the rest move at once.
         package var fadeWidth: Double?
+        /// Whether its title looks selected. The tab the selection leaves keeps that look until the wash is halfway to
+        /// the next, which by then has grown in if it's new, so every frame shows one selected tab.
+        fileprivate(set) var looksSelected = false
 
         init(_ tab: Tab, x: Double = 0, ink: Double = 1) {
             id = tab.id
@@ -297,12 +300,6 @@ import SwiftUI
     private static let shortcutTextWidth = NSAttributedString(
         string: "⌘1", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)]).size().width
 
-    /// Whether a tab's title looks selected. The tab the selection leaves keeps that look until the wash is halfway to
-    /// the next, which by then has grown in if it's new, so every frame shows one selected tab.
-    func looksSelected(_ slot: Slot) -> Bool {
-        slot.id == (wash.value < 0.5 ? selectionFrom : selection)
-    }
-
     /// The number ⌘ selects a tab with, 1 through 8 or 9 for the last, which the tab shows at its end. A pinned tab,
     /// a window's only tab and a tab pulled off the strip show none.
     func shortcut(_ slot: Slot) -> Int? {
@@ -441,9 +438,17 @@ import SwiftUI
         }
     }
 
+    /// Gives the selected look to the tab the wash is nearer. Only a tab whose look changes is written, so the wash's
+    /// other frames rerun no tab.
+    private func turnLook() {
+        let looks = wash.value < 0.5 ? selectionFrom : selection
+        for slot in slots where slot.looksSelected != (slot.id == looks) { slot.looksSelected = slot.id == looks }
+    }
+
     /// Sends every tab, the selection and the capsule to their places on `spring`, or puts them there for nil. A place
     /// that holds isn't written, so a resize reruns no tab that stays where it was.
     private func relayout(_ spring: Spring?) {
+        defer { turnLook() }
         let spring = Motion.reducesMotion ? nil : spring
         func go<Root: AnyObject>(_ root: Root, _ value: ReferenceWritableKeyPath<Root, SpringValue>, _ target: Double) {
             guard root[keyPath: value].isMoving || root[keyPath: value].target != target else { return }
@@ -835,7 +840,10 @@ import SwiftUI
         if slots.contains(where: closed) { slots.removeAll(where: closed) }
         if selectionX.isMoving { selectionX.step(seconds) }
         if selectionWidth.isMoving { selectionWidth.step(seconds) }
-        if wash.isMoving { wash.step(seconds) }
+        if wash.isMoving {
+            wash.step(seconds)
+            turnLook()
+        }
         if content.isMoving { content.step(seconds) }
         if scroll.isMoving { scroll.step(seconds) }
         if lead.isMoving { lead.step(seconds) }
