@@ -70,10 +70,10 @@ struct WorkspaceCommands: Commands {
                 .disabled(!shown.hasWindow)
             Button("Reopen Closed Tab", systemImage: Symbol.reopen) { workspace.reopen(in: window) }
             .keyboardShortcut("t", modifiers: [.command, .shift])
-            .disabled(!workspace.canReopen)
+            .disabled(!shown.canReopen)
             Divider()
             Button("Clear Recents", systemImage: Symbol.clearRecents) { workspace.clearRecents() }
-                .disabled(workspace.recents.isEmpty)
+                .disabled(!shown.hasRecents)
         }
         CommandGroup(after: .pasteboard) {
             // The terminal with the keyboard selects the output of the command at the top of its view, or of the last
@@ -160,7 +160,7 @@ struct WorkspaceCommands: Commands {
             Button("Merge All Windows", systemImage: Symbol.mergeAllWindows) {
                 if let window { workspace.mergeAllWindows(into: window) }
             }
-                .disabled(!shown.hasWindow || workspace.windows.count < 2)
+                .disabled(!shown.hasOtherWindows)
             ForEach(1...9, id: \.self) { number in
                 Button("Show Tab \(number)") { selectTab(number) }
                     .keyboardShortcut(KeyEquivalent(Character(String(number))))
@@ -293,7 +293,11 @@ struct WorkspaceCommands: Commands {
 
 /// What the menus show of the window in front and its tab, so the menu bar rebuilds only when what it shows changes.
 struct MenuState: Equatable {
+    /// Whether anything closed can come back, and whether there are recents to clear, which hold with no window.
+    var canReopen = false
+    var hasRecents = false
     var hasWindow = false
+    var hasOtherWindows = false
     /// Whether the window has another tab to show or move.
     var hasOtherTabs = false
     var canRename = false
@@ -315,6 +319,8 @@ struct MenuState: Equatable {
     init() {}
 
     @MainActor init(_ workspace: Workspace) {
+        canReopen = workspace.canReopen
+        hasRecents = !workspace.recents.isEmpty
         let isQuickShown = QuickTerminal.shared.isShown
         let tab = workspace.front?.selectedTab
         let focused = tab?.focused
@@ -325,6 +331,7 @@ struct MenuState: Equatable {
         }
         guard let window = workspace.front, let tab, let focused else { return }
         hasWindow = true
+        hasOtherWindows = workspace.windows.count > 1
         hasOtherTabs = window.tabs.count > 1
         canRename = !tab.isPinned
         isMuted = tab.isMuted
