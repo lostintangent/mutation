@@ -364,6 +364,8 @@ import Thrush
     private let file: URL
     /// Writes each save, in the order they're made, so a slow disk never holds the main thread.
     @ObservationIgnored private let writer = DispatchQueue(label: "Workspace.json", qos: .utility)
+    /// Whether a change waits to be saved once nothing moves.
+    @ObservationIgnored private var isUnsaved = false
     package private(set) var windows: [Window] = []
     /// The pages and folders kept as favorites, in the order they were kept.
     private(set) var favorites: [Location] = []
@@ -988,9 +990,18 @@ import Thrush
         var quick: Split?
     }
 
-    /// Saves the workspace for the next launch. It's encoded here, where it can't change underneath, and written on
-    /// the writer's queue.
+    /// Saves the workspace for the next launch once nothing moves, since encoding it would cost the frame of the
+    /// motion a change starts. Every change until then goes in the one save.
     func save() {
+        guard !isUnsaved else { return }
+        isUnsaved = true
+        WindowController.whenStill { [weak self] in self?.write() }
+    }
+
+    /// Encodes what's waiting to be saved here, where it can't change underneath, and writes it on the writer's queue.
+    private func write() {
+        guard isUnsaved else { return }
+        isUnsaved = false
         func saved(_ split: Split) -> Saved.Split {
             Saved.Split(id: split.id, location: split.location?.url,
                         zoom: split.zoom == 0 ? nil : split.zoom, muted: split.isMuted ? true : nil)
@@ -1019,8 +1030,9 @@ import Thrush
         }
     }
 
-    /// Waits until every save made so far is written.
+    /// Waits until every save made so far is written, writing any that waits for the motion to stop.
     func saved() async {
+        write()
         await withCheckedContinuation { continuation in writer.async { continuation.resume() } }
     }
 
