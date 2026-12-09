@@ -1,5 +1,4 @@
 import AppKit
-import MetalKit
 import Mutation
 import WebKit
 
@@ -350,7 +349,7 @@ import WebKit
         if !content.isFlipped { frame.origin.y = content.bounds.height - frame.maxY }
         let clip = view.clipsToBounds || view.layer?.masksToBounds == true ? clip.intersection(frame) : clip
         let shown = frame.intersection(clip)
-        if view is MTKView || view is WKWebView {
+        if view.layer is CAMetalLayer || view is WKWebView {
             if !shown.isEmpty { canvases[ObjectIdentifier(view)] = shown }
         } else if view is NSVisualEffectView, clip != .infinite {
             if !shown.isEmpty { glass[ObjectIdentifier(view)] = shown }
