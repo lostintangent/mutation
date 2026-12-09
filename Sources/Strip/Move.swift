@@ -136,12 +136,14 @@ import SwiftUI
             chip.fade()
             target.motion(of: over).landSlab()
             if let split {
-                withAnimation(.easeOut(duration: 0.1)) { source.motion(of: tab).held = nil }
+                // The handle is the chip until now, so letting it go shows nothing new. SwiftUI updates the window
+                // once for each animation a change brings, so with none of its own it goes in the move's update.
+                source.motion(of: tab).held = nil
                 Workspace.shared.move(split.id, from: tab, beside: group, at: edge, in: over)
             } else {
                 Workspace.shared.move(tab, from: source.model, beside: group, at: edge, in: over)
             }
-            target.window?.makeKeyAndOrderFront(nil)
+            if target.window?.isKeyWindow == false { target.window?.makeKeyAndOrderFront(nil) }
         case .window:
             guard let window = source.window else { return cancel() }
             isDone = true
