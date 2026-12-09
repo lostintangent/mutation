@@ -511,7 +511,7 @@ import os
             guard await fit(columns: 80) else { return fail("The window didn't fit 80 columns") }
             for (index, tab) in window.tabs.enumerated() {
                 guard await type("cat '\(path("build.log"))'; touch '\(path("\(index).done"))'", in: tab) else {
-                    return fail("Tab \(index + 1) didn't take the build's command")
+                    return fail("Tab \(index + 1) didn't take the build's command: \(keyboardMiss)")
                 }
             }
             let deadline = CACurrentMediaTime() + 60
@@ -620,8 +620,15 @@ import os
                 }
                 await rest(0.05)
             }
+            let responder = nsWindow.firstResponder
+            keyboardMiss = responder === previous ? "the keyboard stayed where it was"
+                : responder is NSTextInputClient ? "its terminal took the keyboard, but its client was \(client.status)"
+                : "the keyboard went to \(responder.map { "\(Swift.type(of: $0))" } ?? "nothing")"
             return nil
         }
+
+        /// Why the last wait for a terminal's keyboard gave up, for the failure that reports it.
+        private var keyboardMiss = ""
 
         /// Hands a key press to the terminal directly, as the pointer's events go to their view.
         private var palette: Palette { workspace.controller(of: window)!.palette }
