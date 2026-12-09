@@ -161,10 +161,11 @@ struct WorkspaceCommands: Commands {
                 if let window { workspace.mergeAllWindows(into: window) }
             }
                 .disabled(!shown.hasOtherWindows)
+            // ⌘9 shows the last tab, whatever the count.
             ForEach(1...9, id: \.self) { number in
                 Button("Show Tab \(number)") { selectTab(number) }
                     .keyboardShortcut(KeyEquivalent(Character(String(number))))
-                    .disabled(!shown.hasWindow)
+                    .disabled(shown.tabs < (number == 9 ? 1 : number))
             }
             Divider()
             Button("Focus Split Left", systemImage: Symbol.focusLeft) { focus(.left) }
@@ -294,8 +295,9 @@ struct MenuState: Equatable {
     var hasRecents = false
     var hasWindow = false
     var hasOtherWindows = false
-    /// Whether the window has another tab to show or move.
-    var hasOtherTabs = false
+    /// How many tabs the window has, and whether it has another to show or move.
+    var tabs = 0
+    var hasOtherTabs: Bool { tabs > 1 }
     var canRename = false
     var isMuted = false
     /// The directions from the focused split that have a split to focus, and those with a divider to move, which a
@@ -327,7 +329,7 @@ struct MenuState: Equatable {
         guard let window = workspace.front, let tab, let focused else { return }
         hasWindow = true
         hasOtherWindows = workspace.windows.count > 1
-        hasOtherTabs = window.tabs.count > 1
+        tabs = window.tabs.count
         canRename = !tab.isPinned
         isMuted = tab.isMuted
         let directions: [SplitTree.Direction] = [.left, .right, .up, .down]
