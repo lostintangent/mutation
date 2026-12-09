@@ -20,6 +20,7 @@ struct WindowContent: View {
                 // canvases it changes.
                 ForEach(window.tabs.filter { (joined?.contains($0.id) ?? true) || $0.isSelected }) { tab in
                     TabCanvas(window: window, tab: tab, controller: controller)
+                        .transition(.identity)
                 }
                 // A window whose only tab is in hand shows nothing.
                 if let torn = controller.strip.torn, torn == window.selection { EmptyCanvas(covers: false) }
@@ -68,7 +69,6 @@ struct WindowContent: View {
                 .animation(nil) { $0.opacity(isSelected ? 1 : 0) }
                 .allowsHitTesting(isSelected)
                 .zIndex(isSelected ? 1 : 0)
-                .transition(.identity)
         }
     }
 
