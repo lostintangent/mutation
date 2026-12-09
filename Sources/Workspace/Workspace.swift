@@ -368,6 +368,18 @@ import Thrush
 
     /// Where the windows, tabs and splits are saved for the next launch.
     static let file = MutationApp.folder.appending(path: "Workspace.json")
+    /// The app's file, read on another thread from the moment the app starts, since the Mac's file scanners can hold
+    /// the first open of a file just written for tens of milliseconds. The restore waits for whatever is left.
+    static let readAtLaunch: () -> Data? = {
+        let url = file
+        nonisolated(unsafe) var data: Data?
+        let read = DispatchWorkItem { data = try? Data(contentsOf: url) }
+        DispatchQueue.global(qos: .userInitiated).async(execute: read)
+        return {
+            read.wait()
+            return data
+        }
+    }()
 
     /// Where terminals attach, with the server's secret.
     let server: URL
@@ -1056,7 +1068,7 @@ import Thrush
     }
 
     private func restore() {
-        guard let data = try? Data(contentsOf: file),
+        guard let data = file == Self.file ? Self.readAtLaunch() : try? Data(contentsOf: file),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         windows = saved.windows.compactMap { window in
             let tabs = window.tabs.map { saved in

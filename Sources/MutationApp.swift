@@ -4,7 +4,10 @@ import SwiftUI
 package struct MutationApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
-    package init() {}
+    package init() {
+        // The saved windows start reading now, well before the launch restores them.
+        _ = Workspace.readAtLaunch
+    }
 
     package var body: some Scene {
         // The workspace opens and restores its windows itself, with their terminals, and Settings is a list in each
