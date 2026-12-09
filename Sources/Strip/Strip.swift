@@ -198,7 +198,7 @@ private struct TabSlot: View {
                  shortcut: motion.shortcut(slot), isHovered: isHovered, circlesSound: isHovered && motion.hoversSound)
             .frame(width: max(0, slot.fadeWidth ?? slot.width.value), height: StripMotion.tabHeight,
                    alignment: slot.isPinned ? .center : .leading)
-            .background { if isHovered && !isSelected { Capsule().fill(.primary.opacity(0.07)) } }
+            .background { if isHovered && !isSelected { HoverFill(inset: []) } }
             .clipShape(Capsule())
             .overlay {
                 if isRenaming { Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 3) }
@@ -680,12 +680,13 @@ private struct NewTabButton: View {
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.primary.opacity(0.85))
                 .frame(width: StripMotion.capsuleHeight)
-                .background { if hovered == .newTab { HoverFill() } }
+                .frame(maxHeight: .infinity)
+                .background { if hovered == .newTab { HoverFill(inset: .all) } }
             Image(systemName: "chevron.down")
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .background { if hovered == .newTabList || motion.showsNewTabList { HoverFill() } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { if hovered == .newTabList || motion.showsNewTabList { HoverFill(inset: .all) } }
         }
         .frame(width: StripMotion.newTabWidth, height: StripMotion.capsuleHeight)
         // The line after the pinned tabs, which says the halves do different things.
@@ -746,7 +747,7 @@ private struct CornerButton: View {
                 if isOpen {
                     TabFill().padding(4)
                 } else if isHovered {
-                    HoverFill()
+                    HoverFill(inset: .all)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -754,9 +755,35 @@ private struct CornerButton: View {
     }
 }
 
-/// A hovered tab's faint fill, 4 pt inside one of the strip's buttons as a tab is inside the capsule.
+/// What everything in the strip that takes a click shows under the pointer, as a Mac toolbar's grouped buttons do: the
+/// label color at 10% in Dark and 7% in Light, a system glass button's own hover. It's a capsule 4 pt inside the glass
+/// on the edges in `inset`, which a tab already is, and a button at a capsule's end keeps 4 pt from the end too.
 private struct HoverFill: View {
-    var body: some View { Capsule().fill(.primary.opacity(0.07)).padding(4) }
+    var inset: Edge.Set = .vertical
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Capsule().fill(.primary.opacity(scheme == .dark ? 0.1 : 0.07)).padding(inset, 4)
+    }
+}
+
+extension View {
+    /// Shows the strip's fill behind a button while the pointer is on it, unless the button is disabled.
+    func hoverFill(inset: Edge.Set = .vertical) -> some View {
+        modifier(Hovering(inset: inset))
+    }
+}
+
+private struct Hovering: ViewModifier {
+    let inset: Edge.Set
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .background { if isHovered && isEnabled { HoverFill(inset: inset) } }
+            .onHover { isHovered = $0 }
+    }
 }
 
 /// A page's icon with rounded corners, or a globe until it has one.

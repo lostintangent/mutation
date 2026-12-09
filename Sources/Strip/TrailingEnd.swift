@@ -107,6 +107,7 @@ private struct LocalAddressButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .hoverFill(inset: .all)
         .foregroundStyle(.primary.opacity(0.85))
         .surface(Capsule(), interactive: true)
         .focusable(false)
@@ -178,6 +179,7 @@ struct PageControls: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .hoverFill()
             .help(page.address.absoluteString)
             // Named for what it does, so it doesn't read as the strip's button for a local address.
             .accessibilityLabel("Address")
@@ -251,6 +253,7 @@ struct PageControls: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverFill()
         .foregroundStyle(enabled ? AnyShapeStyle(.primary.opacity(0.85)) : AnyShapeStyle(.tertiary))
         .disabled(!enabled)
         .help(name)
