@@ -123,10 +123,6 @@ import SwiftUI
             wantsLayer = true
             layer?.cornerRadius = TitleCard.radius
             layer?.cornerCurve = .continuous
-            layer?.shadowColor = .black
-            layer?.shadowRadius = 12
-            // The overlay runs down from its top, so this is 5 pt down.
-            layer?.shadowOffset = CGSize(width: 0, height: 5)
             material.material = .popover
             material.blendingMode = .behindWindow
             material.state = .active
@@ -289,7 +285,12 @@ import SwiftUI
             layer?.backgroundColor = opaque ? NSColor(theme.backing(scheme)).cgColor : nil
             layer?.borderWidth = opaque ? 1 : 0
             layer?.borderColor = NSColor(theme.original(scheme).palette.ansi[8]).withAlphaComponent(0.55).cgColor
-            layer?.shadowOpacity = dark ? 0.36 : 0.18
+            // AppKit owns the layer's shadow, and clears one set on the layer, so the view takes it, 5 pt down.
+            let shadow = NSShadow()
+            shadow.shadowColor = .black.withAlphaComponent(dark ? 0.36 : 0.18)
+            shadow.shadowBlurRadius = 12
+            shadow.shadowOffset = NSSize(width: 0, height: -5)
+            self.shadow = shadow
         }
     }
 }
