@@ -58,6 +58,11 @@ final class QuickTerminalTests: AppTestCase {
         // so from here on Mutation is in front, which it never is for a person.
         terminal.typeText("printf '\\e[?1004h'; cat -v\n")
         XCTAssertTrue(wait { self.text(terminal).contains("^[[I") }, "The program should hear focus. \(text(terminal))")
+        // The terminal reports focus as printf sets the mode, before cat starts, and the line echoes it. Ending the line
+        // has cat print it too, so ⌃C goes to cat, not to the shell still starting it.
+        terminal.typeText("\n")
+        XCTAssertTrue(wait { self.text(terminal).components(separatedBy: "^[[I").count >= 3 },
+                      "cat should print the focus report. \(text(terminal))")
         terminal.typeKey("c", modifierFlags: .control)
         terminal.typeText("echo typed-$((6 * 7))\n")
         XCTAssertTrue(wait { self.text(terminal).contains("typed-42") }, text(terminal))
