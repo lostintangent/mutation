@@ -265,13 +265,14 @@ import SwiftUI
         var body: some View {
             ZStack(alignment: .topLeading) {
                 if let tab = state.tab {
-                    // The small window grows out from under the chip, or with Reduce Motion fades in at its size.
+                    // The small window grows out from under the chip, or with Reduce Motion fades in at its size. It's
+                    // the canvas a window's one split shows, so the window it grows into takes its place unseen.
                     let window = state.showsWindow || Motion.reducesMotion ? state.window
                         : state.chip.insetBy(dx: -4, dy: -4)
-                    Color.clear
-                        .surface(RoundedRectangle(cornerRadius: state.corner, style: .continuous))
-                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+                    EmptyCanvas(isFocused: true)
                         .frame(width: window.width, height: window.height)
+                        .clipShape(RoundedRectangle(cornerRadius: state.corner, style: .continuous))
+                        .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
                         .offset(x: window.minX, y: window.minY)
                         .opacity(state.showsWindow ? 1 : 0)
                     Chip(tint: tab.shownColor, width: state.chip.width,
