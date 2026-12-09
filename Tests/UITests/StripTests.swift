@@ -245,13 +245,15 @@ final class StripTests: AppTestCase {
         app.typeKey("6", modifierFlags: .command)
         save("row-in-middle")
 
-        // Held at the row's faded end, a tab scrolls the row to the end and lands last, where ⌘9 finds it.
+        // Held at the row's faded end, a tab scrolls the row to the end and lands last, where ⌘9 finds it. The row
+        // takes about 3 s to get there, and a loaded Mac can deliver the drag a second late without moving its
+        // release, so it holds 5 s.
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(held) != nil }, app.debugDescription)
         let end = newTab.frame.minX - window.frame.minX - 48
         strip.withOffset(CGVector(dx: 210, dy: 26)).click(forDuration: 0.3,
                                                          thenDragTo: strip.withOffset(CGVector(dx: end, dy: 26)),
-                                                         withVelocity: 600, thenHoldForDuration: 3)
+                                                         withVelocity: 600, thenHoldForDuration: 5)
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(wait { self.terminal(pinned) != nil }, app.debugDescription)
         app.typeKey("9", modifierFlags: .command)
