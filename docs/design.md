@@ -46,7 +46,7 @@ A split that doesn't take keys draws its background at 86%, as [focus](#focus) d
 
 ![The same window in Dark and Light with Reduce Transparency. The canvas is the theme's opaque background, and the tabs' capsule, New Tab and the corner's capsule are opaque with an outline.](reduce-transparency.png)
 
-**Hairlines** in the glass, between a capsule's parts and between a list's groups, are the label color at 20%, at least 1.5:1 against the glass beside them in Dark and Light and on the opaque backing.
+**Hairlines** in the glass, between a capsule's parts and between a list's groups, are the label color at 20% in Dark and 30% in Light, about 1.6:1 against the glass beside them in both and on the opaque backing.
 
 The material stays active in a window that isn't key, so a build you're watching beside a browser keeps its look. The strip dims with the system's toolbar glass and the cursor draws hollow, which is how an inactive window reads. The window server draws the material, so the app still draws no frames while nothing changes.
 

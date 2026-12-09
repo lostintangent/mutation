@@ -127,14 +127,21 @@ private struct Selectable: ViewModifier {
     }
 }
 
+/// The ink of a hairline in the glass: the label color at 20% in Dark and 30% in Light, which keeps it about 1.6:1
+/// against the glass beside it in both, and on the opaque backing. It's the label color itself rather than `.primary`,
+/// which glass draws at about a quarter of its opacity.
+struct HairlineInk: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        Color(nsColor: .labelColor).opacity(environment.colorScheme == .dark ? 0.2 : 0.3)
+    }
+}
+
 /// The line between a glass list's groups.
 struct Hairline: View {
     /// The line and the room above and below it.
     static let height: CGFloat = 11
-    /// What every hairline in the glass draws in, a list's or one between a capsule's parts: the label color at 20%,
-    /// at least 1.5:1 against the glass beside it in Dark and Light and on the opaque backing. It's the label color
-    /// itself rather than `.primary`, which glass draws at about a quarter of its opacity.
-    static let ink = Color(nsColor: .labelColor).opacity(0.2)
+    /// What every hairline in the glass draws in, a list's or one between a capsule's parts.
+    static var ink: HairlineInk { HairlineInk() }
 
     var body: some View {
         Capsule()
