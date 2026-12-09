@@ -36,8 +36,17 @@ import SwiftUI
     @ObservationIgnored private var layout: Layout?
     /// The size the splits were last placed in, which a hidden tab keeps until it shows.
     var size: CGSize? { layout?.bounds.size }
-    /// The split whose handle a drag holds as the chip, which shows no handle until it's let go.
-    var held: UUID?
+    /// The split whose handle a drag holds as the chip, which shows no handle until it's let go. Lifting it ends the
+    /// handle's hover, since no hover comes while the pointer drags, so after the drop the handle shows only as the chip
+    /// flies back into it, and the pointer's next reach for it starts afresh.
+    var held: UUID? {
+        didSet {
+            guard held != nil else { return }
+            resting?.cancel()
+            resting = nil
+            hovered = nil
+        }
+    }
     /// The split whose handle shows because the pointer reaches for it in the top of its canvas.
     private(set) var hovered: UUID?
     /// Whether the pointer is on the hovered split's handle, where a press acts on it rather than the terminal.
