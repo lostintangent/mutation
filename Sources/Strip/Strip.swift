@@ -11,18 +11,22 @@ struct Strip: View {
     let window: Window
     let motion: StripMotion
     let controller: WindowController
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            TabsCapsule(motion: motion)
-            // StripControl gives VoiceOver the tabs, so what draws them stays out of its way, but for the title field of
-            // a tab being renamed, which takes the keys.
-            TabsLayer(motion: motion).accessibilityHidden(window.renaming == nil)
-            LiftedTab(motion: motion).accessibilityHidden(true)
-            NewTabButton(window: window, motion: motion)
-            CornerButton(motion: motion, controller: controller)
+            Group {
+                TabsCapsule(motion: motion)
+                // StripControl gives VoiceOver the tabs, so what draws them stays out of its way, but for the title field
+                // of a tab being renamed, which takes the keys.
+                TabsLayer(motion: motion).accessibilityHidden(window.renaming == nil)
+                LiftedTab(motion: motion).accessibilityHidden(true)
+            }
+            .appearance(scheme(under: \.capsuleFrame))
+            NewTabButton(window: window, motion: motion).appearance(scheme(under: \.newTabFrame))
+            CornerButton(motion: motion, controller: controller).appearance(scheme(under: \.cornerFrame))
             StripControl(window: window, motion: motion)
-            TrailingEnd(window: window, motion: motion, controller: controller)
+            TrailingEnd(window: window, motion: motion, controller: controller).appearance(scheme(under: \.trailingFrame))
         }
         // New Tab's list and Settings hang below the row, so they're overlays, which leave the row's height as it is.
         .overlay(alignment: .topLeading) {
@@ -52,6 +56,32 @@ struct Strip: View {
     }
 
     nonisolated static let space = "Strip"
+
+    /// Each capsule draws in the appearance of the row under its middle, which a page can set apart from the Mac's. A tab
+    /// with no page reads no frames, so its strip's motion doesn't run this body.
+    private func scheme(under frame: KeyPath<StripMotion, CGRect>) -> ColorScheme {
+        let tab = window.selectedTab
+        guard tab.splits.values.contains(where: { $0.page != nil }) else { return scheme }
+        return Self.scheme(of: tab, under: motion[keyPath: frame].midX, width: motion.width) ?? scheme
+    }
+
+    /// The appearance the row asks for at `x` in a strip `width` wide: over a page that has painted, Light where its
+    /// color's relative luminance is above 0.18, where black and white text read alike, and Dark where it's below. Over a
+    /// terminal or an empty web tab it's nil, since their row follows the Mac.
+    static func scheme(of tab: Tab, under x: CGFloat, width: Double) -> ColorScheme? {
+        let id: UUID? = if tab.isMaximized {
+            tab.focus
+        } else {
+            tab.tree.frames(in: CGRect(x: 0, y: 0, width: width, height: 1000), spacing: SplitsView.spacing).splits
+                .filter { $0.value.minY == 0 }.min { abs($0.value.midX - x) < abs($1.value.midX - x) }?.key
+        }
+        guard let page = id.flatMap({ tab.splits[$0]?.page }), !page.isEmpty,
+              let color = page.background.usingColorSpace(.sRGB) else { return nil }
+        func linear(_ value: CGFloat) -> CGFloat { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
+            + 0.0722 * linear(color.blueComponent)
+        return luminance > 0.18 ? .light : .dark
+    }
 
     /// What the strip lays out from, besides its width.
     private struct Layout: Equatable {
@@ -435,6 +465,13 @@ private struct MarkIcon: View {
             .accessibilityLabel(mark.name)
             .transition(reducesMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             .onAppear { if mark == .bell, !reducesMotion { swings += 1 } }
+    }
+}
+
+extension View {
+    /// Draws in an appearance, its glass, text, symbols and fills together, changing in the row's fade.
+    fileprivate func appearance(_ scheme: ColorScheme) -> some View {
+        environment(\.colorScheme, scheme).animation(.easeInOut(duration: 0.15), value: scheme)
     }
 }
 
