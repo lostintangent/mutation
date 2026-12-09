@@ -111,6 +111,22 @@ struct SplitsMotionTests {
         #expect(motion.canvases.map(\.id) == [left.id, right.id])
     }
 
+    /// A column of rows growing over a closing split trims it as one neighbor would, so none of it stays under them.
+    @Test func aStackGrowingAcrossAClosingSplitLeavesNothingUnderIt() {
+        let top = Self.split(), bottom = Self.split(), right = Self.split()
+        let tab = Tab(top)
+        tab.insert(right, beside: top.id, on: .horizontal)
+        tab.insert(bottom, beside: top.id, on: .vertical)
+        let motion = SplitsMotion()
+        motion.attach(to: window.contentView)
+        motion.follow(tab, in: bounds, animated: true)
+        _ = tab.remove(right.id)
+        motion.follow(tab, in: bounds, animated: true)
+
+        expectTiled(motion)
+        #expect(motion.canvases.map(\.id) == [top.id, bottom.id])
+    }
+
     @Test func closingAZoomedSplitShowsOnlyWhatItsNeighborHasntCrossed() {
         let first = Self.split(), second = Self.split()
         let tab = Tab(first)

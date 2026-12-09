@@ -279,32 +279,59 @@ import SwiftUI
         return start
     }
 
-    /// The part of a closing split's canvas its neighbors haven't grown over yet, from whichever sides they come. A
-    /// neighbor trims it only where it spans what's left of the canvas along that side, give or take a point, so one
-    /// that grows across from beside it trims nothing above or below it. Each trims from where the others have
-    /// reached, so one that follows another through the canvas, as a moved split's old neighbor follows it, trims past
-    /// it, and one that grows in from a side another has trimmed, as when a split moves across the axis, trims too. A
-    /// closing canvas drawn over it trims it as well, as one that closes partway through growing over it does.
+    /// The part of a closing split's canvas its neighbors haven't grown over yet, from whichever sides they come. The
+    /// neighbors against a side trim it only where together they span what's left of the canvas along that side, give
+    /// or take a point, and only as far as they've all reached, so one that grows across from beside it trims nothing
+    /// above or below it, and a stack growing over it as one, such as a column of rows, trims it as a single neighbor
+    /// would. One that starts at or before a side trims only that side. Each side trims from where the others
+    /// have reached, so one that follows another through the canvas, as a moved split's old neighbor follows it, trims
+    /// past it, and one that grows in from a side another has trimmed, as when a split moves across the axis, trims
+    /// too. A closing canvas drawn over it trims it as well, as one that closes partway through growing over it does.
     package func uncovered(_ canvas: Canvas) -> CGRect {
         let frame = canvas.frame.value
         let index = canvases.firstIndex { $0.id == canvas.id } ?? canvases.endIndex
         let neighbors = canvases.indices.filter { !canvases[$0].isClosing || $0 > index }.map { canvases[$0].frame.value }
-        var minX = frame.minX, maxX = frame.maxX, minY = frame.minY, maxY = frame.maxY
+        var left = frame.minX, right = frame.maxX, top = frame.minY, bottom = frame.maxY
+        /// How far the neighbors against one side of what's left have reached into it, where together they span it
+        /// from `from` to `to`: those that start at or before that side and lie across from it or past it. Along the
+        /// side, each stretch has reached as far as the farthest neighbor there, and the side as far as its least
+        /// stretch. A point at either end, or a divider's gap between two neighbors, needs no neighbor.
+        func reach(_ against: [(start: CGFloat, end: CGFloat, near: CGFloat, far: CGFloat)], from: CGFloat,
+                   to: CGFloat, side: CGFloat) -> CGFloat? {
+            let touching = against.filter { $0.near <= side + 1 && $0.far >= side - SplitsView.spacing - 1
+                && $0.start < to && $0.end > from }
+            let bounds = Set([from, to] + touching.flatMap { [$0.start, $0.end] }.filter { $0 > from && $0 < to }).sorted()
+            var least: CGFloat?
+            for (start, end) in zip(bounds, bounds.dropFirst())
+            where end - start > (start == from || end == to ? 1 : SplitsView.spacing + 0.01) {
+                guard let farthest = touching.filter({ $0.start < end && $0.end > start }).map(\.far).max() else {
+                    return nil
+                }
+                least = min(least ?? farthest, farthest)
+            }
+            return least
+        }
         var before: (CGFloat, CGFloat, CGFloat, CGFloat)
         repeat {
-            before = (minX, maxX, minY, maxY)
-            for edge in neighbors where minX < maxX && minY < maxY {
-                if edge.minY <= minY + 1 && edge.maxY >= maxY - 1 {
-                    if edge.minX <= minX + 1 { minX = max(minX, edge.maxX) }
-                    else if edge.maxX >= maxX - 1 { maxX = min(maxX, edge.minX) }
-                }
-                if edge.minX <= minX + 1 && edge.maxX >= maxX - 1 {
-                    if edge.minY <= minY + 1 { minY = max(minY, edge.maxY) }
-                    else if edge.maxY >= maxY - 1 { maxY = min(maxY, edge.minY) }
-                }
-            }
-        } while before != (minX, maxX, minY, maxY)
-        return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
+            before = (left, right, top, bottom)
+            guard left < right && top < bottom else { break }
+            let rows = neighbors.map { (start: $0.minY, end: $0.maxY, near: $0.minX, far: $0.maxX) }
+            let backward = neighbors.filter { $0.minX > left + 1 }
+                .map { (start: $0.minY, end: $0.maxY, near: -$0.maxX, far: -$0.minX) }
+            let columns = neighbors.map { (start: $0.minX, end: $0.maxX, near: $0.minY, far: $0.maxY) }
+            let upward = neighbors.filter { $0.minY > top + 1 }
+                .map { (start: $0.minX, end: $0.maxX, near: -$0.maxY, far: -$0.minY) }
+            // Every side reads what's left as the pass began, so none waits on the order they're read in.
+            let reaches = (left: reach(rows, from: top, to: bottom, side: left),
+                           right: reach(backward, from: top, to: bottom, side: -right),
+                           top: reach(columns, from: left, to: right, side: top),
+                           bottom: reach(upward, from: left, to: right, side: -bottom))
+            if let reach = reaches.left { left = max(left, reach) }
+            if let reach = reaches.right { right = min(right, -reach) }
+            if let reach = reaches.top { top = max(top, reach) }
+            if let reach = reaches.bottom { bottom = min(bottom, -reach) }
+        } while before != (left, right, top, bottom)
+        return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
     }
 
     /// How long the pointer stays in a split's reach before its handle shows, so sweeping across splits on the way to
