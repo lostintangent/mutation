@@ -76,6 +76,9 @@ import Thrush
         return motion
     }
 
+    /// Whether the selected tab's splits have been laid out, which is where its terminals connect.
+    var hasLaidOutSelection: Bool { motions[model.selection]?.size != nil }
+
     /// Lets a tab's motion go once the tab has left the window, closed or moved to another, so a tab that comes back
     /// starts from where its splits are then.
     func release(motionOf tab: Tab) {
@@ -651,12 +654,14 @@ import Thrush
         overlay.setFrame(exactly ? frame : frame.insetBy(dx: -frame.width / 2, dy: -frame.height / 2), display: false)
     }
 
-    /// Runs an action on the display's frame after the one that first shows a window, the one in front unless another
-    /// is given, so work a launch can put off holds back neither that frame nor the views that draw in it. A window no
-    /// one can see draws no frames, so the action waits a second at most, and with no window it runs at once.
+    /// Runs an action on the display's frame after the one that first shows a window's selected tab, the window in
+    /// front unless another is given, so work a launch can put off holds back neither that frame nor the terminals that
+    /// connect as it lays them out. A window no one can see draws no frames, so the action waits a second at most, and
+    /// with no window it runs at once.
     static func afterFirstFrame(in window: NSWindow? = nil, _ action: @escaping @MainActor () -> Void) {
         let workspace = Workspace.shared
         let window = window ?? (workspace.front ?? workspace.windows.last).flatMap { workspace.controller(of: $0)?.window }
+        let controller = window?.windowController as? WindowController
         var frames = 0
         var clock: FrameClock?
         let run = {
@@ -666,7 +671,8 @@ import Thrush
             action()
         }
         clock = FrameClock { _ in
-            frames += 1
+            // The display ticks before the window's first frame too, so the count starts once its tab is laid out.
+            if frames > 0 || controller?.hasLaidOutSelection != false { frames += 1 }
             if frames == 2 { run() }
             return frames < 2
         }
