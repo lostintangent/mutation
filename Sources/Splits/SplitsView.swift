@@ -638,8 +638,8 @@ struct DividerHandle: View {
     let joins: (start: Bool, end: Bool)
     let isLit: Bool
     let isSnapped: Bool
-    /// The first split on each side of the divider, which a hidden tab leaves out, so its terminals' sizes don't run
-    /// this view.
+    /// The first split on each side of the divider, which a hidden tab leaves out, so its terminals' sizes run
+    /// nothing in it.
     let sides: (before: Split?, after: Split?)
     let tab: Tab
     let controller: WindowController
@@ -664,11 +664,7 @@ struct DividerHandle: View {
                                       height: max(0, (isColumn ? length : Self.reach) - covered))))
             .pointerStyle(isColumn ? .columnResize : .rowResize)
             // SwiftUI gives an adjustable action no role on the Mac, so a stepper stands in for VoiceOver.
-            .accessibilityRepresentation {
-                Stepper("Divider", onIncrement: { step(isColumn ? .right : .down) },
-                        onDecrement: { step(isColumn ? .left : .up) })
-            }
-            .accessibilityValue(reading)
+            .accessibilityRepresentation { VoiceOverStepper(isColumn: isColumn, sides: sides, step: step) }
     }
 
     private func step(_ direction: SplitTree.Direction) {
@@ -676,15 +672,27 @@ struct DividerHandle: View {
         controller.step(divider, of: tab, resizing: split, toward: direction)
     }
 
-    /// The size of each terminal beside the divider, such as “54 columns left, 32 columns right”.
-    private var reading: String {
-        let isColumn = divider.axis == .horizontal
-        func size(_ split: Split?, _ side: String) -> String? {
-            guard case .terminal(let client) = split?.content, let size = client.size else { return nil }
-            return isColumn ? "\(size.columns) columns \(side)" : "\(size.rows) rows \(side)"
+    /// The stepper VoiceOver reads in the divider's place, with the size of each terminal beside it, such as “54
+    /// columns left, 32 columns right”. Only it reads their sizes, so a terminal's new grid doesn't rebuild the line.
+    private struct VoiceOverStepper: View {
+        let isColumn: Bool
+        let sides: (before: Split?, after: Split?)
+        let step: (SplitTree.Direction) -> Void
+
+        var body: some View {
+            Stepper("Divider", onIncrement: { step(isColumn ? .right : .down) },
+                    onDecrement: { step(isColumn ? .left : .up) })
+                .accessibilityValue(reading)
         }
-        return [size(sides.before, isColumn ? "left" : "above"), size(sides.after, isColumn ? "right" : "below")]
-            .compactMap { $0 }.joined(separator: ", ")
+
+        private var reading: String {
+            func size(_ split: Split?, _ side: String) -> String? {
+                guard case .terminal(let client) = split?.content, let size = client.size else { return nil }
+                return isColumn ? "\(size.columns) columns \(side)" : "\(size.rows) rows \(side)"
+            }
+            return [size(sides.before, isColumn ? "left" : "above"), size(sides.after, isColumn ? "right" : "below")]
+                .compactMap { $0 }.joined(separator: ", ")
+        }
     }
 
     /// The line along the divider's length, which the hairline, the light and the snap all draw, so its ends are the
