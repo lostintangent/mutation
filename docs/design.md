@@ -291,7 +291,7 @@ A terminal's split has a handle in its top trailing corner, a capsule of glass w
 | --- | --- |
 | The capsule | Regular glass 28 pt tall, 8 pt inside the split's trailing edge and 5 pt below its top or the strip, so at the window's edge it lines up under the corner's capsule |
 | Its buttons | Split Right with `rectangle.split.2x1` and Split Down with `rectangle.split.1x2`, a hairline 14 pt tall, then Maximize Split with `arrow.up.left.and.arrow.down.right` and Close Split with `xmark`, which sits at the corner as a window's close button sits at its own. Each is 26 pt wide and as tall as the capsule, its symbol at 11.5 pt, or 10.5 pt for the arrows and the xmark, in the label color at 85%. 1 pt of glass at each end centers each end's circle on the capsule's end. |
-| Its size | 119 pt wide, so while it shows it covers the last 15 columns of the first row |
+| Its size | 119 pt wide, so while it shows it covers the last 14 columns of the first row and the tops of the second's |
 | A button under the pointer | A 22 pt circle of the label color at 16% in Dark and 9% in Light, and after a moment the system's tooltip with its name |
 | In a tab of one split | It leaves out Maximize Split and is 93 pt wide, and Close Split closes the tab |
 | On a maximized split | Restore Split, with `arrow.down.right.and.arrow.up.left`, in Maximize Split's place |
