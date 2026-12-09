@@ -87,12 +87,14 @@ import Testing
         try await settle(page) { FileManager.default.fileExists(atPath: second.path(percentEncoded: false)) }
         #expect(try String(contentsOf: first, encoding: .utf8) == "first")
         #expect(page.problem == nil, "A download isn't a page that failed.")
-        func quarantine() -> [String: Any]? {
-            try? second.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties
+        func quarantine() -> String? {
+            let properties = try? second.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties
+            return properties?[kLSQuarantineTypeKey as String] as? String
         }
-        try await settle(page) { quarantine() != nil }
-        #expect(quarantine()?[kLSQuarantineTypeKey as String] as? String == kLSQuarantineTypeWebDownload as String,
-                "A download carries Gatekeeper's quarantine, as Safari's do.")
+        // The file is there while it downloads, and the quarantine lands once it has finished.
+        try await settle(page) { quarantine() == kLSQuarantineTypeWebDownload as String }
+        #expect(quarantine() == kLSQuarantineTypeWebDownload as String,
+                "A download carries Gatekeeper's quarantine, as Safari's do: \(quarantine() ?? "none").")
     }
 
     @Test func aPagePlayingSoundSaysSoMutedOrNotButNotWhenItsOwnMediaIsMuted() async throws {
