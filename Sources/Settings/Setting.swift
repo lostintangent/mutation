@@ -11,6 +11,7 @@ enum Setting: String, CaseIterable {
     case hotkey = "Quick Terminal Hotkey"
     case shell = "Shell"
     case menuBarItem = "Show Quick Terminal in Menu Bar"
+    case showsSize = "Show size while resizing"
     case asksBeforeClosing = "Ask before closing a running program"
     case asksBeforePasting = "Ask before pasting several lines"
 
@@ -25,7 +26,7 @@ enum Setting: String, CaseIterable {
         case .theme, .font, .optionAsMeta, .shell: .choice
         case .fontSize: .size
         case .hotkey: .hotkey
-        case .menuBarItem, .asksBeforeClosing, .asksBeforePasting: .toggle
+        case .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting: .toggle
         }
     }
 
@@ -38,6 +39,7 @@ enum Setting: String, CaseIterable {
         case .hotkey: "keyboard"
         case .shell: "terminal"
         case .menuBarItem: "menubar.rectangle"
+        case .showsSize: "ruler"
         case .asksBeforeClosing: "xmark.circle"
         case .asksBeforePasting: "doc.on.clipboard"
         }
@@ -72,7 +74,8 @@ enum Setting: String, CaseIterable {
             if QuickTerminal.shared.isRecordingHotkey { return "Type a hotkey" }
             return settings.hotkey.flatMap(Hotkey.init(rawValue:))?.description ?? "Record Hotkey"
         case .shell: return settings.shell.isEmpty ? Self.loginShellTitle : settings.shell
-        case .menuBarItem, .asksBeforeClosing, .asksBeforePasting: return isOn(in: settings) ? "On" : "Off"
+        case .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting:
+            return isOn(in: settings) ? "On" : "Off"
         }
     }
 
@@ -95,6 +98,7 @@ enum Setting: String, CaseIterable {
     func isOn(in settings: TerminalSettings) -> Bool {
         switch self {
         case .menuBarItem: settings.showsMenuBarItem
+        case .showsSize: settings.showsSizeWhileResizing
         case .asksBeforeClosing: settings.asksBeforeClosing
         case .asksBeforePasting: settings.asksBeforePasting
         default: false
@@ -105,6 +109,7 @@ enum Setting: String, CaseIterable {
         let settings = TerminalSettings()
         switch self {
         case .menuBarItem: settings.showsMenuBarItem.toggle()
+        case .showsSize: settings.showsSizeWhileResizing.toggle()
         case .asksBeforeClosing: settings.asksBeforeClosing.toggle()
         case .asksBeforePasting: settings.asksBeforePasting.toggle()
         default: break
@@ -136,7 +141,7 @@ enum Setting: String, CaseIterable {
             }
             return Self.list(title, rows, chosen: TerminalSettings().metaChoice)
         case .shell: return Self.shells
-        case .fontSize, .hotkey, .menuBarItem, .asksBeforeClosing, .asksBeforePasting: return nil
+        case .fontSize, .hotkey, .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting: return nil
         }
     }
 

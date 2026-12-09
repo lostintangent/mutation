@@ -571,8 +571,9 @@ import Thrush
     }
 
     /// Shows a terminal's new size on a badge when a drag or a step changed it, or when it lands within 0.4 s of the
-    /// drag's last change, as the program's answer to the drag's last grid can. Any other change, such as a zoom's,
-    /// hides a shown badge at once. A badge that isn't showing yet waits for a frame no other badge has started in.
+    /// drag's last change, as the program's answer to the drag's last grid can, unless Settings turn the badges off.
+    /// Any other change, such as a zoom's, hides a shown badge at once. A badge that isn't showing yet waits for a
+    /// frame no other badge has started in.
     private func resized(_ id: UUID, to size: Terminal.Size?) {
         watched.remove(id)
         guard let marker = markers[id]?.view, marker.window === window else { return }
@@ -586,7 +587,7 @@ import Thrush
             shown?.hide()
             return
         }
-        guard let size, tab.splits[id] != nil else { return }
+        guard let size, tab.splits[id] != nil, TerminalSettings().showsSizeWhileResizing else { return }
         if let shown {
             followWindow(exactly: false)
             if let center = center(of: marker) { shown.show(size, at: center) }

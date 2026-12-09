@@ -325,7 +325,7 @@ Split motions use one more spring, Settle, at 0.30 s with no bounce. A divider m
 | **Step** with ⌃⌘ and an arrow | The focused split's divider on the side the arrow faces, or the far side where that edge is the tab's, moves one column or row of the focused terminal and repeats with the key. It follows at once, as under a drag, and the size badge shows. VoiceOver reads each divider as adjustable, with the size of the terminals beside it, and moves it a column or row of the split before it at a time. The items are in the Window menu after Focus Split. | The same |
 | **Snap** | Within 8 pt of giving the splits on its two sides equal room, the divider holds there, a trackpad gives the alignment tick, and its line turns the accent color until the pointer pulls away. Holding ⌘ turns snapping off. | The same |
 | **Where dividers meet** | The 15 pt square where a row's divider ends at a column's takes both. Both lines show, the pointer becomes four arrows, and a drag moves every divider that meets there along its own axis, each snapping on its own. A double click evens them all. | The same |
-| **Size** | While a divider is dragged or stepped, or the window's edge is dragged, a glass badge in the middle of each terminal that's changing reads its size, such as 54 × 32, in SF Mono. It fades in over 0.1 s, and out over 0.25 s once the size has held for 0.6 s. Opening, closing and maximizing a split show no badge. | The same |
+| **Size** | While a divider is dragged or stepped, or the window's edge is dragged, a glass badge in the middle of each terminal that's changing reads its size, such as 54 × 32, in SF Mono. It fades in over 0.1 s, and out over 0.25 s once the size has held for 0.6 s. Opening, closing and maximizing a split show no badge, and Settings can turn the badge off. | The same |
 | **Even** | A double click on a divider evens every split along it. Settle. | They change at once |
 | **Close** | The split's text fades in 0.1 s while its canvas stays, and its neighbors' dividers travel across it. Settle. Focus moves to the neighbor that took the most. | The split goes and its neighbors change at once |
 
@@ -600,7 +600,7 @@ Settings is a list in the window, with no window of its own. `gearshape` in [the
 
 ![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Nine rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey on a chip, and three switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its chip reads “Type a hotkey” inside an accent ring.](settings.png)
 
-Each of its nine rows shows its value, and a hairline divides them into three groups.
+Each of its ten rows shows its value, and a hairline divides them into three groups.
 
 | Row | Symbol | Shows | A click or Return |
 | --- | --- | --- | --- |
@@ -611,6 +611,7 @@ Each of its nine rows shows its value, and a hairline divides them into three gr
 | Quick Terminal Hotkey | `keyboard` | The keys on a chip, or “Record Hotkey” | Records. The chip reads “Type a hotkey” inside an accent ring, and the next keys typed with a modifier are the hotkey. Esc stops, and Delete clears it. The row's tooltip reads “Works from any app. ⌃\` is the usual choice.” |
 | Shell | `terminal` | The shell new terminals start | Opens your login shell, which is the default, the other shells in `/etc/shells`, and Other, which closes the list and picks one in the system's open panel |
 | Show Quick Terminal in Menu Bar | `menubar.rectangle` | A switch | Flips it |
+| Show size while resizing | `ruler` | A switch | Flips it, so a resize shows [the size badge](#creating-resizing-and-closing) or doesn't |
 | Ask before closing a running program | `xmark.circle` | A switch | Flips it |
 | Ask before pasting several lines | `doc.on.clipboard` | A switch | Flips it |
 
