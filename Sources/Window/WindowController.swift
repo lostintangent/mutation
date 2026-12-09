@@ -287,32 +287,39 @@ import Thrush
         return window?.makeFirstResponder(view) == true
     }
 
-    /// The view that takes a split's keyboard, its terminal or web page: the largest view that takes the keyboard in
-    /// the split's frame, of those nearest the split's marker. Each tab keeps its views in a container of its own, so a
-    /// hidden tab's split in the same place never answers, and a closing split's view lies outside the frames of the
-    /// splits taking its space until they've grown over it.
+    /// The view that takes a split's keyboard, its terminal or web page: the largest of the split's keyboard views.
     private func keyboardView(of split: UUID) -> NSView? {
+        keyboardViews(of: split).max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+    }
+
+    /// The views that take the keyboard in a split's frame, of those nearest the split's marker, such as its terminal
+    /// and its find field. Each tab keeps its views in a container of its own, so a hidden tab's split in the same place
+    /// never answers, and a closing split's view lies outside the frames of the splits taking its space until they've
+    /// grown over it.
+    private func keyboardViews(of split: UUID) -> [NSView] {
         guard let marker = markers[split]?.view, marker.window === window,
-              let content = window?.contentView as? ContentView else { return nil }
+              let content = window?.contentView as? ContentView else { return [] }
         let frame = marker.convert(marker.bounds, to: nil).insetBy(dx: -1, dy: -1)
         func keyboards(in view: NSView) -> [NSView] {
             guard !view.isHidden else { return [] }
             let fits = view.acceptsFirstResponder && frame.contains(view.convert(view.bounds, to: nil))
             return (fits ? [view] : []) + view.subviews.flatMap(keyboards)
         }
-        func area(_ view: NSView) -> CGFloat { view.bounds.width * view.bounds.height }
         var container = marker.superview
         while let view = container, view !== content, view !== content.hosting {
-            if let largest = keyboards(in: view).max(by: { area($0) < area($1) }) { return largest }
+            let views = keyboards(in: view)
+            if !views.isEmpty { return views }
             container = view.superview
         }
-        return nil
+        return []
     }
 
-    /// Whether the keyboard is in a split, which a new terminal can take for itself as it lands.
+    /// Whether the keyboard is in a split, which a new terminal can take for itself as it lands. It asks the split's
+    /// own views, since a hit test through the window's SwiftUI views costs the frame that adds a split half a
+    /// millisecond.
     private func hasKeyboard(_ split: UUID) -> Bool {
-        guard let view = window?.firstResponder as? NSView else { return false }
-        return self.split(holding: view) == split
+        guard let responder = window?.firstResponder as? NSView else { return false }
+        return keyboardViews(of: split).contains { $0 === responder }
     }
 
     /// Stops moving the keyboard to a split and drops the keys typed for it, as the location field opens to take the
