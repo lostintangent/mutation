@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Thrush
 
 /// The AppKit window that shows one of the workspace's windows. It keeps the window's frame for the next launch,
 /// tells the workspace when the window comes to the front or a person closes it, and moves the keyboard between
@@ -35,13 +36,25 @@ import SwiftUI
     /// until the drag ends, so the rest of a drag Esc ended does nothing.
     package var move: Move?
     private var markers: [UUID: Weak] = [:]
-    /// The borderless window over this one that holds glass that floats over it for a moment, the strip's title card.
+    /// The borderless window over this one that holds glass that floats over it for a moment, the strip's title card and
+    /// the size badges.
     /// It's AppKit because SwiftUI can't put a window over another as its child, and it's a window of its own because
     /// glass in the window's own view made every layout of the window pay about 2 ms more a frame, as measured for the
     /// size badge, so what shows or moves there never lays out this window's views. It's transparent, takes no clicks
     /// and is no window to the Window menu, Mission Control or accessibility, and once made it stays over the window.
     private var overlay: NSPanel?
     private var titleCard: TitleCard?
+    /// The size badges on the overlay, each showing whichever terminal needs it.
+    private var badges: [SizeBadge] = []
+    /// Sizes for badges that aren't showing yet, which start one a frame, so badges that first show together don't
+    /// land in one frame.
+    private var waitingBadges: [UUID: Terminal.Size] = [:]
+    /// Whether a badge started showing since the window last laid out.
+    private var startedBadge = false
+    /// The terminals whose next change of size the badges hear about.
+    private var watched: Set<UUID> = []
+    /// When a drag last changed a terminal's size, in seconds of the system's uptime.
+    private var dragged: TimeInterval = 0
     private var isPreparingOverlay = false
     private var monitor: Any?
     private var pendingFocus: UUID?
@@ -403,6 +416,7 @@ import SwiftUI
         markers = markers.filter { $0.value.view != nil }
         markers[split] = Weak(view: view)
         if pendingFocus == split { focus(split) }
+        watchSize(of: split)
     }
 
     // MARK: The overlay
@@ -414,8 +428,7 @@ import SwiftUI
     /// to make the overlay ahead makes it now.
     private func showTitleCard(atOnce: Bool) {
         if titleCard == nil, strip.card != nil { prepareOverlay() }
-        guard let overlay, let window else { return }
-        if overlay.frame != window.frame { overlay.setFrame(window.frame, display: false) }
+        followWindow(exactly: true)
         titleCard?.update(atOnce: atOnce)
     }
 
@@ -429,7 +442,7 @@ import SwiftUI
         }
     }
 
-    /// Puts the overlay over the window, with the title card on it drawn once out of sight.
+    /// Puts the overlay over the window, with the title card and a few size badges on it drawn once out of sight.
     private func prepareOverlay() {
         guard overlay == nil, let window, window.isVisible else { return }
         let panel = NSPanel(contentRect: window.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -451,6 +464,112 @@ import SwiftUI
         overlay = panel
         window.addChildWindow(panel, ordered: .above)
         titleCard = TitleCard(strip: strip, in: content)
+        for _ in 0..<4 { content.addSubview(makeBadge()) }
+    }
+
+    // MARK: Size badges
+
+    private func makeBadge() -> SizeBadge {
+        let badge = SizeBadge()
+        badges.append(badge)
+        badge.warm()
+        return badge
+    }
+
+    /// Listens for the next change of a terminal's size, which its badge shows while a divider or the window's edge
+    /// drags.
+    private func watchSize(of id: UUID) {
+        guard !watched.contains(id), let split = model.tabs.lazy.compactMap({ $0.splits[id] }).first,
+              case .terminal(let client) = split.content else { return }
+        watched.insert(id)
+        withObservationTracking { _ = client.size } onChange: { [weak self] in
+            // The size is about to change, so the badge reads it a turn later.
+            Task { @MainActor in self?.resized(id, to: client.size) }
+        }
+    }
+
+    /// Shows a terminal's new size on a badge when a drag or a step changed it, or when it lands within 0.4 s of the
+    /// drag's last change, as the program's answer to the drag's last grid can. Any other change, such as a zoom's,
+    /// hides a shown badge at once. A badge that isn't showing yet waits for a frame no other badge has started in.
+    private func resized(_ id: UUID, to size: Terminal.Size?) {
+        watched.remove(id)
+        guard let marker = markers[id]?.view, marker.window === window else { return }
+        watchSize(of: id)
+        let now = ProcessInfo.processInfo.systemUptime
+        let tab = model.selectedTab
+        let shown = badges.first { $0.split == id && !$0.isHidden }
+        if tab.isResizing || window?.inLiveResize == true {
+            dragged = now
+        } else if shown == nil || now - dragged > 0.4 {
+            shown?.hide()
+            return
+        }
+        guard let size, tab.splits[id] != nil else { return }
+        if let shown {
+            followWindow(exactly: false)
+            if let center = center(of: marker) { shown.show(size, at: center) }
+        } else if startedBadge {
+            waitingBadges[id] = size
+        } else {
+            startBadge(for: id, size, over: marker)
+        }
+    }
+
+    /// Shows a terminal's size on a badge that isn't showing, or a new one.
+    private func startBadge(for id: UUID, _ size: Terminal.Size, over marker: NSView) {
+        if overlay == nil { prepareOverlay() }
+        followWindow(exactly: false)
+        guard let content = overlay?.contentView, let center = center(of: marker) else { return }
+        let badge = badges.first { $0.split == id && $0.isHidden } ?? badges.first { $0.isHidden } ?? {
+            let badge = makeBadge()
+            content.addSubview(badge)
+            return badge
+        }()
+        badge.split = id
+        startedBadge = true
+        badge.show(size, at: center)
+    }
+
+    /// Keeps each shown badge in the middle of its terminal's grid as the splits move under it, starts at most one
+    /// waiting badge, and hides any whose terminal no longer shows.
+    fileprivate func placeBadges() {
+        startedBadge = false
+        guard !waitingBadges.isEmpty || badges.contains(where: { !$0.isHidden }) else { return }
+        followWindow(exactly: false)
+        let tab = model.selectedTab
+        if let (id, size) = waitingBadges.first {
+            waitingBadges[id] = nil
+            if let marker = markers[id]?.view, marker.window === window, tab.splits[id] != nil {
+                startBadge(for: id, size, over: marker)
+            }
+        }
+        for badge in badges where !badge.isHidden {
+            if let id = badge.split, tab.splits[id] != nil, let marker = markers[id]?.view, marker.window === window,
+               let center = center(of: marker) {
+                badge.center(at: center)
+            } else {
+                badge.hide()
+            }
+        }
+    }
+
+    /// The middle of the part of a split's canvas below the strip, in the overlay's points, which run down from its
+    /// top leading corner.
+    private func center(of marker: NSView) -> CGPoint? {
+        guard let window, let overlay, let point = middle(belowStrip: marker.convert(marker.bounds, to: nil))
+        else { return nil }
+        let corner = CGPoint(x: window.frame.minX - overlay.frame.minX, y: overlay.frame.maxY - window.frame.maxY)
+        return CGPoint(x: corner.x + point.x, y: corner.y + window.frame.height - point.y)
+    }
+
+    /// Keeps the overlay over the window as a resize changes it, exactly, as the title card needs, or with room around
+    /// the window, so badges that show while its edge is dragged move no window until the window outgrows that room.
+    /// Each resize of a window costs the main thread a couple of milliseconds.
+    private func followWindow(exactly: Bool) {
+        guard let overlay, let window else { return }
+        let frame = window.frame
+        guard exactly ? overlay.frame != frame : !overlay.frame.contains(frame) else { return }
+        overlay.setFrame(exactly ? frame : frame.insetBy(dx: -frame.width / 2, dy: -frame.height / 2), display: false)
     }
 
     /// Runs an action once the app has gone a second since a time with no key, click or scroll and no frame of a
@@ -542,6 +661,7 @@ import SwiftUI
             let top = StripMotion.height - (safeAreaInsets.top - additionalSafeAreaInsets.top)
             if additionalSafeAreaInsets.top != top { additionalSafeAreaInsets.top = top }
             super.layout()
+            rootView.controller.placeBadges()
         }
     }
 
