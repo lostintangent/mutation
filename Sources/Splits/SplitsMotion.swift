@@ -336,12 +336,12 @@ import SwiftUI
 
     /// How long the pointer stays in a split's reach before its handle shows, so sweeping across splits on the way to
     /// a tab shows nothing, and how long it rests where the handle would be before the handle comes in under it.
-    static let handleDwell = 0.2, handleRest = 0.3
+    static let handleDwell = 0.1, handleRest = 0.15
 
     /// Follows the pointer as it moves over the tab: in `split`'s reach for its handle, and whether it's `onHandle`,
-    /// or nil elsewhere. The handle shows once the pointer has stayed in the reach 0.2 s, and stays until the pointer
+    /// or nil elsewhere. The handle shows once the pointer has stayed in the reach 0.1 s, and stays until the pointer
     /// leaves it. It never appears under the pointer, so a pointer on its place gets it only once it rests there
-    /// 0.3 s, and a click meant for the terminal can't land on a button.
+    /// 0.15 s, and a click meant for the terminal can't land on a button.
     func pointer(reaching split: UUID?, onHandle: Bool) {
         isOnHandle = split != nil && onHandle
         guard let split else {

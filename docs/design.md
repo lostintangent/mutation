@@ -299,11 +299,11 @@ A terminal's split has a handle in its top trailing corner, a capsule of glass w
 | When | The handle |
 | --- | --- |
 | At rest, and while you type or scroll | Nothing shows. A keystroke or a scroll hides it until the pointer moves. |
-| The pointer has been in the split's reach for 0.2 s | It fades in over 0.1 s with ease in, so a pointer sweeping across splits on its way to a tab shows nothing |
+| The pointer has been in the split's reach for 0.1 s | It fades in over 0.1 s with ease in, so a pointer sweeping across splits on its way to a tab shows nothing |
 | The pointer leaves the reach | It fades out over 0.15 s |
 | A selection, a divider or the chip is dragged | It hides until the drag ends |
 
-**It never appears under the pointer.** A pointer that comes right where the handle sits gets it only once it rests there 0.3 s, so a click that focuses a split near its corner always reaches the terminal and never lands on Close Split. The reach only watches the pointer, and a click, a selection or a scroll there goes to the terminal unless it's on the handle's own glass, where the pointer is the arrow. A pointer within a divider's reach is the divider's alone. The handle rides its canvas, so a new split's comes in with its divider.
+**It never appears under the pointer.** A pointer that comes right where the handle sits gets it only once it rests there 0.15 s, so a click that focuses a split near its corner always reaches the terminal and never lands on Close Split. The reach only watches the pointer, and a click, a selection or a scroll there goes to the terminal unless it's on the handle's own glass, where the pointer is the arrow. A pointer within a divider's reach is the divider's alone. The handle rides its canvas, so a new split's comes in with its divider.
 
 **Its buttons act on its own split,** not the one with focus, as the right-click menu does. A click acts, and a press that travels 4 pt [picks the split up](#moving) instead. On a maximized split, Split Right and Split Down restore the tab and split the split in one Settle.
 
