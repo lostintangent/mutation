@@ -103,14 +103,14 @@ One run at fbc3eee0 with moving a split, on the same Mac with one-minute load av
 
 ### Resizing at 5 and 20 tabs
 
-Three rounds at e0a1557 on Thrush 576effbf that play only Resize window, six times at 5 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 7 and 12. Times are work in milliseconds per frame.
+Three rounds at 32bc610 on Thrush 576effbf that play only Resize window, six times at 5 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 7 and 10. Times are work in milliseconds per frame.
 
 | Tabs | Frames | Work median | Work p95 | Over 8.3 ms |
 | ---: | ---: | ---: | ---: | ---: |
-| 5 | 1,708 | 7.01 | **10.8** | **23%** |
-| 20 | 1,722 | 7.64 | **10.2** | **37%** |
+| 5 | 1,728 | 6.44 | **10.5** | **15%** |
+| 20 | 1,726 | 7.13 | **10.1** | **23%** |
 
-Most frames meet the bar at both counts, and the slowest quarter to third don't. A profile of a resize at 5 tabs puts about half of each frame in SwiftUI updating the window at its new width, and the rest in AppKit laying out and sizing the window, Core Animation's commit and drawing the three terminals. The strip's share is under a millisecond. The frames where a terminal's grid gains or loses a column, about 2 in 5 with three splits, cost up to about 1.4 ms more at the median, and the size badges that show each new grid cost about 0.6 ms at the median at 5 tabs. The 15 more tabs add about 0.6 ms at the median and nothing at p95, though each hidden tab keeps its size and SwiftUI never aligns it.
+Most frames meet the bar at both counts, and the slowest sixth to quarter don't. The main thread runs in fast and slow stretches, so a single play's p95 ranges from 8.3 to 11.4. A profile of a resize at 5 tabs puts about half of each frame in SwiftUI updating the window at its new width, and the rest in AppKit laying out and sizing the window, Core Animation's commit and drawing the three terminals. The strip's share is under a millisecond. The frames where a terminal's grid gains or loses a column, about 2 in 5 with three splits, cost up to about 1.4 ms more at the median. The size badges that show each new grid follow their terminals by their layers, since moving their frames had AppKit lay out the overlay again at every step, and they cost about 0.2 ms at the median. The 15 more tabs add about 0.7 ms at the median and nothing at p95, though each hidden tab keeps its size and SwiftUI never aligns it.
 
 ### The quick terminal
 
