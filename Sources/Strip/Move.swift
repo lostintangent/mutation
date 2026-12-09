@@ -128,6 +128,7 @@ import SwiftUI
                 // Either move selects the tab that lands.
                 target.strip.sync(width: target.strip.width, landing: target.model.selection)
                 window.makeKeyAndOrderFront(nil)
+                Self.draw(window)
             }
         case .edge(let target, let group, let edge, _):
             let over = target.model.selectedTab
@@ -228,7 +229,17 @@ import SwiftUI
     private func putBack(at index: Int?) {
         guard let frame = source.strip.putBack(at: index), let window = source.window else { return chip.hide() }
         let (id, strip) = (tab.id, source.strip)
-        chip.settle(into: Self.screen(frame, in: window), sliding: true) { strip.settled(id) }
+        chip.settle(into: Self.screen(frame, in: window), sliding: true) {
+            strip.settled(id)
+            Self.draw(window)
+        }
+    }
+
+    /// Lays a window out and draws it now, where the chip lands as a tab, so the tab is there before the chip over its
+    /// place goes, however long the window takes to show it.
+    private static func draw(_ window: NSWindow) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
     }
 
     /// A frame in a window's strip, which runs down from the top of its content, on the screen.

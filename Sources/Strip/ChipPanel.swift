@@ -88,8 +88,8 @@ import SwiftUI
     }
 
     /// Flies the chip into a frame on screen and lets it go, then calls `then` as it hides. Sliding, it lands as a
-    /// tab in a strip's gap. Otherwise it flies back into its split's handle and shrinks away into it, as a cancel
-    /// does. With Reduce Motion it fades out where it is.
+    /// tab in a strip's gap, and stays there until `then` has drawn the tab under it. Otherwise it flies back into its
+    /// split's handle and shrinks away into it, as a cancel does. With Reduce Motion it fades out where it is.
     func settle(into frame: CGRect, sliding: Bool, then: @escaping @MainActor () -> Void) {
         guard isShown else { return then() }
         let current = pickUps
@@ -112,7 +112,21 @@ import SwiftUI
                 if !sliding { state.opacity = 0 }
             }
         } completion: { [weak self] in
-            if self?.pickUps == current { self?.hide() }
+            if self?.pickUps == current { self?.land() }
+        }
+    }
+
+    /// Lets go of what's in hand as its motion ends. What the motion does as it ends draws what the chip lands as, and
+    /// the chip clears in the same commit, so nothing shows empty between them, then the panel goes.
+    private func land() {
+        let current = pickUps
+        finish()
+        withTransaction(Transaction(animation: nil)) { state.opacity = 0 }
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        CATransaction.flush()
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated { if self?.pickUps == current { self?.hide() } }
         }
     }
 

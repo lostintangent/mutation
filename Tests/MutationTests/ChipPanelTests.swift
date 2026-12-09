@@ -55,4 +55,20 @@ import Thrush
         #expect(landed)
         #expect(panel.isShown)
     }
+
+    /// A chip that slides into a strip stays over its place until what it lands as has been drawn there, so the gap
+    /// never shows empty between them, and goes after.
+    @Test func aChipLandingInAStripStaysUntilItsTabHasDrawn() {
+        let tab = Tab(split)
+        let panel = ChipPanel.shared
+        defer { panel.hide() }
+        let lifted = CGRect(x: 300, y: 300, width: 166, height: 29)
+        panel.pickUp(tab, from: lifted, scale: 1.04, at: CGPoint(x: 320, y: 310))
+        var shownAsItLands: Bool?
+        panel.settle(into: lifted.offsetBy(dx: 40, dy: 0), sliding: true) { shownAsItLands = panel.isShown }
+        let deadline = Date.now.addingTimeInterval(5)
+        while panel.isShown, Date.now < deadline { RunLoop.main.run(until: .now.addingTimeInterval(0.01)) }
+        #expect(shownAsItLands == true)
+        #expect(!panel.isShown)
+    }
 }
