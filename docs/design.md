@@ -360,7 +360,7 @@ A split moves by its handle, a page's split by its icon in the strip, and a tab 
 
 A level shows no slab when a drop there would leave the splits arranged as they are, or would leave any split narrower than 20 columns or shorter than 4 rows. A drop there cancels.
 
-**The small window** is a sheet of the same glass, 240 by 150 pt with 12 pt corners, with the chip at its top leading corner where its first tab will be. It shows only off every window, the one place a drop makes a window, and says so before the drop does. Inside a window a drop that misses an edge and a strip changes nothing, so a near miss never opens a window.
+**The small window** is the canvas of the window it becomes, the theme's background over the window's glass as a focused split shows it, 240 by 150 pt with 12 pt corners, with the chip at its top leading corner where its first tab will be. So when it has grown, the window takes its place without a change of color. It shows only off every window, the one place a drop makes a window, and says so before the drop does. Inside a window a drop that misses an edge and a strip changes nothing, so a near miss never opens a window.
 
 **What each terminal sees.** A hover resizes nothing. On the drop the moved split's terminal takes its final size once, and its grid holds still while the dividers uncover it. A split whose size changes reflows on every frame of its divider's travel, anchored at its top leading corner. A split that only changes place keeps its grid and travels with its dividers. No terminal is ever scaled, and the split's old place keeps an empty canvas until its neighbors have crossed it.
 
