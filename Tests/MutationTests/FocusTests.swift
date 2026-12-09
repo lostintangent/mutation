@@ -127,6 +127,37 @@ import Thrush
         nsWindow.close()
     }
 
+    @Test func aKeyTypedAsANewTabOpensReachesItsTerminal() async throws {
+        // Each time the key passes the app's monitors on its way to a view, the view with the keyboard then.
+        var reached: [NSResponder?] = []
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { if event.characters == "q" { reached.append(event.window?.firstResponder) } }
+            return event
+        }
+        defer { monitor.map(NSEvent.removeMonitor) }
+        let window = Window(tabs: [Tab(terminal(a))])
+        let controller = WindowController(window: window)
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: content.frame.height / 3), in: content) }
+        let old = try #require(await settles { shown() != nil && nsWindow.firstResponder === shown() } ? shown() : nil)
+
+        // The new tab's canvas joins a frame after the tab opens, so the frame that opens it still shows the old tab,
+        // and a key typed then waits for the new terminal.
+        window.insert(Tab(terminal(b)), at: window.tabs.count)
+        content.layoutSubtreeIfNeeded()
+        #expect(shown() === old)
+        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "q",
+                                                charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
+        NSApp.sendEvent(key)
+        let new = try #require(await settles { content.layoutSubtreeIfNeeded(); return shown() !== old } ? shown() : nil)
+        #expect(await settles { reached.last.flatMap { $0 } === new })
+        #expect(reached.filter { $0 === new }.count == 1)
+        nsWindow.close()
+    }
+
     private func terminal(_ id: UUID) -> Split {
         Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
     }

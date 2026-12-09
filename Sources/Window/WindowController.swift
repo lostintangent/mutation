@@ -651,12 +651,12 @@ import Thrush
         overlay.setFrame(exactly ? frame : frame.insetBy(dx: -frame.width / 2, dy: -frame.height / 2), display: false)
     }
 
-    /// Runs an action on the display's frame after the one that first shows the window in front, so work a launch can
-    /// put off holds back neither that frame nor the views that draw in it. A window no one can see draws no frames, so
-    /// the action waits a second at most, and with no window it runs at once.
-    static func afterFirstFrame(_ action: @escaping @MainActor () -> Void) {
+    /// Runs an action on the display's frame after the one that first shows a window, the one in front unless another
+    /// is given, so work a launch can put off holds back neither that frame nor the views that draw in it. A window no
+    /// one can see draws no frames, so the action waits a second at most, and with no window it runs at once.
+    static func afterFirstFrame(in window: NSWindow? = nil, _ action: @escaping @MainActor () -> Void) {
         let workspace = Workspace.shared
-        let window = (workspace.front ?? workspace.windows.last).flatMap { workspace.controller(of: $0)?.window }
+        let window = window ?? (workspace.front ?? workspace.windows.last).flatMap { workspace.controller(of: $0)?.window }
         var frames = 0
         var clock: FrameClock?
         let run = {
