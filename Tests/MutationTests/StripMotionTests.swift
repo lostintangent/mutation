@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import Testing
 import Thrush
@@ -137,6 +137,29 @@ import Thrush
         #expect(window.tabs.first?.id == tabs[1].id)
         #expect(strip.endPress())
         #expect(strip.hover == tabs[1].id)
+    }
+
+    /// A tab held into a faded end starts the strip's clock, which scrolls the row, even when nothing else is moving
+    /// to keep it running, as with Reduce Motion, where the lift is a short fade and the tabs it passes jump.
+    @Test func aTabHeldAtAFadedEndStartsTheClockWhenNothingElseMoves() throws {
+        let (window, tabs) = Self.window(tabs: 12)
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        let end = strip.capsuleFrame.maxX - StripMotion.fade
+        let index = try #require(strip.slots.lastIndex { strip.frame(of: $0).maxX < end - StripMotion.liftDistance })
+        let start = strip.frame(of: strip.slots[index])
+        strip.press(strip.slots[index], at: CGPoint(x: start.midX, y: start.midY))
+        let short = CGPoint(x: start.midX + end - 1 - start.maxX, y: start.midY)
+        strip.drag(to: short)
+        #expect(strip.held == tabs[index].id)
+        while strip.step(1.0 / 120) {}
+        let host = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 100), styleMask: .borderless,
+                            backing: .buffered, defer: true)
+        strip.attach(to: try #require(host.contentView))
+        #expect(!strip.clock.isRunning)
+
+        strip.drag(to: CGPoint(x: short.x + 2, y: short.y))
+        #expect(strip.clock.isRunning)
     }
 
     /// Once the capsule is narrower than the selected tab, the pinned tabs have given way and the tab's leading end

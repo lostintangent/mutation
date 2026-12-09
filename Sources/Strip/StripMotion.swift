@@ -144,7 +144,7 @@ import SwiftUI
     @ObservationIgnored private var quiet = false
     /// The pressed tab, where the press was, how far into the tab, and the tab the window showed before it.
     @ObservationIgnored private var press: (id: UUID, point: CGPoint, grab: Double, shown: UUID)?
-    @ObservationIgnored private var clock: FrameClock!
+    @ObservationIgnored private(set) var clock: FrameClock!
     /// Called whenever the tabs' places change, for what follows them, such as tooltips.
     @ObservationIgnored var onLayout: (() -> Void)?
 
@@ -681,7 +681,7 @@ import SwiftUI
                       heldX < previous.x.target + previous.width.target / 2 {
                 neighbor = previous
             } else {
-                return nil
+                break
             }
             guard let to = window.tabs.firstIndex(where: { $0.id == neighbor.id }) else { return nil }
             window.move(slot.tab, to: to)
