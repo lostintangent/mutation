@@ -153,11 +153,10 @@ import Thrush
                 // A press, a keystroke or a scroll anywhere takes the title card away at once.
                 self?.strip.dismissCard()
                 guard let self, event.window === self.window else { return false }
-                // A keystroke hides a split's handle with the pointer, and a press anywhere but on it hides it for the
-                // selection, divider or click it starts.
-                if event.type != .scrollWheel {
-                    self.motion(of: self.model.selectedTab).hideHandle(pressing: event.type != .keyDown)
-                }
+                // A keystroke or a scroll hides a split's handle with the pointer, and a press anywhere but on it hides
+                // it for the selection, divider or click it starts.
+                let pressing = event.type != .keyDown && event.type != .scrollWheel
+                self.motion(of: self.model.selectedTab).hideHandle(pressing: pressing)
                 guard event.type == .keyDown else { return false }
                 // 53 is Esc.
                 if event.keyCode == 53, let move = self.move, !move.isDone {

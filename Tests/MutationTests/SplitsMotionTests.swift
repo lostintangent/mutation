@@ -159,25 +159,47 @@ struct SplitsMotionTests {
     }
 }
 
-/// A split's handle shows as the pointer reaches for it, but never appears under the pointer, so a click meant for the
-/// terminal can't land on one of its buttons.
+/// A split's handle shows once the pointer has stayed in its reach, which is the whole of a split you're not in and the
+/// top trailing corner of the one you are, but never appears under the pointer, so a click meant for the terminal can't
+/// land on one of its buttons.
 @MainActor struct SplitHandleTests {
-    @Test func aHandleNeverAppearsUnderThePointerAndHidesWhenItRestsOffIt() async throws {
-        let motion = SplitsMotion(), split = UUID()
+    @Test func aHandleIsReachedAnywhereInASplitYoureNotInAndInTheFocusedOnesCorner() {
+        let canvas = CGRect(x: 400, y: 0, width: 500, height: 600)
+        #expect(SplitsView.handleReach(of: canvas, isFocused: false)
+                == CGRect(x: 400, y: StripMotion.height, width: 500, height: 600 - StripMotion.height))
+        #expect(SplitsView.handleReach(of: canvas, isFocused: true)
+                == CGRect(x: 900 - 160, y: StripMotion.height, width: 160, height: 40))
+        let narrow = CGRect(x: 0, y: 300, width: 120, height: 20)
+        #expect(SplitsView.handleReach(of: narrow, isFocused: true) == narrow, "The corner stays inside its split.")
+    }
+
+    @Test func aHandleShowsAfterAMomentInItsReachAndNeverAppearsUnderThePointer() async throws {
+        let motion = SplitsMotion(), split = UUID(), other = UUID()
+        motion.pointer(reaching: split, onHandle: false)
+        #expect(motion.hovered == nil, "A pointer passing through a split shouldn't show its handle.")
+        try await Task.sleep(for: .seconds(SplitsMotion.handleDwell / 2))
+        motion.pointer(reaching: split, onHandle: false)
+        #expect(await settles { motion.hovered == split }, "A pointer that stays in the reach should show the handle.")
+        try await Task.sleep(for: .seconds(2))
+        #expect(motion.hovered == split, "The handle should stay while the pointer is in its reach.")
+        motion.pointer(reaching: other, onHandle: false)
+        #expect(motion.hovered == nil, "Moving into another split should hide the first one's handle.")
+        motion.pointer(reaching: nil, onHandle: false)
+        try await Task.sleep(for: .seconds(SplitsMotion.handleDwell * 2))
+        #expect(motion.hovered == nil, "Leaving every reach should leave no handle.")
+
         motion.pointer(reaching: split, onHandle: true)
         #expect(motion.hovered == nil, "A pointer that comes right onto the handle shouldn't show it at once.")
         #expect(await settles { motion.hovered == split }, "A pointer that rests on the handle's place should show it.")
         motion.hideHandle(pressing: true)
         #expect(motion.hovered == split, "A press on the handle is a click on it, so it stays.")
         motion.hideHandle(pressing: false)
-        #expect(motion.hovered == nil, "A keystroke should hide the handle.")
-
+        #expect(motion.hovered == nil, "A keystroke or a scroll should hide the handle.")
         motion.pointer(reaching: split, onHandle: false)
-        #expect(motion.hovered == split)
+        #expect(motion.hovered == nil)
+        #expect(await settles { motion.hovered == split }, "The handle should come back once the pointer moves.")
         motion.hideHandle(pressing: true)
         #expect(motion.hovered == nil, "A press off the handle should hide it.")
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(await settles { motion.hovered == nil }, "A pointer that rests off the handle should hide it.")
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {

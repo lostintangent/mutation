@@ -211,17 +211,26 @@ package struct SplitsView: View {
 
     // MARK: Showing a split's handle
 
-    /// How far down a split's canvas, below the strip, the pointer reaches for its handle, across its width.
-    private static let handleReach: CGFloat = 40
+    /// The size of the focused split's top trailing corner, where the pointer reaches for its handle.
+    static let handleCorner = CGSize(width: 160, height: 40)
 
-    /// The terminal's split whose handle a pointer reaches for, in the top of its canvas, and whether it's on the
-    /// handle's own glass. A page has no handle, and a maximized split covers the others.
+    /// Where the pointer reaches for a split's handle, below the strip: anywhere in a split you're not in, since that's
+    /// where you'd look for its buttons, or the top trailing corner of the focused one, where they'd otherwise cover
+    /// what you're working on.
+    static func handleReach(of canvas: CGRect, isFocused: Bool) -> CGRect {
+        let frame = belowStrip(canvas)
+        guard isFocused else { return frame }
+        return CGRect(x: frame.maxX - handleCorner.width, y: frame.minY, width: handleCorner.width,
+                      height: handleCorner.height).intersection(frame)
+    }
+
+    /// The terminal's split whose handle a pointer reaches for, and whether it's on the handle's own glass. A page has
+    /// no handle, and a maximized split covers the others.
     private func handle(near point: CGPoint) -> (split: UUID, isOn: Bool)? {
         motion.canvases.first { canvas in
-            let frame = Self.belowStrip(canvas.frame.value)
             guard !canvas.isClosing, let split = canvas.split, split.page == nil,
                   !tab.isMaximized || canvas.id == tab.focus else { return false }
-            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: Self.handleReach).contains(point)
+            return Self.handleReach(of: canvas.frame.value, isFocused: canvas.id == tab.focus).contains(point)
         }.map { canvas in (canvas.id, Self.handle(on: canvas.frame.value, in: tab).contains(point)) }
     }
 

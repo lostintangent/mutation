@@ -44,11 +44,15 @@ import SwiftUI
             guard held != nil else { return }
             resting?.cancel()
             resting = nil
+            reaching = nil
             hovered = nil
         }
     }
-    /// The split whose handle shows because the pointer reaches for it in the top of its canvas.
+    /// The split whose handle shows because the pointer reaches for it.
     private(set) var hovered: UUID?
+    /// The split the pointer has been reaching for since it came into its reach, whose handle shows once it has
+    /// stayed a moment.
+    @ObservationIgnored private var reaching: UUID?
     /// Whether the pointer is on the hovered split's handle, where a press acts on it rather than the terminal.
     @ObservationIgnored private(set) var isOnHandle = false
     /// What shows or hides the handle once the pointer rests, which a move of the pointer starts again.
@@ -204,31 +208,43 @@ import SwiftUI
         return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
     }
 
-    /// Follows the pointer as it moves over the tab: in the top of `split`'s canvas, where it reaches for the handle,
-    /// and whether it's `onHandle`, or nil elsewhere. The handle shows as the pointer reaches for it and hides once
-    /// it rests 1.5 s off it. It never appears under the pointer, so a pointer that comes right onto it gets it only
-    /// once it rests there 0.3 s, and a click meant for the terminal can't land on a button.
+    /// How long the pointer stays in a split's reach before its handle shows, so sweeping across splits on the way to
+    /// a tab shows nothing, and how long it rests where the handle would be before the handle comes in under it.
+    static let handleDwell = 0.2, handleRest = 0.3
+
+    /// Follows the pointer as it moves over the tab: in `split`'s reach for its handle, and whether it's `onHandle`,
+    /// or nil elsewhere. The handle shows once the pointer has stayed in the reach 0.2 s, and stays until the pointer
+    /// leaves it. It never appears under the pointer, so a pointer on its place gets it only once it rests there
+    /// 0.3 s, and a click meant for the terminal can't land on a button.
     func pointer(reaching split: UUID?, onHandle: Bool) {
-        resting?.cancel()
         isOnHandle = split != nil && onHandle
-        guard let split else { return show(nil) }
-        if hovered == split {
-            if !onHandle { rest(1.5) { $0.show(nil) } }
-        } else if onHandle {
-            show(nil)
-            rest(0.3) { $0.show(split) }
-        } else {
-            show(split)
-            rest(1.5) { $0.show(nil) }
+        guard let split else {
+            resting?.cancel()
+            reaching = nil
+            return show(nil)
+        }
+        if hovered == split { return }
+        if hovered != nil { show(nil) }
+        if onHandle {
+            reaching = nil
+            resting?.cancel()
+            rest(Self.handleRest) { $0.show(split) }
+        } else if reaching != split {
+            reaching = split
+            resting?.cancel()
+            rest(Self.handleDwell) { motion in
+                if !motion.isOnHandle { motion.show(split) }
+            }
         }
     }
 
-    /// Hides the handle as a person types, or presses anywhere but on it to select, drag a divider or click, until the
-    /// pointer moves again.
+    /// Hides the handle as a person types or scrolls, or presses anywhere but on it to select, drag a divider or
+    /// click, until the pointer moves again.
     func hideHandle(pressing: Bool) {
         guard hovered != nil || resting != nil, !(pressing && isOnHandle && hovered != nil) else { return }
         resting?.cancel()
         resting = nil
+        reaching = nil
         show(nil)
     }
 
