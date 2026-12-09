@@ -128,6 +128,7 @@ private struct TabsCapsule: View {
 /// rest scroll beside them, fading out at an end they run past.
 private struct TabsLayer: View {
     let motion: StripMotion
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         let fades = motion.fades
@@ -138,12 +139,12 @@ private struct TabsLayer: View {
                     ForEach(motion.slots.filter(\.isPinned)) { TabSlot(slot: $0, motion: motion) }
                     PinnedHairline(motion: motion)
                 }
-                .offset(x: -motion.scrolled(isPinned: true))
+                .scrolled(by: motion.scrolled(isPinned: true), scale: scale)
                 .inCapsule(of: motion)
                 ZStack(alignment: .topLeading) {
                     ForEach(motion.slots.filter { !$0.isPinned }) { TabSlot(slot: $0, motion: motion) }
                 }
-                .offset(x: -motion.scroll.value)
+                .scrolled(by: motion.scroll.value, scale: scale)
                 .inCapsule(of: motion)
                 .mask(alignment: .leading) { Color.black.padding(.leading, fades.start) }
             }
@@ -162,6 +163,7 @@ private struct TabsLayer: View {
 private struct SelectionFill: View {
     let motion: StripMotion
     let fades: (start: Double, leading: Double, trailing: Double)
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         let selected = motion.slots.first { $0.id == motion.selection }
@@ -170,7 +172,8 @@ private struct SelectionFill: View {
         TabFill(from: motion.washFrom, to: selected?.tab.shownColor, wash: motion.wash.value)
             .animation(.easeInOut(duration: 0.15)) { $0.opacity(motion.hasOneTab ? 0 : 1) }
             .frame(width: max(0, motion.selectionWidth.value), height: StripMotion.tabHeight)
-            .offset(x: motion.selectionX.value - motion.scrolled(isPinned: motion.selectsPinned))
+            .offset(x: motion.selectionX.value)
+            .scrolled(by: motion.scrolled(isPinned: motion.selectsPinned), scale: scale)
             .opacity(selected == nil || hidden ? 0 : 1)
             .inCapsule(of: motion)
             .mask {
@@ -198,6 +201,13 @@ private struct Fades: View {
 }
 
 extension View {
+    /// Moves tabs and the selection back along the row by how far it has scrolled, to the nearest pixel. A transform
+    /// moves them as they're drawn, where an offset would place every view in every tab again, and draw their shapes
+    /// and text again, on each frame of a scroll.
+    fileprivate func scrolled(by distance: Double, scale: CGFloat) -> some View {
+        transformEffect(CGAffineTransform(translationX: -(distance * scale).rounded() / scale, y: 0))
+    }
+
     /// Sets tabs inside the capsule, as wide as it draws.
     fileprivate func inCapsule(of motion: StripMotion) -> some View {
         padding(StripMotion.inset)
