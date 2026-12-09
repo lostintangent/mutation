@@ -14,6 +14,7 @@ struct Strip: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let row = row
         ZStack(alignment: .topLeading) {
             Group {
                 TabsCapsule(motion: motion)
@@ -22,11 +23,13 @@ struct Strip: View {
                 TabsLayer(motion: motion).accessibilityHidden(window.renaming == nil)
                 LiftedTab(motion: motion).accessibilityHidden(true)
             }
-            .appearance(scheme(under: \.capsuleFrame))
-            NewTabButton(window: window, motion: motion).appearance(scheme(under: \.newTabFrame))
-            CornerButton(motion: motion, controller: controller).appearance(scheme(under: \.cornerFrame))
+            .appearance(scheme(in: row) { $0.restingCapsuleFrame.midX })
+            NewTabButton(window: window, motion: motion)
+                .appearance(scheme(in: row) { StripMotion.newTab(after: $0.restingCapsuleFrame).midX })
+            CornerButton(motion: motion, controller: controller).appearance(scheme(in: row) { $0.cornerFrame.midX })
             StripControl(window: window, motion: motion)
-            TrailingEnd(window: window, motion: motion, controller: controller).appearance(scheme(under: \.trailingFrame))
+            TrailingEnd(window: window, motion: motion, controller: controller)
+                .appearance(scheme(in: row) { $0.trailingFrame.midX })
         }
         // New Tab's list and Settings hang below the row, so they're overlays, which leave the row's height as it is.
         .overlay(alignment: .topLeading) {
@@ -57,26 +60,32 @@ struct Strip: View {
 
     nonisolated static let space = "Strip"
 
-    /// Each capsule draws in the appearance of the row under its middle, which a page can set apart from the Mac's. A tab
-    /// with no page reads no frames, so its strip's motion doesn't run this body.
-    private func scheme(under frame: KeyPath<StripMotion, CGRect>) -> ColorScheme {
+    /// The appearance the row asks for over each split along the window's top, when the selected tab shows a page. A
+    /// tab with none asks for nothing, and its whole row follows the Mac.
+    private var row: [(frame: CGRect, scheme: ColorScheme?)] {
         let tab = window.selectedTab
-        guard tab.splits.values.contains(where: { $0.page != nil }) else { return scheme }
-        return Self.scheme(of: tab, under: motion[keyPath: frame].midX, width: motion.width) ?? scheme
+        guard tab.splits.values.contains(where: { $0.page != nil }) else { return [] }
+        let bounds = CGRect(x: 0, y: 0, width: motion.width, height: 1000)
+        if tab.isMaximized { return [(bounds, tab.focused.page.flatMap(Self.scheme(of:)))] }
+        return tab.tree.frames(in: bounds, spacing: SplitsView.spacing).splits.filter { $0.value.minY == 0 }
+            .map { ($0.value, tab.splits[$0.key]?.page.flatMap(Self.scheme(of:))) }
     }
 
-    /// The appearance the row asks for at `x` in a strip `width` wide: over a page that has painted, Light where its
-    /// color's relative luminance is above 0.18, where black and white text read alike, and Dark where it's below. Over a
-    /// terminal or an empty web tab it's nil, since their row follows the Mac.
-    static func scheme(of tab: Tab, under x: CGFloat, width: Double) -> ColorScheme? {
-        let id: UUID? = if tab.isMaximized {
-            tab.focus
-        } else {
-            tab.tree.frames(in: CGRect(x: 0, y: 0, width: width, height: 1000), spacing: SplitsView.spacing).splits
-                .filter { $0.value.minY == 0 }.min { abs($0.value.midX - x) < abs($1.value.midX - x) }?.key
-        }
-        guard let page = id.flatMap({ tab.splits[$0]?.page }), !page.isEmpty,
-              let color = page.background.usingColorSpace(.sRGB) else { return nil }
+    /// Each capsule draws in the appearance of the row under its `middle`, which a page can set apart from the Mac's. It
+    /// reads where a capsule rests rather than where a Slide has it, so the strip's motion doesn't run this body.
+    private func scheme(in row: [(frame: CGRect, scheme: ColorScheme?)], at middle: (StripMotion) -> CGFloat)
+        -> ColorScheme {
+        guard !row.isEmpty else { return scheme }
+        let x = middle(motion)
+        let split = row.first { $0.frame.minX <= x && x <= $0.frame.maxX }
+            ?? row.min { abs($0.frame.midX - x) < abs($1.frame.midX - x) }
+        return split?.scheme ?? scheme
+    }
+
+    /// The appearance a page asks for once it has painted: Light where its color's relative luminance is above 0.18,
+    /// where black and white text read alike, and Dark where it's below.
+    static func scheme(of page: Page) -> ColorScheme? {
+        guard !page.isEmpty, let color = page.background.usingColorSpace(.sRGB) else { return nil }
         func linear(_ value: CGFloat) -> CGFloat { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
         let luminance = 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
             + 0.0722 * linear(color.blueComponent)

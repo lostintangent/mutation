@@ -232,6 +232,10 @@ import SwiftUI
                width: slot.width.target, height: Self.tabHeight)
     }
 
+    /// Where the tabs' capsule rests, as the last layout left it. ``capsuleFrame`` works that out from springs that step on
+    /// every frame of a Slide, so a view that only needs where the capsule rests reads this and runs once a layout.
+    private(set) var restingCapsuleFrame = CGRect.zero
+
     /// Where the tabs show, with the capsule's padding, where they're going.
     package var capsuleFrame: CGRect {
         CGRect(x: Self.capsuleX, y: Self.capsuleY, width: Self.capsule(around: min(content.target, room)),
@@ -245,8 +249,11 @@ import SwiftUI
                       width: gap.place.width, height: Self.tabHeight)
     }
 
-    var newTabFrame: CGRect {
-        CGRect(x: capsuleFrame.maxX + Self.spacing, y: Self.capsuleY, width: Self.newTabWidth, height: Self.capsuleHeight)
+    var newTabFrame: CGRect { Self.newTab(after: capsuleFrame) }
+
+    /// Where New Tab sits after the tabs' capsule.
+    static func newTab(after capsule: CGRect) -> CGRect {
+        CGRect(x: capsule.maxX + spacing, y: capsuleY, width: newTabWidth, height: capsuleHeight)
     }
 
     /// The corner's capsule, which holds the row's trailing corner.
@@ -525,6 +532,7 @@ import SwiftUI
             }
         }
         go(self, \.scroll, min(max(0, offset), max(0, total - visible)))
+        if restingCapsuleFrame != capsuleFrame { restingCapsuleFrame = capsuleFrame }
         updateHover()
         onLayout?()
         if card != nil { onCard?(false) }
