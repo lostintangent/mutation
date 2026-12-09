@@ -40,7 +40,14 @@ import SwiftUI
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         let host = NSHostingView(rootView: Content(state: state))
         host.sizingOptions = []
-        panel.contentView = host
+        // The panel takes the size of what the chip covers, never what it draws. A hosting view that is a window's
+        // content view resizes the window toward its content's size each time the window lays out, in its
+        // `windowDidLayout`, and empty `sizingOptions` don't stop it. As a chip settled, that shrank the panel a step
+        // each pass until AppKit stopped its constraint passes with an exception, so the host sits in a plain view.
+        let content = NSView()
+        host.autoresizingMask = [.width, .height]
+        content.addSubview(host)
+        panel.contentView = content
     }
 
     /// Whether something is in hand.
