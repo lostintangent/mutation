@@ -29,6 +29,8 @@ struct StripControl: NSViewRepresentable {
         /// Where the sound buttons' and New Tab's tooltips are, and the corner's halves', which follow the trailing edge.
         private var tips: [CGRect] = []
         private var cornerTips: [(frame: CGRect, tag: NSView.ToolTipTag)] = []
+        /// What accessibility finds over the tabs' capsule.
+        fileprivate lazy var group = TabGroup(self)
 
         init(window: Window, motion: StripMotion) {
             model = window
@@ -39,6 +41,7 @@ struct StripControl: NSViewRepresentable {
             // this one is added once and the areas are never cleared.
             addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways,
                                                                   .inVisibleRect], owner: self))
+            addSubview(group)
             // The window lays the strip out before SwiftUI makes this view, so its tooltips start from that layout.
             updateToolTips()
         }
@@ -315,6 +318,7 @@ struct StripControl: NSViewRepresentable {
 
         private func updateToolTips() {
             let visible = motion.capsuleFrame
+            if group.frame != visible { group.frame = visible }
             let (plus, chevron) = motion.newTabFrame.divided(atDistance: StripMotion.capsuleHeight, from: .minXEdge)
             // Each tab keeps a rect where its sound button would be, which says nothing until the button shows.
             let tips = motion.slots.filter { !$0.isClosing && !$0.isPinned }.map { slot in
@@ -351,35 +355,48 @@ struct StripControl: NSViewRepresentable {
 
         // MARK: Accessibility
 
-        // SwiftUI draws the tabs, but this view takes their clicks, so it's what VoiceOver and Full Keyboard Access
-        // find there: a tab group whose tabs sit where the strip draws them, as AppKit's own tab bars do. SwiftUI's
-        // modifiers can give a view a selected button's traits, but not a tab group's tabs.
+        // SwiftUI draws the tabs, but this view takes their clicks, so a view of its own over the tabs' capsule is what
+        // VoiceOver and Full Keyboard Access find there: a tab group whose tabs sit where the strip draws them, as
+        // AppKit's own tab bars do. SwiftUI's modifiers can give a view a selected button's traits, but not a tab
+        // group's tabs. This view isn't an element itself, so past the capsule they find New Tab and the corner's
+        // buttons under it.
 
         /// Each tab's element, kept by tab, so VoiceOver stays on a tab as the strip changes around it.
         private var elements: [UUID: TabElement] = [:]
 
-        override func isAccessibilityElement() -> Bool { true }
-        override func accessibilityRole() -> NSAccessibility.Role? { .tabGroup }
-        override func accessibilityLabel() -> String? { "Tabs" }
-        override func accessibilityFrame() -> NSRect { screenFrame(motion.capsuleFrame) }
-        override func accessibilityChildren() -> [Any]? { tabElements() }
-        override func accessibilityTabs() -> [Any]? { tabElements() }
+        /// The tab group, over the tabs' capsule.
+        final class TabGroup: NSView {
+            fileprivate unowned let control: Control
 
-        override func accessibilityHitTest(_ point: NSPoint) -> Any? {
-            // AppKit hit-tests on the main thread and keeps the element there.
-            nonisolated(unsafe) var element: Any?
-            MainActor.assumeIsolated { element = self.element(at: point) }
-            return element
+            init(_ control: Control) {
+                self.control = control
+                super.init(frame: .zero)
+            }
+
+            required init?(coder: NSCoder) { nil }
+
+            /// The control under it takes the clicks.
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+            override func isAccessibilityElement() -> Bool { true }
+            override func accessibilityRole() -> NSAccessibility.Role? { .tabGroup }
+            override func accessibilityLabel() -> String? { "Tabs" }
+            override func accessibilityChildren() -> [Any]? { control.tabElements() }
+            override func accessibilityTabs() -> [Any]? { control.tabElements() }
+
+            override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+                // AppKit hit-tests on the main thread and keeps the element there.
+                nonisolated(unsafe) var element: Any?
+                MainActor.assumeIsolated { element = self.control.element(at: point) ?? self }
+                return element
+            }
         }
 
-        /// The tab, or its close or sound button, at a point on the screen, the strip between tabs, or nil outside the
-        /// tabs' capsule.
+        /// The tab, or its close or sound button, at a point on the screen, or nil between tabs.
         private func element(at point: NSPoint) -> Any? {
             guard let window else { return nil }
             let local = convert(window.convertPoint(fromScreen: point), from: nil)
-            guard motion.capsuleFrame.contains(local) else { return nil }
             guard let slot = motion.slot(at: local), let element = tabElements().first(where: { $0.id == slot.id }) else {
-                return self
+                return nil
             }
             if motion.canClose(slot), motion.closeFrame(of: slot).contains(local) { return element.closeButton }
             if motion.hasSoundButton(slot), motion.soundFrame(of: slot).contains(local) { return element.soundButton }
@@ -451,7 +468,7 @@ struct StripControl: NSViewRepresentable {
             }
             override func accessibilityValue() -> Any? { NSNumber(value: isAccessibilitySelected()) }
             override func isAccessibilitySelected() -> Bool { control.read(id) { $0.model.selection == $1.id } ?? false }
-            override func accessibilityParent() -> Any? { control }
+            override func accessibilityParent() -> Any? { control.group }
             override func accessibilityFrame() -> NSRect {
                 control.read(id) { $0.screenFrame($0.motion.frame(of: $1)) } ?? .zero
             }
