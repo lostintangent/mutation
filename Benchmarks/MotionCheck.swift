@@ -56,6 +56,8 @@ import WebKit
         static let overlap = Rule(name: "canvases overlap", unit: "pt", allowed: 0...0.5, words: "Two canvases never overlap")
         static let between = Rule(name: "frames in between", unit: "frames", allowed: 0...0,
                                   words: "With Reduce Motion nothing travels")
+        static let cardAway = Rule(name: "frames with a title card", unit: "frames", allowed: 0...0,
+                                   words: "that tab shows it again only after the pointer has left it")
         static let responds = Rule(name: "changed in frame", unit: "frames", allowed: 0...1,
                                    words: "A key, click or shortcut changes the screen in the next frame")
 
@@ -133,6 +135,9 @@ import WebKit
             rides(.settle, sheet)
         case "Dismiss":
             rides(.away, sheet)
+        case "Drop in another window":
+            // A drag is a press, so the tab lands with its card away, under the pointer that let it go.
+            found.append((.cardAway, Double(samples.filter { $0.card != nil }.count)))
         case "Title card glides":
             rides(.glide, samples.map { sample in
                 (sample.time, sample.card.map { ["card x": $0.minX, "card width": $0.width, "card height": $0.height] } ?? [:])

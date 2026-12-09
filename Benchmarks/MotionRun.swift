@@ -839,6 +839,7 @@ import os
                 for _ in 0..<60 where self.workspace.windows.count > 1 { await self.rest(0.05) }
                 return self.workspace.windows.count == 1 && window.tabs.first === tab
             }
+            strip.pointerMoved(to: nil)
             if let page = window.tabs.first(where: { !tabs.contains($0.id) }) {
                 window.selection = page.id
                 workspace.close(in: window)

@@ -393,10 +393,12 @@ import SwiftUI
                 }
                 ordered.append(slot)
             } else if let gap, tab.id == landing {
-                // A tab dropped in the strip takes the gap opened for it.
+                // A tab dropped in the strip takes the gap opened for it. A drag is a press, so the tab keeps its title
+                // card away until the pointer leaves it, as a press does.
                 let slot = Slot(tab, x: gap.place.x)
                 slot.width.jump(to: gap.place.width)
                 self.gap = nil
+                dismissed = tab.id
                 ordered.append(slot)
                 changed = true
             } else {

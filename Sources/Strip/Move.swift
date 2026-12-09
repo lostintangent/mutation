@@ -28,6 +28,8 @@ import SwiftUI
     private var tracking: Any?
     private let source: WindowController
     private var drop: Drop?
+    /// Where the drag last carried the chip, on the screen.
+    private var pointer: CGPoint?
     private let chip = ChipPanel.shared
     /// The app's windows, front to back, as the move began. No drag reorders them, and asking on every move waits on
     /// the window server, which stalls the pointer and every motion while it answers.
@@ -77,6 +79,7 @@ import SwiftUI
     /// slab over the edge of a split, or the small window off every window.
     package func drag(to pointer: CGPoint) {
         guard !isDone else { return }
+        self.pointer = pointer
         let window = windows.first { $0.isVisible && $0.frame.contains(pointer) }
         chip.move(to: pointer, offWindows: window == nil)
         var next: Drop?
@@ -117,6 +120,9 @@ import SwiftUI
                 return cancel()
             }
             isDone = true
+            // The press that carried the drag sent the strip none of it, so it learns where the pointer let go, which
+            // keeps the title card off the tab that lands there.
+            if let pointer { target.strip.pointerMoved(to: Self.strip(pointer, in: window)) }
             let (tab, split, source) = (tab, split, source)
             chip.settle(into: Self.screen(gap, in: window), sliding: true) {
                 if let split {

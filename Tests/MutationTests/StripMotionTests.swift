@@ -344,6 +344,7 @@ import Thrush
     }
 
     /// A strip opens a gap for a tab in hand where its middle is, and a tab dropped there lands in that gap at once.
+    /// A drag is a press, so the tab keeps its title card away while the pointer that let it go stays on it.
     @Test func aTabDroppedInAStripLandsInTheGapOpenedForIt() throws {
         let (window, tabs) = Self.window(tabs: 2)
         let strip = StripMotion(window: window)
@@ -359,10 +360,14 @@ import Thrush
         Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
             .move(tab, from: Window(tabs: [tab]), to: window, at: 1)
+        strip.pointerMoved(to: CGPoint(x: gap.midX, y: gap.midY))
         strip.sync(width: 900, landing: tab.id)
         let landed = try #require(strip.slots.first { $0.id == tab.id })
         #expect(window.tabs.map(\.id) == [tabs[0].id, tab.id, tabs[1].id] && window.selection == tab.id)
         #expect(strip.gap == nil && strip.frame(of: landed) == gap && landed.width.value == gap.width)
+
+        RunLoop.main.run(until: .now + StripMotion.cardRest + 0.2)
+        #expect(strip.hover == tab.id && strip.card == nil)
     }
 
     private static func tab() -> Tab {
