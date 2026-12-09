@@ -652,12 +652,13 @@ import Thrush
     }
 
     /// Takes a tab out of its window, or closes the window with its last tab, with nothing for ⇧⌘T to bring back. A
-    /// window always has a tab, since it shows the selected one until it's gone.
+    /// window always has a tab, since it shows the selected one until it's gone. The tab is on its way to another
+    /// window, so its own window closes on the next turn, once the window that takes the tab has drawn it.
     private func remove(_ tab: Tab, from window: Window) {
         if window.tabs.count > 1 {
             _ = window.remove(tab)
         } else {
-            closeWindow(window, keepsTerminals: false)
+            closeWindow(window, keepsTerminals: false, closesLater: true)
         }
     }
 
@@ -729,14 +730,21 @@ import Thrush
     }
 
     /// Forgets a window a person closed, keeping its terminals for a moment so ⇧⌘T can bring it back. Quitting closes
-    /// windows too, and leaves them as they are for the next launch.
-    func closeWindow(_ window: Window, keepsTerminals: Bool = true) {
+    /// windows too, and leaves them as they are for the next launch. Closing a window waits on the window server,
+    /// sometimes for a whole frame or more, so one that `closesLater` goes on the next turn, after what changed
+    /// alongside it has drawn.
+    func closeWindow(_ window: Window, keepsTerminals: Bool = true, closesLater: Bool = false) {
         guard !isQuitting, let index = windows.firstIndex(where: { $0.id == window.id }) else { return }
         windows.remove(at: index)
         if front === window { front = nil }
         if keepsTerminals { bury(.window(window)) }
         save()
-        controllers.removeValue(forKey: window.id)?.close()
+        guard let controller = controllers.removeValue(forKey: window.id) else { return }
+        if closesLater {
+            RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { controller.close() } }
+        } else {
+            controller.close()
+        }
     }
 
     package func controller(of window: Window) -> WindowController? { controllers[window.id] }
