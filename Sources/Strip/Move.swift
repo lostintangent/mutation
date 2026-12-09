@@ -50,7 +50,7 @@ import SwiftUI
 
     /// Takes a window's tab in hand by the handle of its only split. The tab leaves its strip as a tab dragged off it
     /// does, and the chip grows under the pointer as a split's does.
-    convenience init(lifting tab: Tab, from source: WindowController) {
+    package convenience init(lifting tab: Tab, from source: WindowController) {
         self.init(tab, split: nil, from: source)
         source.strip.tear(tab)
         chip.pickUp(tab, at: NSEvent.mouseLocation)

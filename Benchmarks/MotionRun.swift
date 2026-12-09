@@ -377,6 +377,7 @@ import os
             await round {
                 await self.play("Resize window", for: 1.6) { await self.resize(by: -320, over: 1.6) }
             }
+            await round { await self.tearOffAndDropBack() }
             // The quick terminal comes last, since its sheet has the keyboard while it shows. The launch made the sheet
             // and started its terminal, so the first summon orders the sheet in for the first time.
             await play("First summon", for: 0.8) { await self.pressHotkey(summoning: true) }
@@ -786,6 +787,64 @@ import os
                 move.end()
                 return tab.tree == landed
             }
+        }
+
+        /// Tears the first tab off into a window of its own, opens a web tab beside the window's others, as the strip
+        /// test's window has, and drops the torn off tab back where it was, which closes its window. Then it closes the
+        /// web tab, so the window ends with the tabs it began with, selected as they were.
+        private func tearOffAndDropBack() async {
+            guard let controller = workspace.controller(of: window), let screen = nsWindow.screen?.visibleFrame else {
+                return failures.append("\(clockFormat.string(from: .now)) Drop off every window")
+            }
+            let (tab, selection, tabs) = (window.tabs[0], window.selection, window.tabs.map(\.id))
+            // Beside the window, or under it, where a drop opens a window.
+            let frame = nsWindow.frame
+            let off = screen.maxX - frame.maxX > 200 ? CGPoint(x: frame.maxX + 120, y: frame.midY)
+                : screen.minX - frame.minX < -200 ? CGPoint(x: frame.minX - 120, y: frame.midY)
+                : CGPoint(x: frame.midX, y: frame.minY - 80)
+            let lifted = Move(lifting: tab, from: controller)
+            controller.move = lifted
+            guard let first = strip.slots.first(where: { $0.id == tab.id }) else { return }
+            let from = self.screen(center(of: strip.frame(of: first)))
+            await follow(over: 0.3) { progress in
+                lifted.drag(to: CGPoint(x: from.x + (off.x - from.x) * progress, y: from.y + (off.y - from.y) * progress))
+            }
+            await play("Drop off every window", for: 1) {
+                controller.move = nil
+                lifted.end()
+                for _ in 0..<60 where self.workspace.windows.count < 2 { await self.rest(0.05) }
+                return self.workspace.windows.count == 2
+            }
+            guard let torn = workspace.windows.first(where: { $0 !== window }),
+                  let tornController = workspace.controller(of: torn), let tornWindow = tornController.window else {
+                return failures.append("\(clockFormat.string(from: .now)) Drop in another window")
+            }
+            // The page waits unselected, as the hosted strip test's does, with the row at its leading end.
+            workspace.newPage(in: window)
+            window.selection = window.tabs[0].id
+            await rest(1)
+            // Back into the strip before the first tab, from the torn off window's.
+            let dropped = Move(lifting: tab, from: tornController)
+            tornController.move = dropped
+            let start = tornWindow.convertPoint(toScreen: CGPoint(x: strip.capsuleFrame.minX + 40,
+                                                                  y: tornWindow.frame.height - StripMotion.height / 2))
+            let end = self.screen(CGPoint(x: strip.capsuleFrame.minX + 10, y: StripMotion.height / 2))
+            await follow(over: 0.3) { progress in
+                dropped.drag(to: CGPoint(x: start.x + (end.x - start.x) * progress,
+                                         y: start.y + (end.y - start.y) * progress))
+            }
+            await play("Drop in another window", for: 1.2) {
+                tornController.move = nil
+                dropped.end()
+                for _ in 0..<60 where self.workspace.windows.count > 1 { await self.rest(0.05) }
+                return self.workspace.windows.count == 1 && window.tabs.first === tab
+            }
+            if let page = window.tabs.first(where: { !tabs.contains($0.id) }) {
+                window.selection = page.id
+                workspace.close(in: window)
+            }
+            window.selection = selection
+            await rest(0.5)
         }
 
         /// The point in a split's third nearest its edge, below the strip, where a drop lands beside the split alone,

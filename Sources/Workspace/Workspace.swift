@@ -543,7 +543,7 @@ import Thrush
 
     /// Opens a blank page at the end of the strip with the field open on it, as Safari's New Tab does, so what's typed
     /// loads in its place.
-    func newPage(in window: Window) {
+    package func newPage(in window: Window) {
         window.insert(Tab(Split(id: UUID(), content: .page(Page(Page.blank)))), at: window.tabs.count)
         (window.isLocating, window.isEditingAddress) = (true, true)
         save()
