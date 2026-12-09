@@ -36,6 +36,9 @@ final class SizeBadge: NSView {
         text.font = Self.font
         text.fontSize = Self.font.pointSize
         text.alignmentMode = .center
+        // The text draws a new size when the frame commits, outside `show`'s transaction, so without this its old
+        // digits would crossfade into the new ones.
+        text.actions = ["contents": NSNull()]
         setAccessibilityElement(false)
     }
 
