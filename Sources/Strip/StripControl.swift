@@ -406,7 +406,9 @@ struct StripControl: NSViewRepresentable {
 
         private func tabElements() -> [TabElement] {
             let slots = motion.slots.filter { !$0.isClosing }
-            elements = Dictionary(uniqueKeysWithValues: slots.map { ($0.id, elements[$0.id] ?? TabElement(self, $0.id)) })
+            elements = Dictionary(uniqueKeysWithValues: slots.map { slot in
+                (slot.id, elements[slot.id] ?? TabElement(self, slot.id, in: group))
+            })
             return slots.compactMap { elements[$0.id] }
         }
 
@@ -449,12 +451,13 @@ struct StripControl: NSViewRepresentable {
             fileprivate let closeButton: ButtonElement
             fileprivate let soundButton: ButtonElement
 
-            init(_ control: Control, _ id: UUID) {
+            init(_ control: Control, _ id: UUID, in group: TabGroup) {
                 self.control = control
                 self.id = id
                 closeButton = ButtonElement(control, id, kind: .close)
                 soundButton = ButtonElement(control, id, kind: .sound)
                 super.init()
+                setAccessibilityParent(group)
                 closeButton.setAccessibilityParent(self)
                 soundButton.setAccessibilityParent(self)
             }
@@ -469,7 +472,6 @@ struct StripControl: NSViewRepresentable {
             }
             override func accessibilityValue() -> Any? { NSNumber(value: isAccessibilitySelected()) }
             override func isAccessibilitySelected() -> Bool { control.read(id) { $0.model.selection == $1.id } ?? false }
-            override func accessibilityParent() -> Any? { control.group }
             override func accessibilityFrame() -> NSRect {
                 control.read(id) { $0.screenFrame($0.motion.frame(of: $1)) } ?? .zero
             }
