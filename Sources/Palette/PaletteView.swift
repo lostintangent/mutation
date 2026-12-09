@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Thrush
 
 /// The palette's panel over a window: one sheet of regular glass with the field, and the list under a hairline. It
 /// grows from 96% as it fades in, and only fades with Reduce Motion. A click outside it closes the palette. Once the
@@ -198,6 +199,8 @@ private struct RowView: View {
                     .font(face)
                     .lineLimit(1)
                     .foregroundStyle(.glassSecondary(onFill: isSelected))
+            } else if let shape = row.cursorShape {
+                CursorSample(shape: shape)
             } else if row.isOn {
                 Image(systemName: "checkmark")
                     .font(.system(size: 13, weight: .medium))
@@ -268,6 +271,23 @@ struct Checkmark: View {
             .foregroundStyle(.secondary)
             .frame(width: 16)
             .opacity(isShown ? 1 : 0)
+    }
+}
+
+/// A cursor's shape as a terminal draws it at 13 pt in the theme's cursor color: a filled cell, a line along the cell's
+/// bottom, or a bar at its leading edge.
+struct CursorSample: View {
+    let shape: Terminal.CursorShape
+    private let settings = TerminalSettings()
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        let cell = TerminalSettings.cell(size: 13, scale: scale)
+        // A line is 2 pt thick, as the terminal draws it.
+        Rectangle()
+            .fill(Color(settings.theme(focused: true).cursor))
+            .frame(width: shape == .bar ? 2 : cell.width, height: shape == .underline ? 2 : cell.height)
+            .frame(width: cell.width, height: cell.height, alignment: shape == .bar ? .leading : .bottom)
     }
 }
 

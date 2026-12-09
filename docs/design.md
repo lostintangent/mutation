@@ -653,4 +653,5 @@ The app uses only Thrush's public API, so each of these is a library feature tha
 | A command's start, and its end with its status, as each happens | The Failed and Finished marks, and a long command's notification |
 | The bell and a program's notifications, as each happens | The Bell mark and [notifications](#notifications) |
 | A paste of several lines, or one that ends with a new line, held for the app's answer while the program hasn't turned bracketed paste on | [Pasting](#pasting) |
+| A cursor shape the view draws until the program asks for its own, and again once it asks for the default | Cursor in [Settings](#settings) |
 | A server that runs the app's new build in its own place, keeping every shell and its screen | [Updates](#updates) |

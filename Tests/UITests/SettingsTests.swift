@@ -1,19 +1,27 @@
 import AppKit
 import XCTest
 
-/// Takes Mutation's Settings, the list under the gear, through Option as Meta and the font size with a terminal
-/// open, which follows each change as it's made, and zooms one split from the keyboard. Then it quits and opens the app
-/// again to find them all kept, and flips a switch. It also names the shell new terminals start.
+/// Takes Mutation's Settings, the list under the gear, through Option as Meta, the cursor and the font size with a
+/// terminal open, which follows each change as it's made, and zooms one split from the keyboard. A program's own cursor
+/// wins over the setting until it asks for the default. Then it quits and opens the app again to find them all kept,
+/// and flips a switch. It also names the shell new terminals start.
 final class SettingsTests: AppTestCase {
 
     func testOpenTerminalsFollowSettings() throws {
         try launch()
         defer { app.terminate() }
+        // A short prompt keeps the cursor beside it, where Settings' list doesn't cover it.
+        app.typeText("PS1='%% '; clear\n")
 
         // With Option as Meta off, ⌥B types ∫ as in any Mac app.
-        change(optionAsMeta: "Off", size: 13)
+        change(optionAsMeta: "Off", cursor: "Bar", size: 13)
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, app.debugDescription)
         typeBackWord("off", expecting: "two∫x")
+        // A program that asks for a steady block gets one, and asking for the default brings back the bar.
+        app.typeText("printf '\\e[2 q'\n")
+        save("cursor-program-block")
+        app.typeText("printf '\\e[0 q'\n")
+        save("cursor-default-bar")
         let columns = self.columns()
 
         // ⌘= and ⌘+ each zoom the split in a point, and ⌘− zooms it out, to 15 points.
@@ -34,7 +42,7 @@ final class SettingsTests: AppTestCase {
 
         // Both Option keys become Meta, so ⌥B moves back a word, and a larger font gives every open terminal fewer
         // columns. The split keeps its two points over it, at 22.
-        change(optionAsMeta: "Both Option Keys", size: 20)
+        change(optionAsMeta: "Both Option Keys", cursor: "Underline", size: 20)
         typeBackWord("both", expecting: "xtwo")
         let larger = self.columns()
         XCTAssertLessThan(larger, columns * 2 / 3, "The open terminal should take the larger font.")
@@ -57,6 +65,7 @@ final class SettingsTests: AppTestCase {
         XCTAssertTrue(wait { self.app.windows.count == 0 }, app.debugDescription)
         openSettings()
         XCTAssertEqual(app.windows.count, 1, "⌘, should open a window for Settings. \(app.debugDescription)")
+        XCTAssertEqual(setting("Cursor").value as? String, "Underline", "The cursor should be kept.")
 
         // A switch flips where it's clicked.
         let pasting = setting("Ask before pasting several lines")
@@ -132,8 +141,9 @@ final class SettingsTests: AppTestCase {
         return shell
     }
 
-    /// Chooses Option as Meta on its page, then steps Font Size with − and +, which step it while its row is selected.
-    private func change(optionAsMeta: String, size: Int) {
+    /// Chooses Option as Meta and Cursor on their pages, then steps Font Size with − and +, which step it while its
+    /// row is selected.
+    private func change(optionAsMeta: String, cursor: String, size: Int) {
         openSettings()
         let meta = setting("Option as Meta")
         meta.click()
@@ -142,6 +152,7 @@ final class SettingsTests: AppTestCase {
                       "Option as Meta should open its choices. \(app.debugDescription)")
         choice.click()
         XCTAssertTrue(wait { meta.value as? String == optionAsMeta }, app.debugDescription)
+        choose(cursor: cursor)
         // Going back selects the row the page came from, and Font Size is the row above it.
         app.typeKey(.upArrow, modifierFlags: [])
         let fontSize = setting("Font Size")
@@ -150,6 +161,22 @@ final class SettingsTests: AppTestCase {
         XCTAssertTrue(wait { fontSize.value as? String == "\(size)" }, app.debugDescription)
         save("settings-\(size)")
         closeSettings()
+    }
+
+    /// Chooses a shape on Cursor's page with ↑ or ↓, which preview each shape on the terminal behind the list, and
+    /// Return.
+    private func choose(cursor: String) {
+        let shapes = ["Block", "Underline", "Bar"]
+        let row = setting("Cursor")
+        let from = shapes.firstIndex(of: row.value as? String ?? "") ?? 0
+        row.click()
+        XCTAssertTrue(setting(cursor).waitForExistence(timeout: 10),
+                      "Cursor should open its choices. \(app.debugDescription)")
+        let to = shapes.firstIndex(of: cursor) ?? 0
+        for _ in 0..<abs(to - from) { app.typeKey(to > from ? .downArrow : .upArrow, modifierFlags: []) }
+        save("cursor-preview-\(cursor.lowercased())")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(wait { row.value as? String == cursor }, app.debugDescription)
     }
 
     /// Types `echo WORD-STEP two`, then ⌥B and x, and waits for the shell to print what it read.

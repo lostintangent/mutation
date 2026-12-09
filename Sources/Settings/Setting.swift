@@ -7,6 +7,7 @@ enum Setting: String, CaseIterable {
     case theme = "Theme"
     case font = "Font"
     case fontSize = "Font Size"
+    case cursor = "Cursor"
     case optionAsMeta = "Option as Meta"
     case hotkey = "Quick Terminal Hotkey"
     case shell = "Shell"
@@ -23,7 +24,7 @@ enum Setting: String, CaseIterable {
 
     var kind: Kind {
         switch self {
-        case .theme, .font, .optionAsMeta, .shell: .choice
+        case .theme, .font, .cursor, .optionAsMeta, .shell: .choice
         case .fontSize: .size
         case .hotkey: .hotkey
         case .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting: .toggle
@@ -35,6 +36,7 @@ enum Setting: String, CaseIterable {
         case .theme: Symbol.theme
         case .font: "textformat"
         case .fontSize: "textformat.size"
+        case .cursor: "character.cursor.ibeam"
         case .optionAsMeta: "option"
         case .hotkey: "keyboard"
         case .shell: "terminal"
@@ -54,6 +56,8 @@ enum Setting: String, CaseIterable {
         case .optionAsMeta:
             "A Meta key sends Escape and the key, for shortcuts such as ⌥B and ⌥F at the prompt and in Emacs. "
                 + "An Option key that isn't Meta types characters such as é and ∂."
+        case .cursor:
+            "A program can still ask for its own, as Neovim does while you insert, and yours comes back when it exits."
         case .shell: "The next terminal that opens starts it, and open ones keep theirs."
         default: nil
         }
@@ -68,6 +72,8 @@ enum Setting: String, CaseIterable {
         case .theme: return Gallery.shared.chosen.name
         case .font: return Self.title(ofFamily: settings.fontFamily)
         case .fontSize: return settings.size.formatted()
+        case .cursor:
+            return TerminalSettings.cursorShapes.first { $0.shape == settings.cursorShape }?.title ?? "Block"
         case .optionAsMeta:
             return TerminalSettings.metaChoices.first { $0.name == settings.metaChoice }?.title ?? "Off"
         case .hotkey:
@@ -129,12 +135,13 @@ enum Setting: String, CaseIterable {
 
     // MARK: Choices
 
-    /// A choice's list, which starts on the one in use. Theme's and Font's show the selected choice on every terminal
-    /// as the selection moves, and put back the one in use if the list closes without choosing.
+    /// A choice's list, which starts on the one in use. Theme's, Font's and Cursor's show the selected choice on every
+    /// terminal as the selection moves, and put back the one in use if the list closes without choosing.
     @MainActor var choices: Palette.List? {
         switch self {
         case .theme: return Gallery.shared.list
         case .font: return Self.fonts
+        case .cursor: return Self.cursorShapes
         case .optionAsMeta:
             let rows = TerminalSettings.metaChoices.map { choice in
                 Palette.Row(id: choice.name, title: choice.title) { _ in TerminalSettings().metaChoice = choice.name }
@@ -164,6 +171,19 @@ enum Setting: String, CaseIterable {
         return list(Setting.font.title, rows, chosen: families.contains(original) ? original : "",
                     preview: { TerminalSettings().fontFamily = $0.id },
                     cancel: { TerminalSettings().fontFamily = original })
+    }
+
+    /// Block, Underline and Bar, each with its shape.
+    @MainActor private static var cursorShapes: Palette.List {
+        let original = TerminalSettings().cursorShape
+        let rows = TerminalSettings.cursorShapes.map { choice in
+            Palette.Row(id: choice.shape.rawValue, title: choice.title, cursorShape: choice.shape) { _ in
+                TerminalSettings().cursorShape = choice.shape
+            }
+        }
+        return list(Setting.cursor.title, rows, chosen: original.rawValue,
+                    preview: { TerminalSettings().cursorShape = $0.cursorShape ?? original },
+                    cancel: { TerminalSettings().cursorShape = original })
     }
 
     /// The name of a family as the list shows it, with SF Mono for the system's font or one no longer installed.

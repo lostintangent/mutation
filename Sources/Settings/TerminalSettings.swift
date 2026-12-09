@@ -9,6 +9,8 @@ import Thrush
 struct TerminalSettings: DynamicProperty {
     @AppStorage("fontFamily") var fontFamily = ""
     @AppStorage("fontSize") var fontSize = 13.0
+    /// The cursor's shape until a program asks for its own.
+    @AppStorage("cursorShape") var cursorShape = Terminal.CursorShape.block
     /// The name of the choice of Option keys that are Meta.
     @AppStorage("optionAsMeta") var metaChoice = "off"
     /// The path of the shell new terminals start, or empty for the login shell.
@@ -38,9 +40,13 @@ struct TerminalSettings: DynamicProperty {
     /// The size of a terminal's cell zoomed `zoom` points from the Settings size on a screen of `scale`, as the
     /// terminal measures it: as wide as a digit, and as tall as its row on whole pixels.
     static func cell(zoom: Double, scale: CGFloat) -> CGSize {
-        let settings = TerminalSettings()
-        let size = settings.size(zoom: zoom)
-        let font = settings.family.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
+        cell(size: TerminalSettings().size(zoom: zoom), scale: scale)
+    }
+
+    /// The size of a cell of the font in use at `size` points on a screen of `scale`.
+    static func cell(size: Double, scale: CGFloat) -> CGSize {
+        let font = TerminalSettings().family
+            .flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
             ?? .monospacedSystemFont(ofSize: size, weight: .regular)
         let width = ("0" as NSString).size(withAttributes: [.font: font]).width
         return CGSize(width: width, height: (size * 18 / 14 * scale).rounded() / scale)
@@ -50,6 +56,11 @@ struct TerminalSettings: DynamicProperty {
     static let metaChoices: [(keys: TerminalView.OptionKeys, name: String, title: String)] = [
         ([], "off", "Off"), (.left, "left", "Left Option Key"), (.right, "right", "Right Option Key"),
         (.both, "both", "Both Option Keys"),
+    ]
+
+    /// The cursor's shapes, each with the name Settings shows.
+    static let cursorShapes: [(shape: Terminal.CursorShape, title: String)] = [
+        (.block, "Block"), (.underline, "Underline"), (.bar, "Bar"),
     ]
 
     /// The Option keys that are Meta.
@@ -130,8 +141,8 @@ extension TerminalView {
             }
         }
         self.init(client, isActive: isActive, theme: settings.theme(focused: isFocused), fontFamily: family,
-                  fontSize: settings.size(zoom: zoom), confirmPaste: confirmPaste,
-                  optionAsMeta: settings.optionAsMeta, menuItems: menuItems)
+                  fontSize: settings.size(zoom: zoom), cursorShape: settings.cursorShape,
+                  confirmPaste: confirmPaste, optionAsMeta: settings.optionAsMeta, menuItems: menuItems)
     }
 }
 

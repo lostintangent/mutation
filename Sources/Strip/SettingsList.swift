@@ -191,7 +191,8 @@ struct SettingsList: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// A choice: a theme with its swatch and hues, a font in its own face with a sample, and the checkmark's slot.
+    /// A choice: a theme with its swatch and hues, a font in its own face with a sample, a cursor's shape, and the
+    /// checkmark's slot.
     private func choice(_ row: Palette.Row, in page: Page) -> some View {
         let isChosen = row.id == page.list.chosen
         return HStack(spacing: 8) {
@@ -211,6 +212,8 @@ struct SettingsList: View {
                     .font(row.face(size: 13))
                     .lineLimit(1)
                     .foregroundStyle(.glassSecondary(onFill: page.selection == row.id))
+            } else if let shape = row.cursorShape {
+                CursorSample(shape: shape)
             }
             Checkmark(isShown: isChosen)
         }

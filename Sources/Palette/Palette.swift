@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import Thrush
 
 /// The command palette ⇧⌘P opens over a window. It runs any of the menu bar's commands, goes to any open tab and opens
 /// a favorite or recent folder, and the theme gallery lists its themes in it.
@@ -44,6 +45,8 @@ import Observation
         var setting: Setting?
         /// The font family the row is, which draws in its own face with a sample, or empty for SF Mono.
         var family: String?
+        /// The cursor's shape the row is, which it draws at its end.
+        var cursorShape: Terminal.CursorShape?
         /// Runs the row, as ⌥Return or an ⌥-click does when `option` is true.
         let perform: @MainActor (_ option: Bool) -> Void
         /// The letters of the title that what's typed matched, by their offsets, which draw bold.
