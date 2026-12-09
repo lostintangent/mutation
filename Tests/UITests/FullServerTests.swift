@@ -1,20 +1,21 @@
 import AppKit
 import XCTest
 
-/// Fills the test's server, which runs 16 shells, with a tab for each, so the next tab's terminal waits for a free one
-/// and says why. A shell that exits makes room, and the waiting terminal starts by itself.
+/// Fills the test's server, which runs 16 shells, so the next tab's terminal waits for a free one and says why. The
+/// quick terminal's shell starts once the launch goes idle, ready behind the menu bar item, so 15 tabs fill the other
+/// 15. A shell that exits makes room, and the waiting terminal starts by itself.
 final class FullServerTests: AppTestCase {
 
     func testATerminalWaitsForAFreeOneWhenTheServerIsFull() throws {
         try launch()
         defer { app.terminate() }
         let first = run("echo first")
-        for _ in 1..<16 {
+        for _ in 1..<15 {
             app.typeKey("t", modifierFlags: .command)
             run("echo tab")
         }
 
-        // The 17th asks a full server, so it waits on the canvas with the reason.
+        // The 16th tab asks a full server, so it waits on the canvas with the reason.
         app.typeKey("t", modifierFlags: .command)
         let notice = app.staticTexts["Waiting for a free terminal"]
         XCTAssertTrue(notice.waitForExistence(timeout: 20), app.debugDescription)
