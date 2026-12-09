@@ -1,5 +1,5 @@
 #!/bin/bash
-# Measure Mutation against the bars in docs/README.md. The run builds the app with its benchmark, copies it under a
+# Measure Mutation against the bars in Benchmarks/README.md. The run builds the app with its benchmark, copies it under a
 # bundle ID of its own, with its own server, folder and defaults, so it never touches the workspace or login item of
 # a Mutation someone is using, and plays every motion in design.md at real speed while the app times its own
 # frames. Then it fills the window with 20 tabs of a build's output and measures their memory, the app at rest, and a

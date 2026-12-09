@@ -1,6 +1,6 @@
 # Mutation's design
 
-**Mutation is one sheet of glass with one row of controls on it.** The terminal's canvas is the window, lit faintly by whatever is behind it, and it runs edge to edge under a single strip of Liquid Glass that holds the window buttons, the tabs, New Tab, the palette's button and Settings. There's no title bar, no second row and no status bar. [The spec](README.md) says what the app does, and this document says how it looks and moves.
+**Mutation is one sheet of glass with one row of controls on it.** The terminal's canvas is the window, lit faintly by whatever is behind it, and it runs edge to edge under a single strip of Liquid Glass that holds the window buttons, the tabs, New Tab, the palette's button and Settings. There's no title bar, no second row and no status bar. This document says how it looks and moves.
 
 ![A terminal tab in Dark and Light. One strip of glass holds the window buttons, four tabs with their shortcuts, New Tab, and the palette and Settings in a capsule at the corner, over a canvas that takes a soft wash of color from the desktop behind it.](window.png)
 
@@ -57,8 +57,8 @@ The big call is where tabs live, and the design puts them in a glass strip in th
 Native window tabs are free, and they're wrong for this app in three ways the capture shows.
 
 - **They cost a row.** The title bar and the tab bar are two rows, and the title is shown twice. The strip is one row, and the selected tab is the title.
-- **A tab can say only its title.** The spec asks each tab for a kind, a tint, a progress ring and an activity mark. `NSWindowTab` has a title and one accessory view.
-- **Each tab is a window.** The spec's motion needs tabs that grow, slide and shrink under the app's control, and a strip that holds still under the pointer. The system animates its tab bar its own way.
+- **A tab can say only its title.** Each tab needs a kind, a tint, a progress ring and an activity mark. `NSWindowTab` has a title and one accessory view.
+- **Each tab is a window.** The strip's motion needs tabs that grow, slide and shrink under the app's control, and a strip that holds still under the pointer. The system animates its tab bar its own way.
 
 What native tabs give for free the app builds: dragging a tab out into a window and into another window's strip, Merge All Windows and Move Tab to New Window in the Window menu, and ⌃Tab, ⌃⇧Tab, ⇧⌘[ and ⇧⌘]. The system's tab overview has no equivalent in version one. The window's title, for Mission Control and the Window menu, is its selected tab's.
 
@@ -319,7 +319,7 @@ Split motions use one more spring, Settle, at 0.30 s with no bounce. A divider m
 | --- | --- | --- |
 | **Split** with ⌘D or ⇧⌘D | The divider enters at the focused split's trailing or bottom edge and travels to the middle. Settle. The new split's terminal starts at its final size, so the divider uncovers a grid that never resizes. The old terminal reflows on every frame as it narrows, anchored at its top leading corner, and never scales. Focus moves to the new split. | The split appears at once, at its size |
 | **Reach for a divider** | A divider takes the pointer within 9 pt of width and shows the resize pointer there. A 2 pt line in the label color at 40% fades in over the hairline in 0.1 s with ease in, so a pointer that only crosses it shows nothing, and fades out in 0.15 s. No divider lights while the chip is in hand. | The same |
-| **Drag a divider** | The divider stays under the pointer on every frame, with no easing, and keeps its line until the drag ends. Both sides reflow each frame, as the spec's live resize provides. | The same |
+| **Drag a divider** | The divider stays under the pointer on every frame, with no easing, and keeps its line until the drag ends. Both sides reflow each frame, as Thrush's live resize provides. | The same |
 | **Step** with ⌃⌘ and an arrow | The focused split's divider on the side the arrow faces, or the far side where that edge is the tab's, moves one column or row of the focused terminal and repeats with the key. It follows at once, as under a drag, and the size badge shows. VoiceOver reads each divider as adjustable, with the size of the terminals beside it, and moves it a column or row of the split before it at a time. The items are in the Window menu after Focus Split. | The same |
 | **Snap** | Within 8 pt of giving the splits on its two sides equal room, the divider holds there, a trackpad gives the alignment tick, and its line turns the accent color until the pointer pulls away. Holding ⌘ turns snapping off. | The same |
 | **Where dividers meet** | The 15 pt square where a row's divider ends at a column's takes both. Both lines show, the pointer becomes four arrows, and a drag moves every divider that meets there along its own axis, each snapping on its own. A double click evens them all. | The same |
@@ -632,7 +632,7 @@ A row is 30 pt tall, as in New Tab's list, with a 16 pt symbol in the secondary 
 
 ## What this needs from Thrush
 
-The app uses only Thrush's public API, so each of these is a library feature that every app gets. The first four are among [the spec's gaps](README.md#how-its-built).
+The app uses only Thrush's public API, so each of these is a library feature that every app gets.
 
 | Need | Used for |
 | --- | --- |

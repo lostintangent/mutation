@@ -289,7 +289,7 @@ import WebKit
     /// Paints the web view's own background, which shows wherever the page paints nothing, in the page's color. Above
     /// a page at its top, under the strip, that's the row. SwiftUI's `WebView` hides that background publicly with
     /// `webViewContentBackground(.hidden)`, but a `WKWebView` offers no public way to set it, so this is one of the app's
-    /// private calls, which docs/README.md names. On a macOS without it, the row shows WebKit's own gray or white, and
+    /// private calls, which AGENTS.md names. On a macOS without it, the row shows WebKit's own gray or white, and
     /// the page capture test fails on it.
     private func paintBehindPage() {
         let setBackgroundColor = Selector(("_setBackgroundColor:"))

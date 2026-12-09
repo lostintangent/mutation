@@ -1,10 +1,10 @@
 # Mutation
 
-Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintangent/thrush), the terminal library for Swift apps and web apps. [docs/README.md](docs/README.md) is the spec and the source of truth for what the app does and the bars it meets, and [docs/design.md](docs/design.md) is how it looks and moves. When work changes a decision either records, update it in the same change.
+Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintangent/thrush), the terminal library for Swift apps and web apps. [docs/design.md](docs/design.md) is the source of truth for how it looks and moves, and [Measuring Mutation](Benchmarks/README.md) for the bars it meets. When work changes a decision either records, update it in the same change.
 
 ## Layout
 
-- [`Sources`](Sources) is the app, in folders that follow the spec's nouns: `Window`, `Strip`, `Splits`, `Workspace`, `Palette`, `Settings`, `Quick` and `Design`.
+- [`Sources`](Sources) is the app, in folders that follow the design's nouns: `Window`, `Strip`, `Splits`, `Workspace`, `Palette`, `Settings`, `Quick` and `Design`.
 - [`Sources/Main`](Sources/Main) is the executable, which also runs the bundled server when launchd starts it.
 - [`Bundle`](Bundle) is the rest of Mutation.app: its Info.plist, entitlements, icon and resources, and the launchd plist that keeps its server running as a login item.
 - [`Tests/MutationTests`](Tests/MutationTests) holds the unit tests, and [`Tests/UITests`](Tests/UITests) the UI tests that drive the app as a person does.
@@ -14,10 +14,11 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 ## Principles
 
 - The app uses only Thrush's public products, `Thrush` and `ThrushServer`, as any app would. Anything it needs from the terminal, the views, the client or the server lands in Thrush, with Thrush's tests and benchmarks, so every app gets it. `scripts/build.sh` checks that nothing else from Thrush is imported.
-- Add behavior only when a workflow in the spec needs it.
-- Every noun earns its place. Each type is a noun from the spec or the design, or a mechanism a reader already knows, and each concept has one word across the menus, the docs and the code. "Thrush" means the library, and the theme of that name.
+- Add behavior only when living in the app needs it.
+- Every noun earns its place. Each type is a noun from the design, or a mechanism a reader already knows, and each concept has one word across the menus, the docs and the code. "Thrush" means the library, and the theme of that name.
 - Each piece of state lives in one place, and nothing is left over from an approach the app moved past.
 - Wherever macOS already does something, use it as macOS does. The app requires macOS 27 and checks for no earlier version.
+- The app makes three private calls, all WebKit's, since a page is WebKit's `WKWebView`: `_setBackgroundColor:`, `_isPlayingAudio` and `_setPageMuted:`. Each says why where it's made and does without on a macOS that lacks it. Make no others.
 - Build the app in SwiftUI with the newest APIs macOS 27 offers, and start every view, control and window there. Drop to AppKit only for a need you've validated, where SwiftUI measurably costs speed or can't do the job, and name that need in a comment where the AppKit lives. Move existing AppKit to SwiftUI only when the move keeps every behavior, the benchmarks and the feel exactly as they are.
 - Build and test from the command line. There is no checked-in Xcode project.
 - Write plans, specs, designs and reviews as Markdown. Docs are durable and concise, and describe the app as it is today, never as a log of what changed. History, commits and earlier numbers included, belongs in commit messages. Never use `.brief` files. Visuals such as PNG mockups live beside the Markdown that explains them.
@@ -29,11 +30,11 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 - Benchmark reports stay out of the repository. Runs write them under `.build/benchmarks`, with the revision they measured, and [Measuring Mutation](Benchmarks/README.md) keeps only today's summary numbers.
 - Dogfood a change to what the app draws, how it lays out, how it moves or how it takes input before you ask for review. Run the built app and do what a person would with it, in a shell, Vim and Codex, in Dark and Light, with Reduce Transparency and Reduce Motion. Attach screenshots or a short recording, and say what you tried and what you couldn't check.
 - Commit messages use the imperative mood and end with the Copilot trailers.
-- Release notes tell a short story of what people using Mutation will notice: one opening sentence, the key new features, then the fixes, each in a line or two.
+- Release notes tell a short story of what people using Mutation will notice: one opening sentence, the key new features under **New**, then the fixes under **Fixes**, each in a line or two. The update's notification shows the opening sentence alone under a title that names the version, so it names neither the app nor the version and stays under about 120 characters. Notes use only paragraphs, bold, bullets, inline code and links, which the app's panel draws, and leave out installation, testing, implementation details and anything not yet checked.
 
 ## Testing
 
-Logic that any app could use belongs in Thrush, proved there. The app's unit tests prove its own logic, such as the split tree, the strip's motion and the updater. Its UI tests are a few smoke tests of the spec's workflows, and the agent who makes a change dogfoods it. A test earns its place by catching what none of those would.
+Logic that any app could use belongs in Thrush, proved there. The app's unit tests prove its own logic, such as the split tree, the strip's motion and the updater. Its UI tests are a few smoke tests of what people do in it every day, and the agent who makes a change dogfoods it. A test earns its place by catching what none of those would.
 
 Mutation is a Swift package that takes Thrush from its main branch. Build, test and run it from the repository root with Xcode 27's full toolchain.
 

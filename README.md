@@ -21,7 +21,7 @@ Mutation is a beautiful, fast workspace for deep work, with your terminals and t
 - **It knows your commands.** In zsh, bash and fish, with nothing to set up, ⌘↑ and ⌘↓ jump between commands, a click selects a command's output, a failed command is marked beside its prompt, and a long build that finishes while you're in another tab or app sends a notification.
 - **Fast and beautiful.** Mutation is as fast as any terminal you've used. A hidden tab draws nothing, and at rest the app all but sleeps. Its motion is buttery smooth, with copied text that glows and a find match that pops, and a theme gallery lets you match your style.
 
-[The spec](docs/README.md) covers the rest, from the quick terminal to the command palette, and [the design](docs/design.md) shows how it all looks and moves.
+[The design](docs/design.md) covers the rest, from the quick terminal to the command palette, and shows how it all looks and moves.
 
 ## Why Mutation?
 

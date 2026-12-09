@@ -1,6 +1,13 @@
 # Measuring Mutation
 
-`scripts/bench.sh` measures Mutation against [the bars its spec sets](../docs/README.md#how-we-know-its-right). It measures the frame bar, that every tab and split motion, divider drag, window resize and the quick terminal's summon and dismiss finishes each frame's main-thread work in under 8.3 ms and the display never shows a frame twice, and the launch, idle and memory bars. Of the response bar, it measures that a key, click or shortcut changes the screen in the next frame, and Thrush's [Mac echo check](https://github.com/lostintangent/thrush/blob/main/docs/testing.md#mac) measures that a keystroke's echo draws within the library's budget.
+`scripts/bench.sh` measures Mutation against the bars it meets, first with 5 tabs open, the most a person keeps, and then with 20:
+- The app draws its restored windows in under 300 ms, their terminals take keys in under half a second, and their tabs of 10,000 rows each restore in under a second.
+- A key, click or shortcut changes the screen in the next frame, and a keystroke's echo draws within the library's budget.
+- Every tab and split motion, divider drag, window resize and the quick terminal's summon and dismiss finishes each frame's main-thread work in under 8.3 ms, so it holds 120 Hz, and the display never shows a frame twice in a scripted minute of each. The reference Mac's display runs at 60 Hz, so the user confirms 120 Hz on a ProMotion display before each release.
+- With nothing changing, the app draws no frames and uses no CPU, and a hidden tab streaming a build costs less than a shown one.
+- Tabs of build output at 80 columns, each with 10,000 rows of history, take under 250 MiB in the app and under 250 MiB in its server.
+
+The run measures the frame, launch, idle and memory bars. Of the response bar, it measures that a key, click or shortcut changes the screen in the next frame, and Thrush's [Mac echo check](https://github.com/lostintangent/thrush/blob/main/docs/testing.md#mac) measures that a keystroke's echo draws within the library's budget.
 
 ```sh
 scripts/bench.sh
@@ -21,7 +28,7 @@ scripts/bench.sh -- --each 60
 - From 20 tabs, where the row scrolls: Select at 20 between the first and last tabs clear of the faded ends, Select far to the first and last tabs, which the row scrolls to, as ⌘1 and ⌘9 select them, and Resize at 20. New Tab at 20 and Reopen at 20 play after the build.
 - Summon the quick terminal with its hotkey and dismiss it, first cold, which starts its terminal and makes its sheet, then into the sheet already made.
 
-Each round of motions ends where it began, and `--each` with a number of seconds repeats each round for that long, for the spec's scripted minute of each. Arguments after `--` reach the app, such as `-reduceMotion YES`.
+Each round of motions ends where it began, and `--each` with a number of seconds repeats each round for that long, for the bar's scripted minute of each. Arguments after `--` reach the app, such as `-reduceMotion YES`.
 
 **The build.** After the motions, with the window's 20 tabs, the run makes the window 80 columns wide, and has each tab's shell print a build's log of 10,100 colored lines, so each keeps 10,000 rows of history. Once the app is quiet, it reads:
 - **Memory:** the physical footprint of the app and of its server, the number Activity Monitor shows as Memory. A slower Mac doesn't change it, so memory over its bar fails the run on any Mac, as a moment that didn't happen does. A hosted Mac's window server keeps each closed tab's last surface for 37 to 95 s, which the app's footprint counts, 1.5 MiB a tab at the run's size, so New Tab at 20 and Reopen at 20, which close each tab they open, play once the build has read its memory.
