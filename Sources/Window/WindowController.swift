@@ -57,6 +57,7 @@ import Thrush
     private var dragged: TimeInterval = 0
     private var isPreparingOverlay = false
     private var monitor: Any?
+    /// The split the keyboard is on its way to, until it takes it, another focus takes its place or it closes.
     private var pendingFocus: UUID?
     private var focusing: Task<Void, Never>?
     /// Keys typed while the keyboard is on its way to a split, which reach it once it takes the keyboard.
@@ -235,8 +236,7 @@ import Thrush
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         firstResponder = nil
-        focusing?.cancel()
-        heldKeys = []
+        cancelFocus()
         palette.cancel()
         palette.attach(to: nil)
         closeSettings(refocus: false)
@@ -256,29 +256,30 @@ import Thrush
 
     /// Gives the keyboard to a split. A split already in the window, as a shown tab's is, takes it in this update, so
     /// the frame that shows the split draws it with the keyboard. A new split's views are placed by SwiftUI after this
-    /// update, so its keyboard waits up to a second for them. A split that holds the keyboard already keeps it where it
-    /// is, in its find field say. The keys typed on the way reach the split once it takes the keyboard, or nowhere.
+    /// update, and a busy window can take a while to place them, so the keyboard waits for them however long they take,
+    /// until another focus takes its place or the split closes. A split that holds the keyboard already keeps it where
+    /// it is, in its find field say. The keys typed on the way reach the split once it takes the keyboard.
     func focus(_ split: UUID) {
         if pendingFocus != split { heldKeys = [] }
         pendingFocus = split
-        focusing?.cancel()
         takeKeyboard(split)
+        settleFocus()
+    }
+
+    /// Finishes the keyboard's way to a split once the update that sent it there, or that placed the split's views,
+    /// has landed. The split takes the keyboard and the keys typed for it, or it waits for its views to reach the
+    /// window or move, or the focus ends as the split closes.
+    private func settleFocus() {
+        focusing?.cancel()
         focusing = Task { @MainActor in
             await Task.yield()
-            let deadline = ContinuousClock.now + .seconds(1)
-            while pendingFocus == split, !Task.isCancelled {
-                if takeKeyboard(split) {
-                    pendingFocus = nil
-                    releaseKeys()
-                    palette.prepare()
-                    prepareOverlayWhenQuiet()
-                } else if ContinuousClock.now < deadline {
-                    try? await Task.sleep(for: .milliseconds(16))
-                } else {
-                    pendingFocus = nil
-                    heldKeys = []
-                }
-            }
+            guard !Task.isCancelled, let split = pendingFocus else { return }
+            if hasClosed(split) { return cancelFocus() }
+            guard takeKeyboard(split) else { return }
+            pendingFocus = nil
+            releaseKeys()
+            palette.prepare()
+            prepareOverlayWhenQuiet()
         }
     }
 
@@ -314,21 +315,21 @@ import Thrush
     }
 
     /// The views that take the keyboard in a split's frame, of those nearest the split's marker, such as its terminal
-    /// and its find field. Each tab keeps its views in a container of its own, so a hidden tab's split in the same place
-    /// never answers, and a closing split's view lies outside the frames of the splits taking its space until they've
-    /// grown over it.
+    /// and its find field. A view counts by the frame SwiftUI gives the view it lies in, since a terminal keeps its own
+    /// size while it's hidden and takes its split's as it shows. Each tab keeps its views in a container of its own, so
+    /// a hidden tab's split in the same place never answers, and a closing split's view lies outside the frames of the
+    /// splits taking its space until they've grown over it.
     private func keyboardViews(of split: UUID) -> [NSView] {
         guard let marker = markers[split]?.view, marker.window === window,
               let content = window?.contentView as? ContentView else { return [] }
         let frame = marker.convert(marker.bounds, to: nil).insetBy(dx: -1, dy: -1)
         func keyboards(in view: NSView) -> [NSView] {
             guard !view.isHidden else { return [] }
-            let fits = view.acceptsFirstResponder && frame.contains(view.convert(view.bounds, to: nil))
-            return (fits ? [view] : []) + view.subviews.flatMap(keyboards)
+            return (view.acceptsFirstResponder ? [view] : []) + view.subviews.flatMap(keyboards)
         }
         var container = marker.superview
         while let view = container, view !== content, view !== content.hosting {
-            let views = keyboards(in: view)
+            let views = view.subviews.filter { frame.contains($0.convert($0.bounds, to: nil)) }.flatMap(keyboards)
             if !views.isEmpty { return views }
             container = view.superview
         }
@@ -384,7 +385,7 @@ import Thrush
     /// Holds a key typed while the keyboard is on its way to a split, so what someone types right after ⌘T, ⌘D or
     /// Return in the location field reaches the new split, which SwiftUI hasn't placed yet, rather than the window or
     /// the split they left. The palette's field takes the keys typed right after ⇧⌘P the same way. Shortcuts go on to
-    /// the menus.
+    /// the menus. Each key typed on the way sends the keyboard after the split again.
     private func holds(_ key: NSEvent) -> Bool {
         guard !key.modifierFlags.contains(.command) else { return false }
         if palette.isOpen, !palette.hasKeyboard {
@@ -392,6 +393,7 @@ import Thrush
             return true
         }
         guard let split = pendingFocus else { return false }
+        settleFocus()
         if heldKeys.isEmpty, hasKeyboard(split) { return false }
         heldKeys.append(key)
         return true
@@ -452,6 +454,11 @@ import Thrush
         markers[split] = Weak(view: view)
         if pendingFocus == split { focus(split) }
         watchSize(of: split)
+    }
+
+    /// Settles the keyboard's way to a split whose marker has moved, or left the window as the split closes.
+    fileprivate func markerMoved(_ split: UUID) {
+        if pendingFocus == split { settleFocus() }
     }
 
     // MARK: The overlay
@@ -783,7 +790,11 @@ import Thrush
             required init?(coder: NSCoder) { nil }
             override func viewDidMoveToWindow() {
                 super.viewDidMoveToWindow()
-                if window != nil { controller.mark(split, with: self) }
+                if window != nil { controller.mark(split, with: self) } else { controller.markerMoved(split) }
+            }
+            override func setFrameSize(_ size: NSSize) {
+                super.setFrameSize(size)
+                controller.markerMoved(split)
             }
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
         }

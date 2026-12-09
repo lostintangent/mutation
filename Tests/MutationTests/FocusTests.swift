@@ -97,6 +97,36 @@ import Thrush
         nsWindow.close()
     }
 
+    @Test func theSelectedTabTakesTheKeyboardHoweverLateItsViewsArrive() async throws {
+        let other = Tab(terminal(a)), tab = Tab(terminal(b))
+        let window = Window(tabs: [other, tab])
+        window.selection = tab.id
+        let controller = WindowController(window: window)
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 4, y: content.frame.height / 3), in: content) }
+        #expect(await settles { shown() != nil && nsWindow.firstResponder === shown() })
+
+        // A window that isn't on screen keeps its terminals' sizes, as a hidden tab does, so the shown tab's terminal
+        // outgrows its split as the window shrinks.
+        nsWindow.setContentSize(CGSize(width: 700, height: 500))
+        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(10)); nsWindow.layoutIfNeeded() }
+        window.selection = other.id
+        #expect(await settles { nsWindow.layoutIfNeeded(); return nsWindow.firstResponder === shown() })
+        window.selection = tab.id
+        #expect(await settles { nsWindow.layoutIfNeeded(); return nsWindow.firstResponder === shown() })
+
+        // The tab's views reach the window well after its split asks for the keyboard, and the other tab's terminal
+        // arrives first and takes the keyboard, as a terminal does when nothing holds it.
+        let hosting = try #require(content.subviews.first)
+        hosting.removeFromSuperview()
+        controller.focus(b)
+        try await Task.sleep(for: .seconds(1.5))
+        content.addSubview(hosting, positioned: .below, relativeTo: nil)
+        #expect(await settles { nsWindow.firstResponder === shown() })
+        nsWindow.close()
+    }
+
     private func terminal(_ id: UUID) -> Split {
         Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
     }
