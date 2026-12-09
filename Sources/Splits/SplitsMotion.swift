@@ -20,6 +20,20 @@ import SwiftUI
         var isClosing = false
     }
 
+    /// A closing split's divider beside the neighbor that takes its room, which rides that neighbor's edge as it grows
+    /// across, keeping the line it had, until the neighbor settles.
+    struct ClosingDivider {
+        let divider: SplitTree.Divider
+        /// Where it lay as its split closed.
+        let line: CGRect
+        /// Whether its ends met other dividers then, where its line runs on to them.
+        let joins: (start: Bool, end: Bool)
+        /// The neighbor whose edge it rides, and whether that neighbor lies before it, so it rides the neighbor's
+        /// trailing edge.
+        let neighbor: UUID
+        let isBefore: Bool
+    }
+
     /// What places the splits.
     private struct Layout: Equatable {
         let tree: SplitTree
@@ -29,6 +43,7 @@ import SwiftUI
 
     @ObservationIgnored package private(set) var canvases: [Canvas] = []
     @ObservationIgnored private(set) var dividers: [SplitTree.Divider: SpringRect] = [:]
+    @ObservationIgnored private(set) var closingDividers: [ClosingDivider] = []
     /// The split drawn over the others: the maximized one, and the one that was until it's back in its place.
     @ObservationIgnored private(set) var covering: UUID?
     /// Counts the frames the springs have moved, so a view that follows them draws each one.
@@ -82,13 +97,15 @@ import SwiftUI
     /// made from `onChange` would draw a frame later.
     ///
     /// A new or moved split's divider uncovers it at its final size, and a closing split's text fades while its
-    /// canvas stays until its neighbors have crossed it, as does the empty canvas a moved split leaves. The first
-    /// layout, a new size and Reduce Motion put everything in place at once, with nothing fading, since a canvas
-    /// fading in or out would show the bare material behind it.
+    /// canvas stays until its neighbors have crossed it, as does the empty canvas a moved split leaves. The divider
+    /// between a closing split and the neighbor taking its room rides that neighbor's edge across. The first layout, a
+    /// new size and Reduce Motion put everything in place at once, with nothing fading, since a canvas fading in or out
+    /// would show the bare material behind it.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
         _ = frames
         let layout = Layout(tree: tab.tree, maximized: tab.isMaximized ? tab.focus : nil, bounds: bounds)
         guard layout != self.layout else { return }
+        let before = self.layout
         var targets = tab.tree.frames(in: bounds, spacing: SplitsView.spacing)
         if let maximized = layout.maximized { targets.splits[maximized] = bounds }
         let settles = animated && bounds == self.layout?.bounds && clock.isAttached && !Motion.reducesMotion
@@ -139,8 +156,26 @@ import SwiftUI
             canvases.append(canvas)
         }
         self.canvases = canvases
-        // A moved split's old dividers go with it, and its new ones enter against its canvas.
-        let previous = self.dividers.filter { $0.key.next != moved }
+        // A moved split's old dividers go with it, and its new ones enter against its canvas. A closing divider whose
+        // split comes back, as with ⇧⌘T, goes back from where it has ridden to.
+        var previous = self.dividers.filter { $0.key.next != moved }
+        var closing: [ClosingDivider] = []
+        for divider in closingDividers where spring != nil {
+            if targets.dividers[divider.divider] != nil {
+                previous[divider.divider] = SpringRect(frame(of: divider))
+            } else if canvases.contains(where: { $0.id == divider.neighbor && !$0.isClosing }) {
+                closing.append(divider)
+            }
+        }
+        if spring != nil, moved == nil, layout.maximized == nil, let before, before.maximized == nil {
+            let frames = before.tree.frames(in: before.bounds, spacing: SplitsView.spacing)
+            for (divider, line) in self.dividers where targets.dividers[divider] == nil {
+                if let riding = closingDivider(divider, at: line.value, joins: frames.joins(divider)) {
+                    closing.append(riding)
+                }
+            }
+        }
+        closingDividers = closing
         dividers = targets.dividers.reduce(into: [:]) { dividers, divider in
             var rect = previous[divider.key] ?? SpringRect(entrance(of: divider.key, at: divider.value))
             rect.move(to: divider.value, on: spring)
@@ -168,6 +203,70 @@ import SwiftUI
         if to.minX > from.minX { return CGRect(x: frame.minX, y: frame.minY, width: 0, height: frame.height) }
         if to.maxX < from.maxX { return CGRect(x: frame.maxX, y: frame.minY, width: 0, height: frame.height) }
         return frame
+    }
+
+    /// A divider of a split that has just closed, which rides the edge of the neighbor taking the split's room: the one
+    /// beside it, across from the closing split, that grows across the divider. A divider whose neighbors both hold
+    /// still on that side, as when it only takes a new name, rides nothing.
+    private func closingDivider(_ divider: SplitTree.Divider, at line: CGRect,
+                                joins: (start: Bool, end: Bool)) -> ClosingDivider? {
+        let isColumn = divider.axis == .horizontal
+        func lies(_ frame: CGRect, before: Bool) -> Bool {
+            let alongside = isColumn ? frame.minY < line.maxY && line.minY < frame.maxY
+                : frame.minX < line.maxX && line.minX < frame.maxX
+            let gap = isColumn ? (before ? frame.maxX - line.minX : frame.minX - line.maxX)
+                : (before ? frame.maxY - line.minY : frame.minY - line.maxY)
+            return alongside && abs(gap) < 0.5
+        }
+        for isBefore in [true, false] {
+            guard canvases.contains(where: { $0.isClosing && $0.split != nil && lies($0.frame.value, before: !isBefore) })
+            else { continue }
+            let neighbor = canvases.first { canvas in
+                let (now, then) = (canvas.frame.value, canvas.frame.target)
+                let grows = switch (isColumn, isBefore) {
+                case (true, true): then.maxX > now.maxX + 0.5
+                case (true, false): then.minX < now.minX - 0.5
+                case (false, true): then.maxY > now.maxY + 0.5
+                case (false, false): then.minY < now.minY - 0.5
+                }
+                return !canvas.isClosing && lies(now, before: isBefore) && grows
+            }
+            if let neighbor {
+                return ClosingDivider(divider: divider, line: line, joins: joins, neighbor: neighbor.id,
+                                      isBefore: isBefore)
+            }
+        }
+        return nil
+    }
+
+    /// Where a closing divider lies now, on its neighbor's edge.
+    func frame(of closing: ClosingDivider) -> CGRect {
+        var frame = closing.line
+        guard let edge = canvases.first(where: { $0.id == closing.neighbor })?.frame.value else { return frame }
+        switch (closing.divider.axis, closing.isBefore) {
+        case (.horizontal, true): frame.origin.x = edge.maxX
+        case (.horizontal, false): frame.origin.x = edge.minX - frame.width
+        case (.vertical, true): frame.origin.y = edge.maxY
+        case (.vertical, false): frame.origin.y = edge.minY - frame.height
+        }
+        return frame
+    }
+
+    /// How strongly a closing divider's line draws: in full until it nears where it ends, where it dissolves. At the
+    /// window's edge it fades out as a line's end does, gone 12 pt short of the edge, and on the divider it reaches it
+    /// fades over its last point, so it merges into that one.
+    func strength(of closing: ClosingDivider) -> Double {
+        guard let neighbor = canvases.first(where: { $0.id == closing.neighbor })?.frame, let bounds = layout?.bounds
+        else { return 0 }
+        let isColumn = closing.divider.axis == .horizontal
+        let (now, end, edge) = switch (isColumn, closing.isBefore) {
+        case (true, true): (neighbor.value.maxX, neighbor.target.maxX, bounds.maxX)
+        case (true, false): (neighbor.value.minX, neighbor.target.minX, bounds.minX)
+        case (false, true): (neighbor.value.maxY, neighbor.target.maxY, bounds.maxY)
+        case (false, false): (neighbor.value.minY, neighbor.target.minY, bounds.minY)
+        }
+        guard abs(end - edge) < 0.5 else { return min(abs(end - now), 1) }
+        return min(max((abs(edge - now) - DividerHandle.short) / DividerHandle.fade, 0), 1)
     }
 
     /// Where a new divider starts: against the canvas after it, so the two travel together.
@@ -329,6 +428,9 @@ import SwiftUI
         let isSettling = canvases.contains { !$0.isClosing && $0.frame.isMoving }
         canvases.removeAll { $0.isClosing && !$0.ink.isMoving && !isSettling }
         self.canvases = canvases
+        closingDividers.removeAll { divider in
+            canvases.first { $0.id == divider.neighbor }?.frame.isMoving != true
+        }
         if covering != layout?.maximized, canvases.first(where: { $0.id == covering })?.frame.isMoving != true {
             covering = nil
         }

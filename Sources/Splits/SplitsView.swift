@@ -121,6 +121,19 @@ package struct SplitsView: View {
                             .allowsHitTesting(false)
                     }
                 }
+                // A closing split's divider rides the edge of the neighbor taking its room, as Split's line travels in.
+                ForEach(motion.closingDividers, id: \.divider) { closing in
+                    let frame = motion.frame(of: closing)
+                    let isColumn = closing.divider.axis == .horizontal
+                    DividerHandle(divider: closing.divider, length: isColumn ? frame.height : frame.width, covered: 0,
+                                  joins: closing.joins, isLit: false, isSnapped: false, sides: (nil, nil), tab: tab,
+                                  controller: controller)
+                        .opacity(motion.strength(of: closing))
+                        .position(x: frame.midX, y: frame.midY)
+                        .zIndex(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 ForEach(frames.corners.sorted { $0.value.x + $0.value.y < $1.value.x + $1.value.y }, id: \.key.id) {
                     corner, point in
                     CornerHandle()

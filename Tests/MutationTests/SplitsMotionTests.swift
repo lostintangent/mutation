@@ -60,6 +60,38 @@ struct SplitsMotionTests {
         #expect(motion.canvases.map(\.id) == [first.id])
     }
 
+    /// The divider between a closing split and the neighbor taking its room rides that neighbor's edge in full, then
+    /// dissolves short of the window's edge, or lands on the divider it reaches and merges with it, as the middle of
+    /// three columns does, and goes once the neighbor settles.
+    @Test(arguments: [0, 1, 2]) func aClosingSplitsDividerRidesItsNeighborsEdge(closing index: Int) throws {
+        let splits = [Self.split(), Self.split(), Self.split()]
+        let tab = Tab(splits[0])
+        tab.insert(splits[1], beside: splits[0].id, on: .horizontal)
+        tab.insert(splits[2], beside: splits[1].id, on: .horizontal)
+        let motion = SplitsMotion()
+        motion.attach(to: window.contentView)
+        motion.follow(tab, in: bounds, animated: true)
+        _ = tab.remove(splits[index].id)
+        motion.follow(tab, in: bounds, animated: true)
+
+        #expect(motion.closingDividers.count == 1)
+        let riding = try #require(motion.closingDividers.first)
+        #expect(riding.neighbor == splits[index == 0 ? 1 : index - 1].id)
+        #expect(motion.strength(of: riding) == 1)
+        var strength = 1.0
+        repeat {
+            let edge = try #require(motion.canvases.first { $0.id == riding.neighbor }).frame.value
+            let line = motion.frame(of: riding)
+            #expect(abs(index == 0 ? line.maxX - edge.minX : line.minX - edge.maxX) < 0.001)
+            #expect(line.height == bounds.height)
+            #expect(motion.strength(of: riding) <= strength)
+            strength = motion.strength(of: riding)
+        } while motion.step(1.0 / 120)
+        #expect(motion.closingDividers.isEmpty)
+        #expect(motion.strength(of: riding) == 0)
+        if index == 1 { #expect(motion.frame(of: riding) == motion.dividers.values.first?.value) }
+    }
+
     @Test(arguments: [false, true]) func aColumnGrowingAcrossTwoClosingSplitsLeavesNoGap(aFrameApart: Bool) {
         let left = Self.split(), top = Self.split(), bottom = Self.split(), right = Self.split()
         let tab = Tab(left)
