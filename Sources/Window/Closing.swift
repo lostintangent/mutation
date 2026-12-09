@@ -108,11 +108,23 @@ extension View {
     /// Asks before the window closes what it's asked to, with Close as the default. Don’t ask again turns off the
     /// setting that asks, as SwiftUI's suppression toggle does, whichever button closes the sheet.
     func asksBeforeClosing(in window: Window) -> some View {
+        modifier(AsksBeforeClosing(window: window))
+    }
+}
+
+/// The alert that asks before closing. It's a modifier of its own, so its bindings are made only when the window's
+/// closing changes. Made in the body of the view it wraps, they'd be new each time that body runs, as it does for every
+/// new tab, and the suppression toggle's would change the environment of every view in every tab.
+private struct AsksBeforeClosing: ViewModifier {
+    let window: Window
+
+    func body(content: Content) -> some View {
+        let window = window
         let isPresented = Binding { window.closing != nil } set: { if !$0 { window.closing = nil } }
         let stopsAsking = Binding { !TerminalSettings().asksBeforeClosing } set: {
             TerminalSettings().asksBeforeClosing = !$0
         }
-        return alert(window.closing?.title ?? "", isPresented: isPresented, presenting: window.closing) { closing in
+        content.alert(window.closing?.title ?? "", isPresented: isPresented, presenting: window.closing) { closing in
             Button("Close", action: closing.close)
             Button("Cancel", role: .cancel) {}
         } message: { Text($0.message) }
