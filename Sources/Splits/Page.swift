@@ -80,6 +80,22 @@ import WebKit
     private(set) var isPlayingSound = false
     /// Silences the page's sound or lets it out again, as Safari does for a muted tab, while its media plays on.
     func mute(_ muted: Bool) { (view as? WebView)?.mute(muted) }
+
+    /// Zooms the page `zoom` of Safari's levels from 100%, as ⌘+ and ⌘− do in Safari.
+    func zoom(_ zoom: Double) { view.pageZoom = Self.zoomLevels[Self.level(zoom)] }
+
+    /// Safari's zoom levels, from 50% to 300%.
+    static let zoomLevels: [Double] = [0.5, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    /// The zoom a step of Safari's levels from `zoom` takes a page to, which stops at either end.
+    static func zoom(_ zoom: Double, steppedBy step: Double) -> Double {
+        Double(level(zoom + step) - level(0))
+    }
+
+    /// Where a page zoomed `zoom` steps from 100% is among Safari's levels.
+    private static func level(_ zoom: Double) -> Int {
+        min(max(zoomLevels.firstIndex(of: 1)! + Int(zoom.rounded()), 0), zoomLevels.count - 1)
+    }
     /// The page's color, which the strip's row shows above it: its theme color, else the background at its top edge,
     /// else WebKit's own pick, which is the page's canvas once it paints and the web view's own color before.
     private(set) var background: NSColor = .controlBackgroundColor {

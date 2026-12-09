@@ -24,9 +24,11 @@ import Thrush
 
     package let id: UUID
     package let content: Content
-    /// How far a terminal is zoomed, in points its font size steps from the Settings size with ⌘+ and ⌘−, so a change
-    /// in Settings still moves it.
-    var zoom = 0.0
+    /// How far the split is zoomed with ⌘+ and ⌘−: a terminal in points its font size steps from the Settings size, so a
+    /// change in Settings still moves it, and a page in steps of Safari's levels from 100%.
+    var zoom = 0.0 {
+        didSet { page?.zoom(zoom) }
+    }
     var mark: Mark?
     /// Whether a person sees the split: its tab is selected, no maximized split covers it, its window is key and
     /// Mutation is the active app. The view that shows it keeps it current. As the split comes in front, its mark goes,
@@ -668,11 +670,11 @@ import Thrush
         save()
     }
 
-    /// Splits the focused split with a terminal in its folder, at its font size.
+    /// Splits the focused split with a terminal in its folder, at its font size when it's a terminal.
     package func split(_ window: Window, on axis: SplitTree.Axis) {
         let focused = window.selectedTab.focused
         let new = terminal(in: focused.folder)
-        new.zoom = focused.zoom
+        if focused.page == nil { new.zoom = focused.zoom }
         open(new, in: window, inSplit: true, on: axis)
     }
 

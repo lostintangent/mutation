@@ -78,7 +78,7 @@ Every motion is interruptible, keeps up with the pointer, and becomes a cross-fa
 ### The terminal
 
 - Glass behind the grid in both appearances, falling back to the opaque theme with Reduce Transparency.
-- Font family and size, with SF Mono by default and the symbols prompts use, such as Powerline and Nerd Font icons, drawn without installing anything. Zoom In, Zoom Out and Actual Size (⌘+, ⌘− and ⌘0) step the focused split's font size a point from the Settings size or back to it, so a change in Settings still moves it. A split made from it starts at its size, and the workspace keeps it.
+- Font family and size, with SF Mono by default and the symbols prompts use, such as Powerline and Nerd Font icons, drawn without installing anything. Zoom In, Zoom Out and Actual Size (⌘+, ⌘− and ⌘0) step a focused terminal's font size a point from the Settings size or back to it, so a change in Settings still moves it. A split made from it starts at its size, and the workspace keeps it.
 - Themes: Thrush's light and dark, which follow the system, and a gallery of others with a live preview. Solarized, Gruvbox, Catppuccin, Rosé Pine, Tokyo Night, GitHub and One follow the system too, and Dracula and Nord are dark. Each ships with its license, and its colors are the originals. One rule deepens any ink that falls short over the glass as the theme loads, Thrush's own included, so no theme is a hand-edited copy.
 - Option as Meta, for either Option key or both.
 - History of 10,000 rows, the most a resize reflows within one frame in every engine the core runs in, with instant find. A larger limit waits until reflow is cheaper.
@@ -101,6 +101,7 @@ Every motion is interruptible, keeps up with the pointer, and becomes a cross-fa
 - An empty web tab shows the terminal's canvas until its first page paints, so it never flashes white, and the page fades in over it.
 - It browses as Safari does. Sites see Safari, sign-ins last across quits and restarts, a link that opens a window opens a tab beside its page, and a sign-in window opens over its page and closes when it's done.
 - Downloads go to the Downloads folder, a site asks before it uses the camera, microphone or location, video plays full screen, and protected music and video play.
+- Zoom In, Zoom Out and Actual Size (⌘+, ⌘− and ⌘0) zoom the focused page through Safari's levels, from 50% to 300%. Each split keeps its own zoom as it goes to other addresses, and the workspace keeps it.
 - A terminal opens a link on ⌘-click, in a web tab of the same window. ⇧⌘-click opens it in the default browser instead.
 - A web tab beside the terminal that serves it reloads on demand, without taking focus from the terminal.
 
@@ -111,7 +112,7 @@ Every motion is interruptible, keeps up with the pointer, and becomes a cross-fa
 - A command palette (⇧⌘P) for every action, open tab, and favorite or recent folder.
 - Settings in a list under the gear in the strip's corner, and in the palette, saved like any Mac app's.
 - New Mutation Tab Here in Finder's Services menu, and folders dropped on the Dock icon open in a new tab.
-- Full VoiceOver and Full Keyboard Access for the chrome. macOS gives apps no system text size, so ⌘+ and ⌘− size a terminal's text and the system's Zoom magnifies the chrome.
+- Full VoiceOver and Full Keyboard Access for the chrome. macOS gives apps no system text size, so ⌘+ and ⌘− size a terminal's text or a page and the system's Zoom magnifies the chrome.
 
 ## Later
 

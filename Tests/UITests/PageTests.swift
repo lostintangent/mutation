@@ -2,7 +2,8 @@ import AppKit
 import XCTest
 
 /// Takes a web tab through a local server that isn't up yet, the page it serves once a terminal starts it, finding in
-/// that page, and an address that fails with its reason and Try Again, and new web tabs through their first frames.
+/// that page, zooming it, and an address that fails with its reason and Try Again, and new web tabs through their first
+/// frames.
 final class PageTests: AppTestCase {
     /// The late page's favicon, a small orange square.
     private static let icon = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGN4FqBBEmIY1TCqYfhqAADQeF4Q06foawAAAABJRU5ErkJggg=="
@@ -57,6 +58,19 @@ final class PageTests: AppTestCase {
         XCTAssertTrue(find.waitForNonExistence(timeout: 10), "Esc should close the find bar.")
         XCTAssertTrue(app.staticTexts["New visitor"].exists, "The page should set its cookie on the first visit.")
 
+        // ⌘+ zooms the page through Safari's levels, so two steps make its heading 125% as tall, ⌘− steps back, and ⌘0
+        // goes back to 100%.
+        let height = heading.frame.height
+        func zoomed(_ scale: Double) -> Bool {
+            wait { abs(heading.frame.height / height - scale) < 0.05 }
+        }
+        app.typeKey("=", modifierFlags: .command)
+        app.typeKey("=", modifierFlags: .command)
+        XCTAssertTrue(zoomed(1.25), "⌘+ twice should zoom the page to 125%. \(heading.frame.height) from \(height)")
+        app.typeKey("-", modifierFlags: .command)
+        XCTAssertTrue(zoomed(1.15), "⌘− should step the page back to 115%. \(heading.frame.height) from \(height)")
+        app.typeKey("0", modifierFlags: .command)
+        XCTAssertTrue(zoomed(1), "⌘0 should put the page back at 100%. \(heading.frame.height) from \(height)")
 
         // Any other failure says why, with Try Again.
         open("https://thrush-e2e.invalid/")

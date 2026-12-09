@@ -145,14 +145,14 @@ import SwiftUI
                     move.cancel()
                     return true
                 }
-                return self.holds(event) || Self.increasesFontSize(event)
+                return self.holds(event) || Self.zoomsIn(event)
             }
             return handled ? nil : event
         }
     }
 
-    /// Takes ⌘= as ⌘+, which shares its key, so the font grows without Shift as in Safari and Terminal.
-    private static func increasesFontSize(_ event: NSEvent) -> Bool {
+    /// Takes ⌘= as ⌘+, which shares its key, so a split zooms in without Shift as in Safari and Terminal.
+    private static func zoomsIn(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
               event.charactersIgnoringModifiers == "=",
               let plus = NSEvent.keyEvent(with: .keyDown, location: event.locationInWindow,

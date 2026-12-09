@@ -14,6 +14,21 @@ import Testing
         #expect(!Page.waits(on: missing, at: URL(string: "http://localhost:5173/")!), "A name that doesn't resolve won't.")
     }
 
+    @Test func aPageZoomsBySafarisLevelsAndStopsAtEachEnd() throws {
+        let split = Split(id: UUID(), content: .page(Page(Page.blank)))
+        let view = try #require(split.page?.view)
+        func steps(_ step: Double, _ count: Int) -> [Int] {
+            (0..<count).map { _ in
+                split.zoom = Page.zoom(split.zoom, steppedBy: step)
+                return Int((view.pageZoom * 100).rounded())
+            }
+        }
+        #expect(steps(-1, 4) == [85, 75, 50, 50], "Zoom Out should step down Safari's levels and stop at 50%.")
+        split.zoom = 0
+        #expect(view.pageZoom == 1, "Actual Size should go back to 100%.")
+        #expect(steps(1, 8) == [115, 125, 150, 175, 200, 250, 300, 300], "Zoom In should stop at 300%.")
+    }
+
     @Test func reloadAfterAFailureTriesTheFailedAddressRatherThanThePageBeforeIt() async throws {
         let before = URL(string: "data:text/html,<title>Before</title>")!
         let page = Page(before)

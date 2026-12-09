@@ -203,14 +203,6 @@ struct WorkspaceCommands: Commands {
         }
     }
 
-    /// The terminal the keyboard is in: the quick terminal's while its sheet shows, or the focused split when it's a
-    /// terminal.
-    private var terminal: Split? {
-        if quickTerminal.isShown { return workspace.quick }
-        guard let split = window?.selectedTab.focused, case .terminal = split.content else { return nil }
-        return split
-    }
-
     /// Finds in the focused page, or in the terminal with the keyboard, whose find bar takes the standard Find menu's
     /// actions through the responder chain.
     private func find(_ action: NSTextFinder.Action) {
@@ -220,16 +212,20 @@ struct WorkspaceCommands: Commands {
         NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: item)
     }
 
-    /// Zooms the focused terminal in or out by `step` points, or back to the Settings size without one.
+    /// Zooms the split the keyboard is in, the quick terminal's while its sheet shows or else the focused split, by
+    /// `step`: a point for a terminal or one of Safari's levels for a page, or back to its own size without one.
     private func zoom(by step: Double?) {
-        guard let terminal else { return }
-        terminal.zoom = step.map { settings.zoom(terminal.zoom, steppedBy: $0) } ?? 0
+        guard let split = quickTerminal.isShown ? workspace.quick : window?.selectedTab.focused else { return }
+        split.zoom = step.map {
+            split.page == nil ? settings.zoom(split.zoom, steppedBy: $0) : Page.zoom(split.zoom, steppedBy: $0)
+        } ?? 0
         workspace.save()
     }
 
     private func canZoom(by step: Double) -> Bool {
-        guard shown.hasTerminal else { return false }
         let zoom = shown.zoom
+        if shown.page != nil { return Page.zoom(zoom, steppedBy: step) != zoom }
+        guard shown.hasTerminal else { return false }
         return settings.size(zoom: settings.zoom(zoom, steppedBy: step)) != settings.size(zoom: zoom)
     }
 
@@ -308,8 +304,9 @@ struct MenuState: Equatable {
     var dividers: Set<SplitTree.Direction> = []
     var isMaximized = false
     var canMaximize = false
-    /// Whether the keyboard is in a terminal, the quick terminal's or the focused split, and that terminal's zoom.
+    /// Whether the keyboard is in a terminal, the quick terminal's or the focused split.
     var hasTerminal = false
+    /// The zoom of the split the keyboard is in.
     var zoom = 0.0
     /// The focused split's page, which the page commands act on while no quick terminal covers it.
     var page: Page?
@@ -324,11 +321,9 @@ struct MenuState: Equatable {
         let isQuickShown = QuickTerminal.shared.isShown
         let tab = workspace.front?.selectedTab
         let focused = tab?.focused
-        let terminal = isQuickShown ? workspace.quick : focused
-        if let terminal, case .terminal = terminal.content {
-            hasTerminal = true
-            zoom = terminal.zoom
-        }
+        let split = isQuickShown ? workspace.quick : focused
+        zoom = split?.zoom ?? 0
+        if let split, case .terminal = split.content { hasTerminal = true }
         guard let window = workspace.front, let tab, let focused else { return }
         hasWindow = true
         hasOtherWindows = workspace.windows.count > 1
