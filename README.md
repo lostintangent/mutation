@@ -28,7 +28,3 @@ Mutation is a beautiful, fast workspace for deep work, with your terminals and t
 Mutation is built on [Thrush](https://github.com/lostintangent/thrush), a terminal library for Swift apps and web apps, and a group of thrushes is called a mutation. Everything Mutation needs from a terminal lands in Thrush, so any Mac, iPhone or web app can have it too.
 
 The name fits a second way. By intermingling terminals and web pages in the same tabs and splits, Mutation is a mutation of the browser, made for developers.
-
-## License
-
-[MIT](LICENSE)
