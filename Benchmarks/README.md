@@ -98,18 +98,16 @@ Typing the line spent 0.8 ms of work at p95. It missed 11 frames, whose work sta
 
 One run at fbc3eee0 with moving a split, on the same Mac with one-minute load averages between 70 and 115, broke none of the design's rules. Moving a split within its column took 8.14 ms of work at worst and across columns 6.29 ms, with no missed frame. Both settled with no overshoot, their canvases never parted by more than a divider's point, and none overlapped, the empty canvas the split left included. A run at a load near 150 took up to 13.2 ms in one frame of the move across columns, so the worst frame still moves with the Mac's load.
 
-### Resizing at 4 and 20 tabs
+### Resizing at 5 and 20 tabs
 
-Two rounds at ecff74af that play only Resize window, six times at 4 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 48 and 375. Beside the live resize a drag makes is the same resize with only the window's frame set, as the run played it before. Times are work in milliseconds per frame.
+Three rounds at 881fb8b that play only Resize window, six times at 5 tabs and six at 20, with three splits showing in the selected tab, on the same Mac with one-minute load averages between 40 and 310. Times are work in milliseconds per frame.
 
-| Tabs | Resize | Frames | Work median | Work p95 | Over 8.3 ms |
-| ---: | --- | ---: | ---: | ---: | ---: |
-| 4 | Live | 1,163 | 7.54 | 8.56 | 10% |
-| 4 | Frame only | 1,162 | 8.70 | 10.1 | 67% |
-| 20 | Live | 1,160 | **9.19** | **10.5** | **95%** |
-| 20 | Frame only | 1,156 | 11.0 | 12.3 | 98% |
+| Tabs | Frames | Work median | Work p95 | Over 8.3 ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 5 | 1,630 | 6.87 | **9.51** | **19%** |
+| 20 | 1,725 | 7.58 | **10.8** | **36%** |
 
-A live resize saves 1.2 to 1.8 ms a frame. At 4 tabs most frames meet the bar. At 20 each frame takes about 1.7 ms more and almost none do. That share grows with the tabs the window holds but doesn't show, in laying out the window, where rebuilding the key view loop visits two views for every tab, and in setting its frame.
+Most frames meet the bar at both counts, and the slowest fifth to third don't. A profile of a resize at 5 tabs puts about half of each frame in SwiftUI updating the window at its new width, and the rest in AppKit laying out and sizing the window, Core Animation's commit and drawing the three terminals. The strip's share is under a millisecond. The 15 more tabs add about 0.7 ms at the median and 1.3 ms at p95, though each hidden tab keeps its size and SwiftUI never aligns it.
 
 ### The quick terminal
 
