@@ -5,8 +5,9 @@ import Thrush
 /// A terminal's size in columns and rows, such as 54 × 32, on glass in the middle of its grid while a divider or the
 /// window's edge is dragged. It's AppKit glass on the window's overlay, for the title card's measured reason: the same
 /// glass drawn in SwiftUI cost the main thread several times as much to show and fade. Its text is a layer, so a new
-/// size changes a layer and asks nothing of AppKit's layout. It fades in over 0.1 s, and out over 0.25 s once the size
-/// has held for 0.6 s. The window keeps a few, and each shows whichever terminal needs it.
+/// size changes a layer and asks nothing of AppKit's layout, and it follows its terminal by its layer too. It fades in
+/// over 0.1 s, and out over 0.25 s once the size has held for 0.6 s. The window keeps a few, and each shows whichever
+/// terminal needs it.
 final class SizeBadge: NSView {
     private static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .medium)
     /// The width of each character, all alike in SF Mono, and the height of a line.
@@ -17,6 +18,8 @@ final class SizeBadge: NSView {
     var split: UUID?
     private let glass = NSGlassEffectView()
     private let text = CATextLayer()
+    /// Where the badge's middle is, in its superview's points.
+    private var middle = CGPoint.zero
     /// Fades the badge out once its size has held, and starts again with each change.
     private var hold: Timer?
 
@@ -86,10 +89,21 @@ final class SizeBadge: NSView {
         isHidden = true
     }
 
-    /// Puts the badge's middle at a point in its superview.
+    /// Puts the badge's middle at a point in its superview. A hidden badge moves its frame there, and a shown one
+    /// moves only its layer, since moving its frame at each step of a drag had AppKit lay out and commit the overlay
+    /// again, at about half a millisecond a frame.
     func center(at point: CGPoint) {
+        middle = point
         let origin = CGPoint(x: (point.x - frame.width / 2).rounded(), y: (point.y - frame.height / 2).rounded())
-        if frame.origin != origin { setFrameOrigin(origin) }
+        if isHidden {
+            if frame.origin != origin { setFrameOrigin(origin) }
+            layer?.transform = CATransform3DIdentity
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.transform = CATransform3DMakeTranslation(origin.x - frame.minX, origin.y - frame.minY, 0)
+        CATransaction.commit()
     }
 
     /// Sizes the badge as a capsule around a number of characters, keeping its middle where it was.
@@ -97,7 +111,6 @@ final class SizeBadge: NSView {
         let width = (Self.advance * CGFloat(characters)).rounded(.up)
         let size = CGSize(width: width + 24, height: Self.lineHeight + 12)
         guard frame.size != size else { return }
-        let middle = CGPoint(x: frame.midX, y: frame.midY)
         setFrameSize(size)
         center(at: middle)
         glass.frame = bounds
