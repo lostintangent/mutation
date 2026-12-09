@@ -281,7 +281,7 @@ The split that takes keys is marked two ways, neither of which dims its neighbor
 
 ### The handle
 
-![A tab of three splits in Dark and Light. In Dark the pointer is on Split Down in the build's handle, a small glass capsule in the split's top trailing corner under the corner's capsule, and the system's tooltip names it. In Light the pointer is at the leading end of the dev server's top edge, and the handle shows in the server's top trailing corner beside its first row.](handle.png)
+![A tab of three splits in Dark and Light, with the dev server focused. In Dark the pointer is on Split Down in the build's handle, a small glass capsule in the split's top trailing corner under the corner's capsule, and the system's tooltip names it. In Light the pointer rests in the server's top trailing corner, just short of its handle, which shows beside its first row.](handle.png)
 
 A terminal's split has a handle in its top trailing corner, a capsule of glass with the split's four buttons, and dragging it [moves the split](#moving). It's hidden at rest and shows when the pointer reaches for it, as the Mac's scroll bars do, so the canvas is one quiet sheet while you type. In a split you're not in, the pointer anywhere on its canvas reaches for it, since that's where you'd look for its buttons. In the focused split, and in a tab of one split, only its top trailing corner does, 160 by 40 pt below the strip, so the handle never covers what you're working on. Every terminal's split has one, in a tab of one split and on a maximized split too. A page has none, since its top corner belongs to the site, and its split's buttons sit with [its controls](#the-web-tab) in the strip.
 
