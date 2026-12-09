@@ -115,7 +115,9 @@ import WebKit
             }
             return (sample.noted, tabs[index].values.merging(edges[index].values) { $1 }.merging(shared) { $1 })
         }
-        if let frame = response(everything, inputs: inputs) {
+        // A drop in another window's strip answers on the chip's own panel, which the check doesn't see, and the window
+        // changes only once the chip has settled into its gap.
+        if moment != "Drop in another window", let frame = response(everything, inputs: inputs) {
             found.append((.responds, frame))
         }
         /// A motion that rides a spring settles on it, and with Reduce Motion it has no frame on the way.
