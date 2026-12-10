@@ -61,10 +61,13 @@ import SwiftUI
             resting = nil
             reaching = nil
             hovered = nil
+            opened = nil
         }
     }
     /// The split whose handle shows because the pointer reaches for it.
     private(set) var hovered: UUID?
+    /// The page whose grip has grown into its handle, until the pointer leaves the handle or the handle goes.
+    private(set) var opened: UUID?
     /// The split the pointer has been reaching for since it came into its reach, whose handle shows once it has
     /// stayed a moment.
     @ObservationIgnored private var reaching: UUID?
@@ -345,8 +348,9 @@ import SwiftUI
     /// and whether the split `isFocused`, or nil elsewhere. The handle shows once the pointer has stayed in the split
     /// 0.1 s, and stays until the pointer leaves it, or in the focused split until the pointer rests off the handle
     /// 0.5 s. It never appears under the pointer, so a pointer on its place gets it only once it rests there 0.15 s,
-    /// and a click meant for the terminal can't land on a button.
-    func pointer(reaching split: UUID?, onHandle: Bool, isFocused: Bool = false) {
+    /// and a click meant for the terminal can't land on a button. A page's handle shows as its grip, which grows into
+    /// the handle once the pointer rests on it 0.15 s and shrinks back once the pointer leaves the handle.
+    func pointer(reaching split: UUID?, onHandle: Bool, isFocused: Bool = false, isGrip: Bool = false) {
         isOnHandle = split != nil && onHandle
         idling?.cancel()
         if split != nil, isFocused, !onHandle {
@@ -356,12 +360,17 @@ import SwiftUI
                 self?.hideHandle(pressing: false)
             }
         }
+        if opened != nil, opened != split || !onHandle { open(nil) }
         guard let split else {
             resting?.cancel()
             reaching = nil
             return show(nil)
         }
-        if hovered == split { return }
+        if hovered == split {
+            resting?.cancel()
+            if isGrip, onHandle, opened != split { rest(Self.handleRest) { $0.open(split) } }
+            return
+        }
         if hovered != nil { show(nil) }
         if onHandle {
             reaching = nil
@@ -387,10 +396,20 @@ import SwiftUI
     }
 
     /// Fades the handle of `split` in over 0.1 s with ease in, so a pointer crossing on its way shows nothing, or the
-    /// shown one out over 0.15 s.
+    /// shown one out over 0.15 s. A page's comes back as its grip.
     private func show(_ split: UUID?) {
         guard hovered != split else { return }
-        withAnimation(split == nil ? .easeOut(duration: 0.15) : .easeIn(duration: 0.1)) { hovered = split }
+        withAnimation(split == nil ? .easeOut(duration: 0.15) : .easeIn(duration: 0.1)) {
+            hovered = split
+            opened = nil
+        }
+    }
+
+    /// Grows the grip of the page `split` into its handle on Glide, or shrinks the grown one back for nil. With Reduce
+    /// Motion one fades into the other.
+    func open(_ split: UUID?) {
+        guard opened != split else { return }
+        withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(Motion.glide)) { opened = split }
     }
 
     private func rest(_ seconds: Double, then act: @escaping @MainActor (SplitsMotion) -> Void) {

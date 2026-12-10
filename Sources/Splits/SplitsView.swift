@@ -152,8 +152,9 @@ package struct SplitsView: View {
                 }) { canvas in
                     if let split = canvas.split {
                         let frame = Self.belowStrip(canvas.frame.value)
-                        let handle = Self.handle(on: canvas.frame.value, of: split, in: tab)
-                        SplitHandle(tab: tab, split: split, controller: controller)
+                        let isGrip = split.page != nil && motion.opened != split.id
+                        let handle = Self.handle(on: canvas.frame.value, of: split, in: tab, isOpen: !isGrip)
+                        SplitHandle(tab: tab, split: split, controller: controller, isGrip: isGrip)
                             .gesture(handling(split))
                             .position(x: handle.midX, y: handle.midY)
                             // The handle rides its canvas, so a new split's divider uncovers it with the split.
@@ -165,6 +166,9 @@ package struct SplitsView: View {
                             .opacity(motion.held == split.id ? 0 : 1)
                             .zIndex(2.5)
                             .transition(.opacity)
+                            // With Reduce Motion a page's grip and its handle are two views, so one fades into the
+                            // other rather than growing.
+                            .id(Motion.reducesMotion && isGrip)
                     }
                 }
                 Slab(motion: motion, tab: tab)
@@ -181,8 +185,9 @@ package struct SplitsView: View {
                     return light([])
                 }
                 let reach = handle(near: point)
+                let isGrip = reach.flatMap { tab.splits[$0.split] }?.page != nil
                 if reach?.isOn == true, motion.hovered == reach?.split {
-                    motion.pointer(reaching: reach?.split, onHandle: true)
+                    motion.pointer(reaching: reach?.split, onHandle: true, isGrip: isGrip)
                     return light([])
                 }
                 let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
@@ -223,7 +228,8 @@ package struct SplitsView: View {
         motion.canvases.lazy.compactMap { canvas -> (split: UUID, isOn: Bool)? in
             guard !canvas.isClosing, let split = canvas.split, !tab.isMaximized || canvas.id == tab.focus,
                   Self.belowStrip(canvas.frame.value).contains(point) else { return nil }
-            return (canvas.id, Self.handle(on: canvas.frame.value, of: split, in: tab).contains(point))
+            let handle = Self.handle(on: canvas.frame.value, of: split, in: tab, isOpen: motion.opened == canvas.id)
+            return (canvas.id, handle.contains(point))
         }.first
     }
 
@@ -341,6 +347,12 @@ package struct SplitsView: View {
             }
             .onEnded { drag in
                 guard Self.travels(drag) else {
+                    if split.page != nil {
+                        // A click on a page's grip grows it, and its buttons wait for a fresh click, so a double
+                        // click on the grip never lands on one.
+                        guard motion.opened == split.id else { return motion.open(split.id) }
+                        guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
+                    }
                     let actions = Split.Action.offered(in: tab)
                     guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                           SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
@@ -409,12 +421,13 @@ package struct SplitsView: View {
 
     /// Where the handle of a split in `tab` is, at the top of its canvas below the strip: a terminal's in the trailing
     /// corner, so at the window's edge it lines up under the corner's capsule, and a page's at the center, since a
-    /// site's own account controls sit in its corner.
-    static func handle(on canvas: CGRect, of split: Split, in tab: Tab) -> CGRect {
+    /// site's own account controls sit in its corner. A page's is its grip until it's open, with the same top.
+    static func handle(on canvas: CGRect, of split: Split, in tab: Tab, isOpen: Bool = false) -> CGRect {
         let frame = belowStrip(canvas)
-        let width = SplitHandle.width(of: Split.Action.offered(in: tab).count)
-        let x = split.page == nil ? frame.maxX - SplitHandle.inset - width : frame.midX - width / 2
-        return CGRect(x: x, y: frame.minY + 5, width: width, height: SplitHandle.height)
+        let size = split.page != nil && !isOpen ? SplitHandle.grip
+            : CGSize(width: SplitHandle.width(of: Split.Action.offered(in: tab).count), height: SplitHandle.height)
+        let x = split.page == nil ? frame.maxX - SplitHandle.inset - size.width : frame.midX - size.width / 2
+        return CGRect(origin: CGPoint(x: x, y: frame.minY + 5), size: size)
     }
 
     /// The part of a canvas or divider below the strip, where it takes the pointer, since it runs on up under the
@@ -503,16 +516,19 @@ struct Notice: View {
 }
 
 /// A split's handle, a capsule of glass at its top with the split's buttons, which a drag moves the split by. Its buttons
-/// act on its own split, and on a terminal Close Split sits at the corner, as a window's close button does.
+/// act on its own split, and on a terminal Close Split sits at the corner, as a window's close button does. A page's
+/// waits as a grip with an ellipsis, out of the way of the site's own navigation, until it grows into the buttons.
 private struct SplitHandle: View {
     let tab: Tab
     let split: Split
     let controller: WindowController
+    let isGrip: Bool
     /// The button under the pointer, which shows a faint circle.
     @State private var hovered: Int?
     @Environment(\.colorScheme) private var scheme
 
     static let height: CGFloat = 28
+    static let grip = CGSize(width: 40, height: 18)
     /// How far inside its split's trailing edge it sits, as the corner's capsule sits inside the window's.
     static let inset: CGFloat = 8
     /// Each button's width, as tall as the handle, and the circle under the pointer.
@@ -537,8 +553,44 @@ private struct SplitHandle: View {
         return min(count - 1, 2 + Int(rest / button))
     }
 
+    /// How the ellipsis and the buttons cross-fade as the grip grows or shrinks.
+    private static let fade = AnyTransition.opacity.animation(.easeInOut(duration: 0.15))
+
     var body: some View {
         let actions = Split.Action.offered(in: tab)
+        let size = isGrip ? Self.grip : CGSize(width: Self.width(of: actions.count), height: Self.height)
+        // Both hang from the top, so the grip grows downward from under the strip.
+        ZStack(alignment: .top) {
+            if isGrip {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.primary.opacity(0.7))
+                    .frame(width: Self.grip.width, height: Self.grip.height)
+                    .accessibilityHidden(true)
+                    .transition(Self.fade)
+            } else {
+                buttons(actions)
+                    .transition(Self.fade)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .clipShape(Capsule())
+        .contentShape(Capsule())
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            guard !isGrip, case .active(let point) = phase else { return hovered = nil }
+            let index = Self.button(at: point, of: actions.count)
+            if index != hovered { hovered = index }
+        }
+        .surface(Capsule())
+        // Glass this small barely blurs, so the terminal's text would read through it, and a material under it
+        // frosts it as the lists under the strip are.
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.14), radius: 6, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Split")
+    }
+
+    private func buttons(_ actions: [Split.Action]) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                 if index == 2 {
@@ -564,19 +616,6 @@ private struct SplitHandle: View {
         }
         .padding(.horizontal, Self.end)
         .frame(width: Self.width(of: actions.count), height: Self.height)
-        .contentShape(Capsule())
-        .onContinuousHover(coordinateSpace: .local) { phase in
-            guard case .active(let point) = phase else { return hovered = nil }
-            let index = Self.button(at: point, of: actions.count)
-            if index != hovered { hovered = index }
-        }
-        .surface(Capsule())
-        // Glass this small barely blurs, so the terminal's text would read through it, and a material under it
-        // frosts it as the lists under the strip are.
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.14), radius: 6, y: 2)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Split")
     }
 }
 
