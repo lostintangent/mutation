@@ -47,17 +47,14 @@ jobs:
               names+=("$(tr '[:upper:]' '[:lower:]' <<< "$name")")
             done
           fi
-          failed=0
-          for name in "${names[@]}"; do
-            if python3 -B scripts/ui-test.py "$name" ${options[@]+"${options[@]}"}; then
-              echo "- $name passed" >> "$GITHUB_STEP_SUMMARY"
-            else
-              failed=1
-              echo "- $name failed" >> "$GITHUB_STEP_SUMMARY"
-              echo "::error title=$name::The $name test failed."
-            fi
-          done
-          exit $failed
+          # The tests, the app and the server build once, and each file runs after the app forgets, as alone.
+          set -o pipefail
+          status=0
+          python3 -B scripts/ui-test.py "${names[@]}" ${options[@]+"${options[@]}"} 2>&1 | tee "$RUNNER_TEMP/ui.log" ||
+            status=$?
+          sed -nE 's/^(.+)Tests (passed|failed)[.:].*$/- \1 \2/p' "$RUNNER_TEMP/ui.log" >> "$GITHUB_STEP_SUMMARY"
+          sed -nE 's/^(.+)Tests failed: (.*)$/::error title=\1::\2/p' "$RUNNER_TEMP/ui.log"
+          exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

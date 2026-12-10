@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run one of Mutation's UI tests, driving this Mac's pointer and keyboard. A test is named for its file in
-Tests/UITests, so WorkspaceTests.swift is `workspace`. It drives a copy of the app against a thrush-server and a local
-page of its own, on the Mac a person has, with Reduce Transparency and Reduce Motion off, or either on with
---reduce-transparency or --reduce-motion, and with --appearance in Dark or Light, and this Mac goes back after. Its
-captures and logs land in .build/ui/TEST."""
+"""Run Mutation's UI tests, driving this Mac's pointer and keyboard. A test is named for its file in Tests/UITests, so
+WorkspaceTests.swift is `workspace`, and `all` names every one. Each drives a copy of the app against a thrush-server
+and a local page of its own, on the Mac a person has, with Reduce Transparency and Reduce Motion off, or either on with
+--reduce-transparency or --reduce-motion, and with --appearance in Dark or Light, and this Mac goes back after. The
+tests, the app and the server build once for every test named. Each test's captures and logs land in .build/ui/TEST."""
 import argparse
 from contextlib import ExitStack, contextmanager
 import functools
@@ -25,6 +25,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = {source.stem.removesuffix("Tests").lower(): source
          for source in sorted((ROOT / "Tests/UITests").glob("*Tests.swift"))}
+# The UI-test bundle every test builds into.
+BUNDLE = "UITests"
 # The bundle ID of the tests' copy of the app, which keeps its windows, settings and pages apart.
 E2E_APP = "dev.thrush.mutation.e2e"
 ENTITLEMENTS = ROOT / "Bundle/Mutation.entitlements"
@@ -92,15 +94,15 @@ class LoopbackServer(http.server.ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def build_test_runner(work, out, source):
-    """Builds a UI-test bundle of one XCTest source, named for it, and returns its test plan. Support.swift holds what
-    the tests share, and builds with each of them."""
-    # XCUITest needs a UI-test bundle, which only an Xcode project builds, so a disposable one holds the source.
-    name = source.stem
+def build_test_runner(work, out, tests):
+    """Builds one UI-test bundle of the tests' XCTest sources, named UITests, and returns its test plan. Support.swift
+    holds what the tests share, and builds with them."""
+    # XCUITest needs a UI-test bundle, which only an Xcode project builds, so a disposable one holds the sources.
+    name = BUNDLE
     project = work / (name + ".xcodeproj")
     shared = project / "xcshareddata/xcschemes"
     shared.mkdir(parents=True)
-    sources = [source, source.parent / "Support.swift"]
+    sources = [*tests, ROOT / "Tests/UITests/Support.swift"]
     for file in sources:
         (work / file.name).symlink_to(file)
     objects = {}
@@ -156,10 +158,11 @@ def build_test_runner(work, out, source):
     return next((derived / "Build/Products").glob("*.xctestrun"))
 
 
-def configure(plan, **environment):
-    """Sets environment variables for the plan's one test target, and keeps XCTest's recording of the screen through
-    the test when it passes, as it does when it fails, since the recording is how the app's motion is judged."""
-    settings = plistlib.loads(plan.read_bytes())
+def configure(plan, built, **environment):
+    """Sets environment variables for the plan's one test target, starting from the plan as it was `built`, and keeps
+    XCTest's recording of the screen through the test when it passes, as it does when it fails, since the recording is
+    how the app's motion is judged."""
+    settings = plistlib.loads(built)
     target, = (value for key, value in settings.items() if not key.startswith("__"))
     target["EnvironmentVariables"].update(environment)
     target["SystemAttachmentLifetime"] = "keepAlways"
@@ -438,73 +441,98 @@ def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
             system_events(f'set picture of every desktop to "{BLACK}"')
 
 
+def run(name, source, out, work, plan, built, app, server_executable, args):
+    """Runs one file's tests, each on its own after the app forgets, against a copy of the app, a server, a page and,
+    for the update test, a feed of its own, so it starts as it would alone."""
+    # A copy under its own bundle ID keeps its own windows, defaults and saved state. Without the login item, and
+    # with a server of its own, it never touches the app's server or shells, or the Mutation someone uses.
+    bundle = work / "Mutation.app"
+    shutil.copytree(app, bundle, symlinks=True)
+    shutil.rmtree(bundle / "Contents/Library/LaunchAgents", ignore_errors=True)
+    subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", E2E_APP,
+                    bundle / "Contents/Info.plist"], check=True)
+    updates = name == "update"
+    with ExitStack() as stack:
+        signing = stack.enter_context(throwaway_identity(work)) if updates else ["--sign", "-"]
+        subprocess.run(["codesign", "--force", *signing, "--options", "runtime", "--entitlements",
+                        ENTITLEMENTS, bundle], check=True, capture_output=True)
+        server = stack.enter_context(thrush_server(server_executable, work / "data", out / "server.log"))
+        address = stack.enter_context(page())
+        update, defaults = stack.enter_context(feed(bundle, work, signing)) if updates else ({}, {})
+        configure(plan, built, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
+        failures = []
+        with persons_mac(args.appearance, args.reduce_transparency, args.reduce_motion):
+            # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
+            # test before it left open.
+            for test in re.findall(r"^    func (test\w+)\(", source.read_text(), re.M):
+                forget_e2e_app(**defaults)
+                (work / test).mkdir()
+                result = work / test / "result.xcresult"
+                try:
+                    run_logged(["xcodebuild", "test-without-building", "-xctestrun", plan,
+                                "-destination", "platform=macOS", "-parallel-testing-enabled", "NO",
+                                "-only-testing", f"{BUNDLE}/{source.stem}/{test}",
+                                "-resultBundlePath", result], out / (name + ".log"), 900, append=True)
+                except RuntimeError as failure:
+                    failures.append(failure)
+                finally:
+                    if result.exists():
+                        export_attachments(result, out, work / test)
+        if failures:
+            raise failures[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("test", nargs="?", help="Leave it out with --build-only to compile every UI test.")
-    parser.add_argument("--build-only", action="store_true", help="Compile the test without driving the app.")
-    parser.add_argument("--appearance", choices=("dark", "light"), help="Put this Mac in Dark or Light for the test.")
+    parser.add_argument("tests", nargs="*", metavar="test",
+                        help="The tests to run, or all. Leave them out with --build-only to compile every UI test.")
+    parser.add_argument("--build-only", action="store_true", help="Compile the tests without driving the app.")
+    parser.add_argument("--appearance", choices=("dark", "light"), help="Put this Mac in Dark or Light for the tests.")
     parser.add_argument("--reduce-transparency", action="store_true",
-                        help="Keep Reduce Transparency on for the test, as some people do.")
+                        help="Keep Reduce Transparency on for the tests, as some people do.")
     parser.add_argument("--reduce-motion", action="store_true",
-                        help="Keep Reduce Motion on for the test, as some people do.")
+                        help="Keep Reduce Motion on for the tests, as some people do.")
     args = parser.parse_args()
-    if args.test not in TESTS and not (args.test is None and args.build_only):
-        parser.error(f"Choose one of {', '.join(TESTS)}.")
+    names = list(TESTS) if args.tests == ["all"] else args.tests
+    if any(name not in TESTS for name in names) or not (names or args.build_only):
+        parser.error(f"Choose all or any of {', '.join(TESTS)}.")
     os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
-    out = ROOT / ".build/ui" / (args.test or "all")
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
-    report_failures(out)
-    if args.test is None:
-        # CI compiles every UI test on each push, since only a dispatched run drives one.
-        for source in TESTS.values():
-            with tempfile.TemporaryDirectory(prefix="mutation-ui-test-") as directory:
-                (out / source.stem).mkdir()
-                build_test_runner(Path(directory), out / source.stem, source)
-        return
+    ui = ROOT / ".build/ui"
+    # What the tests share, the bundle's build log and what the app was built from, lands beside each test's folder.
+    shared = ui / ("all" if not names else "")
+    outs = {name: ui / name for name in names}
+    for folder in [*outs.values(), *([shared] if not names else [])]:
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+    for log in ("runner-build.log", "server-build.log", "source.json"):
+        (shared / log).unlink(missing_ok=True)
+    report_failures(ui)
     with tempfile.TemporaryDirectory(prefix="mutation-ui-test-") as directory:
         work = Path(directory)
-        source = TESTS[args.test]
-        plan = build_test_runner(work, out, source)
+        # CI compiles every UI test on each push, since only a dispatched run drives one.
+        plan = build_test_runner(work, shared, [TESTS[name] for name in names] or list(TESTS.values()))
         if args.build_only:
             return
-        # A copy under its own bundle ID keeps its own windows, defaults and saved state. Without the login item, and
-        # with a server of its own, it never touches the app's server or shells, or the Mutation someone uses.
-        bundle = work / "Mutation.app"
-        shutil.copytree(build_app(out), bundle, symlinks=True)
-        shutil.rmtree(bundle / "Contents/Library/LaunchAgents", ignore_errors=True)
-        subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", E2E_APP,
-                        bundle / "Contents/Info.plist"], check=True)
-        updates = args.test == "update"
-        with ExitStack() as stack:
-            signing = stack.enter_context(throwaway_identity(work)) if updates else ["--sign", "-"]
-            subprocess.run(["codesign", "--force", *signing, "--options", "runtime", "--entitlements",
-                            ENTITLEMENTS, bundle], check=True, capture_output=True)
-            server = stack.enter_context(thrush_server(build_server(out), work / "data", out / "server.log"))
-            address = stack.enter_context(page())
-            update, defaults = stack.enter_context(feed(bundle, work, signing)) if updates else ({}, {})
-            configure(plan, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
-            failures = []
-            with persons_mac(args.appearance, args.reduce_transparency, args.reduce_motion):
-                # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
-                # test before it left open.
-                for test in re.findall(r"^    func (test\w+)\(", source.read_text(), re.M):
-                    forget_e2e_app(**defaults)
-                    (work / test).mkdir()
-                    result = work / test / "result.xcresult"
-                    try:
-                        run_logged(["xcodebuild", "test-without-building", "-xctestrun", plan,
-                                    "-destination", "platform=macOS", "-parallel-testing-enabled", "NO",
-                                    "-only-testing", f"{source.stem}/{source.stem}/{test}",
-                                    "-resultBundlePath", result], out / (args.test + ".log"), 900, append=True)
-                    except RuntimeError as failure:
-                        failures.append(failure)
-                    finally:
-                        if result.exists():
-                            export_attachments(result, out, work / test)
-            if failures:
-                raise failures[0]
-    print(f"{source.stem} passed.")
+        built = plan.read_bytes()
+        app, server_executable = build_app(shared), build_server(shared)
+        failed = 0
+        for name in names:
+            (work / name).mkdir()
+            try:
+                run(name, TESTS[name], outs[name], work / name, plan, built, app, server_executable, args)
+            except Exception as failure:
+                failed += 1
+                first = next(iter(str(failure).splitlines()), "")
+                print(f"{TESTS[name].stem} failed: {type(failure).__name__}: {first}\nCaptures and logs: {outs[name]}",
+                      flush=True)
+            else:
+                print(f"{TESTS[name].stem} passed.", flush=True)
+            finally:
+                # Each file's copy of the app goes with it, as it did when each file ran alone, so Launch Services never
+                # opens an earlier file's copy, which shares the bundle ID, for a later file.
+                shutil.rmtree(work / name, ignore_errors=True)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

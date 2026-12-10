@@ -50,7 +50,7 @@ Then run what covers your change.
 
 | When you change | Run |
 | --- | --- |
-| A workflow the UI tests cover | `scripts/ui-test.py NAME`, named for its file in `Tests/UITests`, such as `workspace` for `WorkspaceTests.swift` |
+| A workflow the UI tests cover | `scripts/ui-test.py NAME…`, named for its file in `Tests/UITests`, such as `workspace` for `WorkspaceTests.swift`. Name several, or `all`, and they build once |
 | A motion, the launch, idle or memory | `scripts/bench.sh`, as [Measuring Mutation](Benchmarks/README.md) describes |
 | Thrush and the app together | `swift package edit thrush --path ../thrush`, then the checks above, and `swift package unedit thrush` once Thrush's change is on its main branch |
 
