@@ -209,7 +209,7 @@ struct SplitsMotionTests {
 
 /// A split's handle shows once the pointer has stayed in the split, goes from the focused split once the pointer rests
 /// there, and never appears under the pointer, so a click meant for the terminal can't land on one of its buttons. Its
-/// grip grows into its buttons only while the pointer rests on it.
+/// grip grows into its buttons only while the pointer is on it.
 @MainActor struct SplitHandleTests {
     /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
     @Test func aLandedSlabGoesOnceItHasFaded() async throws {
@@ -281,16 +281,12 @@ struct SplitsMotionTests {
         #expect(motion.hovered == split, "A pointer resting on the handle should keep it.")
     }
 
-    @Test func theGripGrowsOnceThePointerRestsOnItAndShrinksAsItLeaves() async throws {
+    @Test func theGripGrowsAsThePointerReachesItAndShrinksAsItLeaves() async throws {
         let motion = SplitsMotion(), split = UUID()
         motion.pointer(reaching: split, onHandle: false)
         #expect(await settles { motion.hovered == split }, "The grip should show as the pointer moves in the split.")
         motion.pointer(reaching: split, onHandle: true)
-        motion.pointer(reaching: split, onHandle: false)
-        try await Task.sleep(for: .seconds(SplitsMotion.handleRest * 2))
-        #expect(motion.opened == nil, "A pointer crossing the grip shouldn't grow it.")
-        motion.pointer(reaching: split, onHandle: true)
-        #expect(await settles { motion.opened == split }, "A pointer that rests on the grip should grow it.")
+        #expect(motion.opened == split, "The pointer reaching the grip should grow it at once.")
         motion.pointer(reaching: split, onHandle: false)
         #expect(motion.opened == nil, "Leaving the handle should shrink it back into the grip at once.")
         #expect(motion.hovered == split, "The grip should stay while the pointer is in the split.")

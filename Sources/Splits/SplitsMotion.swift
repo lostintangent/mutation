@@ -349,7 +349,7 @@ import SwiftUI
     /// 0.1 s, and stays until the pointer leaves it, or in the focused split until the pointer rests off the handle
     /// 0.5 s. It never appears under the pointer, so a pointer on its place gets it only once it rests there 0.15 s,
     /// and a click meant for the terminal can't land on a button. The handle shows as its grip, which grows into the
-    /// buttons once the pointer rests on it 0.15 s and shrinks back once the pointer leaves the handle.
+    /// buttons as soon as the pointer reaches it and shrinks back as soon as the pointer leaves the handle.
     func pointer(reaching split: UUID?, onHandle: Bool, isFocused: Bool = false) {
         isOnHandle = split != nil && onHandle
         idling?.cancel()
@@ -368,7 +368,7 @@ import SwiftUI
         }
         if hovered == split {
             resting?.cancel()
-            if onHandle, opened != split { rest(Self.handleRest) { $0.open(split) } }
+            if onHandle { open(split) }
             return
         }
         if hovered != nil { show(nil) }
