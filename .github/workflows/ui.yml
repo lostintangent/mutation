@@ -15,9 +15,10 @@ on:
 permissions:
   contents: read
 
-# A dispatch of the same tests on the same branch replaces the one before it, so a stale run doesn't hold a runner.
+# A newer dispatch on a branch replaces the one before it, so a stale run doesn't hold a runner, since it can name every
+# test it needs. On main, which everyone shares, only a dispatch of the same tests does.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.tests }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', inputs.tests) || '' }}
   cancel-in-progress: true
 
 jobs:
