@@ -457,12 +457,15 @@ private struct LocationField: View {
         Workspace.shared.open(location, in: window, inSplit: inSplit, inPlace: window.isEditingAddress)
     }
 
-    /// Closes the field on Esc, and with it a new web tab that never opened anything.
+    /// Closes the field on Esc, and with it a new web tab or web split that never opened anything.
     private func cancel() {
         let tab = window.selectedTab
         close()
-        if tab.orderedSplits.count == 1, case .page(let page) = tab.focused.content, page.address == Page.blank {
+        guard case .page(let page) = tab.focused.content, page.address == Page.blank else { return }
+        if tab.orderedSplits.count == 1 {
             Workspace.shared.close(tab, in: window)
+        } else {
+            Workspace.shared.close(ended: tab.focused, in: window)
         }
     }
 

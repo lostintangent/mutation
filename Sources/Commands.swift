@@ -53,6 +53,10 @@ struct WorkspaceCommands: Commands {
             Button("Split Down", symbol: Symbol.splitDown) { split(.vertical) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
+            Button("Split Right (Web)", symbol: Symbol.page) { splitPage(.horizontal) }
+                .disabled(!shown.hasWindow)
+            Button("Split Down (Web)", symbol: Symbol.page) { splitPage(.vertical) }
+                .disabled(!shown.hasWindow)
         }
         CommandGroup(replacing: .saveItem) {
             // The menu can't watch which window is in front, so Close is always on.
@@ -248,6 +252,11 @@ struct WorkspaceCommands: Commands {
     private func split(_ axis: SplitTree.Axis) {
         guard let window else { return }
         workspace.split(window, on: axis)
+    }
+
+    private func splitPage(_ axis: SplitTree.Axis) {
+        guard let window else { return }
+        workspace.newPage(in: window, splitting: axis)
     }
 
     /// Fills the tab with its focused split, whose dividers travel to the tab's edges over the others, or brings them

@@ -95,7 +95,7 @@ struct NewTabList: View {
         controller.closeNewTabList(refocus: true)
         switch row {
         case .terminal: workspace.newTab(in: window)
-        case .page: workspace.newPage(in: window)
+        case .page: workspace.newPage(in: window, splitting: inSplit ? .horizontal : nil)
         case .location(let url):
             guard let location = (workspace.favorites + workspace.lastOpened).first(where: { $0.url == url }) else { return }
             workspace.open(location, in: window, inSplit: inSplit)

@@ -188,6 +188,20 @@ import Testing
         #expect(window.isLocating && window.isEditingAddress)
     }
 
+    /// Split Right (Web) puts the blank page beside the focused split, with the field open on it.
+    @Test func aWebSplitOpensTheFieldOnABlankPageBesideTheFocusedSplit() throws {
+        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
+                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let terminal = workspace.terminal()
+        let window = Window(tabs: [Tab(terminal)])
+        workspace.newPage(in: window, splitting: .horizontal)
+        let tab = window.selectedTab
+        #expect(window.tabs.count == 1 && tab.splits.count == 2)
+        #expect(tab.orderedSplits.map(\.id).first == terminal.id && tab.focus != terminal.id)
+        #expect(tab.focused.page?.address == Page.blank)
+        #expect(window.isLocating && window.isEditingAddress)
+    }
+
     /// A recent's xmark forgets it, and the next recent comes in at the foot of the five opened last.
     @Test func forgettingARecentBringsTheNextOneInAndKeepsTheFavorites() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")

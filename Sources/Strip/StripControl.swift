@@ -241,6 +241,14 @@ struct StripControl: NSViewRepresentable {
                 model.selection = tab.id
                 workspace.split(model, on: .vertical)
             })
+            menu.addItem(Item("Split Right (Web)", Symbol.page) {
+                model.selection = tab.id
+                workspace.newPage(in: model, splitting: .horizontal)
+            })
+            menu.addItem(Item("Split Down (Web)", Symbol.page) {
+                model.selection = tab.id
+                workspace.newPage(in: model, splitting: .vertical)
+            })
             menu.addItem(.separator())
             // A pinned tab shows no title to rename.
             if !tab.isPinned {

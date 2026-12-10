@@ -541,10 +541,16 @@ import Thrush
         save()
     }
 
-    /// Opens a blank page at the end of the strip with the field open on it, as Safari's New Tab does, so what's typed
-    /// loads in its place.
-    package func newPage(in window: Window) {
-        window.insert(Tab(Split(id: UUID(), content: .page(Page(Page.blank)))), at: window.tabs.count)
+    /// Opens a blank page at the end of the strip, or beside the focused split on `axis`, with the field open on it, as
+    /// Safari's New Tab does, so what's typed loads in its place.
+    package func newPage(in window: Window, splitting axis: SplitTree.Axis? = nil) {
+        let split = Split(id: UUID(), content: .page(Page(Page.blank)))
+        if let axis {
+            let tab = window.selectedTab
+            tab.insert(split, beside: tab.focus, on: axis)
+        } else {
+            window.insert(Tab(split), at: window.tabs.count)
+        }
         (window.isLocating, window.isEditingAddress) = (true, true)
         save()
     }
