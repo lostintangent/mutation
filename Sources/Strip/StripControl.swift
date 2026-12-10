@@ -302,7 +302,6 @@ struct StripControl: NSViewRepresentable {
             }
             others.isEnabled = !closing.isEmpty
             menu.addItem(others)
-            menu.autoenablesItems = false
             return menu
         }
 
