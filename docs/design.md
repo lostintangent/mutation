@@ -157,7 +157,7 @@ A page that mutes itself, as a video that plays on its own does, isn't playing s
 
 A divider follows Move Tab to New Window, Split Down (Web) or Split Down (Terminal), and the favorite.
 
-![A tab's menu in Dark and Light, with its ten items in five groups and a chevron beside Tab Color. It shows no symbol and no shortcut.](menus.png)
+![A tab's menu in Dark and Light, with its thirteen items in four groups: New Tab After and Move Tab to New Window, the four splits, the tab's own settings with a chevron beside Tab Color, then Close Tab and Close Other Tabs. It shows no symbol and no shortcut.](menus.png)
 
 ### Room in the row
 
