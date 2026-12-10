@@ -190,10 +190,11 @@ def export_attachments(result, out, work):
                 shutil.copyfile(path, out / (match[1] + ".png"))
 
 
-def build_app(out):
-    """Packages the app, and saves what it was built from."""
-    subprocess.run([ROOT / "scripts/build.sh", "app"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    bundle = ROOT / ".build/app/Mutation.app"
+def build_app(out, bundle=None):
+    """Packages the app, unless it's given one already packaged, and saves what it was built from."""
+    if bundle is None:
+        subprocess.run([ROOT / "scripts/build.sh", "app"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        bundle = ROOT / ".build/app/Mutation.app"
     info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
     (out / "source.json").write_text(json.dumps(dict(
         commit=info["MutationGitCommit"], dirty=info["MutationWorktreeDirty"], toolchain=info["MutationToolchain"],
@@ -487,6 +488,8 @@ def main():
     parser.add_argument("tests", nargs="*", metavar="test",
                         help="The tests to run, or all. Leave them out with --build-only to compile every UI test.")
     parser.add_argument("--build-only", action="store_true", help="Compile the tests without driving the app.")
+    parser.add_argument("--app", type=Path, help="Drive this packaged app rather than building one, as the UI tests "
+                        "workflow drives CI's.")
     parser.add_argument("--appearance", choices=("dark", "light"), help="Put this Mac in Dark or Light for the tests.")
     parser.add_argument("--reduce-transparency", action="store_true",
                         help="Keep Reduce Transparency on for the tests, as some people do.")
@@ -514,7 +517,7 @@ def main():
         if args.build_only:
             return
         built = plan.read_bytes()
-        app, server_executable = build_app(shared), build_server(shared)
+        app, server_executable = build_app(shared, args.app and args.app.resolve()), build_server(shared)
         failed = 0
         for name in names:
             (work / name).mkdir()

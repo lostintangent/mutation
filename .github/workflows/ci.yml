@@ -65,6 +65,20 @@ jobs:
           scripts/build.sh app
           scripts/build.sh benchmark
           python3 -B scripts/ui-test.py --build-only
+      # The UI tests on main drive this app, and a release signs and ships it, with the Thrush it resolved.
+      - name: Keep the app for the UI tests and a release
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir "$RUNNER_TEMP/app"
+          ditto -c -k --keepParent .build/app/Mutation.app "$RUNNER_TEMP/app/Mutation.zip"
+          cp Package.resolved "$RUNNER_TEMP/app/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: mutation-app
+          path: ${{ runner.temp }}/app/
+          if-no-files-found: error
+          overwrite: true
       - name: Note the files' times for the next run
         if: github.event_name == 'push' && steps.build.outputs.cache-hit != 'true'
         run: scripts/build-times.py record

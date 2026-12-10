@@ -1,4 +1,6 @@
 name: UI tests
+# A release looks for a run of all the tests, titled "UI tests all", at its commit.
+run-name: UI tests ${{ inputs.tests }}
 
 # Drives the UI tests on hosted Macs, each named for its file in Tests/UITests. Named tests run one after another on one
 # Mac, and all of them split across three. Each passes or fails on its own line of the summary, and the captures,
@@ -14,6 +16,7 @@ on:
         default: all
 
 permissions:
+  actions: read
   contents: read
 
 # A newer dispatch on a branch replaces the one before it, so a stale run doesn't hold a runner, since it can name every
@@ -29,11 +32,30 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       macs: ${{ steps.plan.outputs.macs }}
+      app: ${{ steps.app.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: Tests/UITests
+          sparse-checkout: |
+            Tests/UITests
+            scripts
+      # On main, the tests drive the app CI built at this commit, the one a release ships, so they wait for CI to pass.
+      # A branch's tests drive an app they build.
+      - name: Find the app CI built
+        id: app
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 40); do
+            status=0
+            run=$(scripts/passed-run.sh ci.yml "$GITHUB_SHA") || status=$?
+            [[ $status == 75 ]] || break
+            sleep 30
+          done
+          [[ $status == 0 ]] || exit 1
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - id: plan
         env:
           TESTS: ${{ inputs.tests }}
@@ -93,13 +115,25 @@ jobs:
           restore-keys: test-${{ steps.xcode.outputs.build }}-
       - name: Give unchanged files their earlier times
         run: scripts/build-times.py restore
+      # Its Package.resolved pins the Thrush the app was built with, which thrush-server builds from too.
+      - name: Take the app CI built
+        if: needs.plan.outputs.app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.plan.outputs.app }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name mutation-app --dir "$RUNNER_TEMP/ci"
+          mkdir -p .build/ci
+          ditto -x -k "$RUNNER_TEMP/ci/Mutation.zip" .build/ci
+          cp "$RUNNER_TEMP/ci/Package.resolved" Package.resolved
+          echo "APP=$PWD/.build/ci/Mutation.app" >> "$GITHUB_ENV"
       - name: Run the tests
         run: |
           read -ra words <<< "$TESTS"
           # The tests, the app and the server build once, and each file runs after the app forgets, as alone.
           set -o pipefail
           status=0
-          python3 -B scripts/ui-test.py "${words[@]}" 2>&1 | tee "$RUNNER_TEMP/ui.log" || status=$?
+          python3 -B scripts/ui-test.py "${words[@]}" ${APP:+--app "$APP"} 2>&1 | tee "$RUNNER_TEMP/ui.log" || status=$?
           sed -nE 's/^(.+)Tests (passed|failed)[.:].*$/- \1 \2/p' "$RUNNER_TEMP/ui.log" >> "$GITHUB_STEP_SUMMARY"
           sed -nE 's/^(.+)Tests failed: (.*)$/::error title=\1::\2/p' "$RUNNER_TEMP/ui.log"
           exit $status

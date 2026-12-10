@@ -1,14 +1,22 @@
 name: Release
 
-# Builds Mutation, signs it with the Developer ID in the repository's secrets, and notarizes and staples it. It keeps
-# the app with the run as Mutation.zip, which the app updates itself from, and Mutation.dmg, which people install
-# from, and a published release gets both. With no Developer ID it signs ad hoc as a dry run, and a release gets no app.
+# Ships the app CI built at the release's commit, the one the full UI suite drove there, and builds nothing. It gives the
+# app the release's version, signs it with the Developer ID in the repository's secrets, and notarizes and staples it.
+# It keeps the app with the run as Mutation.zip, which the app updates itself from, and Mutation.dmg, which people
+# install from, and a published release gets both. Without a passing CI run and UI suite at the commit it fails,
+# naming which. With no Developer ID it signs ad hoc as a dry run, and a release gets no app.
 on:
   release:
     types: [published]
+  # Naming a draft release takes the same path a published one does and attaches the app to it, which proves a change.
   workflow_dispatch:
+    inputs:
+      release:
+        description: A draft release's tag, to sign, notarize and attach the app as a release would
+        type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -19,14 +27,35 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       APP: .build/app/Mutation.app
-      # A release's app is its version. Any other run's takes the version build.sh finds.
-      MUTATION_VERSION: ${{ github.event.release.tag_name }}
+      # A release's app is its version. Any other run's keeps the one CI's build gave it.
+      MUTATION_VERSION: ${{ github.event.release.tag_name || inputs.release }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      # The whole history, so a build that isn't a release takes the version of the latest release it holds.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+      # The commits after either run may change only Markdown and images.
+      - name: Find the runs that passed at the release's commit
+        id: passed
+        run: |
+          failed=0
+          ci=$(scripts/passed-run.sh ci.yml "$GITHUB_SHA") || failed=1
+          scripts/passed-run.sh ui.yml "$GITHUB_SHA" --title "UI tests all" > /dev/null || failed=1
+          echo "ci=$ci" >> "$GITHUB_OUTPUT"
+          exit $failed
+      - name: Take the app CI built and the UI tests drove
+        env:
+          RUN: ${{ steps.passed.outputs.ci }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name mutation-app --dir "$RUNNER_TEMP/ci"
+          mkdir -p "$(dirname "$APP")"
+          ditto -x -k "$RUNNER_TEMP/ci/Mutation.zip" "$(dirname "$APP")"
+          built=$(plutil -extract MutationGitCommit raw "$APP/Contents/Info.plist")
+          ran=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json headSha -q .headSha)
+          if [[ "$built" != "$ran" ]]; then echo "::error::CI run $RUN holds an app built from $built, not $ran."; exit 1; fi
+          thrush=$(jq -r '.pins[] | select(.identity == "thrush") | "\(.state.revision) from \(.state.branch // .state.version)"' \
+            "$RUNNER_TEMP/ci/Package.resolved")
+          echo "::notice title=What ships::Mutation ${built:0:8}, built in CI run $RUN with Thrush $thrush"
       # codesign reads the identity from a keychain, and one of the job's own asks for no password. An exported identity
       # leaves out the certificates that issued it, so the keychain takes Apple's from apple.com.
       - name: Add the Developer ID to a keychain
@@ -59,12 +88,30 @@ jobs:
           echo "identity=$(awk '{ print $2 }' <<< "$found")" >> "$GITHUB_OUTPUT"
           # The identity's name ends with its team, as in "Developer ID Application: Name (TEAMID)".
           echo "team=$(sed -E 's/.*\(([^()]*)\)"$/\1/' <<< "$found")" >> "$GITHUB_OUTPUT"
-      - name: Build the app and sign it under the hardened runtime
+      # CI signed the app ad hoc as build.sh does. It's signed again inside out, so any code nested in it has the
+      # identity and the hardened runtime before what holds it, deepest first, and the app with its entitlements last.
+      - name: Give the app the release's version and sign it under the hardened runtime
         env:
           CODESIGN_IDENTITY: ${{ steps.identity.outputs.identity }}
         run: |
-          scripts/build.sh app
+          info="$APP/Contents/Info.plist"
+          if [[ -n "$MUTATION_VERSION" ]]; then
+            plutil -replace CFBundleShortVersionString -string "${MUTATION_VERSION#v}" "$info"
+            plutil -replace CFBundleVersion -string "${MUTATION_VERSION#v}" "$info"
+          fi
+          main="$APP/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$info")"
+          nested=()
+          while IFS= read -r file; do nested+=("$file"); done < <(
+            find "$APP/Contents" -type f ! -path "$main" -exec sh -c 'file -b "$1" | grep -q Mach-O && echo "$1"' _ {} \; |
+              awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2-)
+          for file in ${nested[@]+"${nested[@]}"}; do
+            codesign --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp "$file"
+          done
+          codesign --force --sign "$CODESIGN_IDENTITY" --options runtime --timestamp \
+            --entitlements Bundle/Mutation.entitlements "$APP"
+          codesign --verify --strict --deep "$APP"
           codesign --display --verbose --entitlements - "$APP"
+          echo "Mutation $(plutil -extract CFBundleShortVersionString raw "$info") with ${#nested[@]} nested executables"
       # The app is notarized and stapled first, so the zip and the disk image both hold its ticket and open on a Mac
       # without a connection. The disk image is notarized too, for the person who opens it. The notary service takes the
       # developer's Apple ID with an app-specific password, and the identity's team.
@@ -121,7 +168,7 @@ jobs:
       signed: ${{ steps.identity.outputs.identity != '-' }}
 
   release:
-    if: github.event_name == 'release' && needs.app.outputs.signed == 'true'
+    if: (github.event_name == 'release' || inputs.release) && needs.app.outputs.signed == 'true'
     needs: app
     runs-on: ubuntu-latest
     permissions:
@@ -133,5 +180,5 @@ jobs:
       - name: Attach the app to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.release }}
         run: gh release upload "$TAG" Mutation.zip Mutation.dmg --repo "$GITHUB_REPOSITORY"
