@@ -77,12 +77,20 @@ jobs:
         run: |
           credentials=(--apple-id "$APPLE_ID" --team-id "$TEAM" --password "$APP_PASSWORD")
           # Notarizes the first file and staples its ticket to the second, unless this is a dry run.
+          # A submission that comes back with no id never reached Apple, as when the upload times out, so it's sent
+          # again, three times at most. One with an id that isn't accepted fails at once.
           notarize() {
             [[ "$IDENTITY" != - ]] || return 0
-            result=$(xcrun notarytool submit "$1" "${credentials[@]}" --wait --timeout 30m --output-format json) || true
-            echo "$result"
-            if [[ "$(jq -r .status <<< "$result")" != Accepted ]]; then
-              xcrun notarytool log "$(jq -r .id <<< "$result")" "${credentials[@]}" || true
+            for attempt in 1 2 3; do
+              result=$(xcrun notarytool submit "$1" "${credentials[@]}" --wait --timeout 30m --output-format json) || true
+              echo "$result"
+              id=$(jq -r '.id // empty' <<< "$result" 2>/dev/null) || id=
+              [[ -z "$id" && $attempt -lt 3 ]] || break
+              echo "::warning title=Notarization::Apple didn't answer submission $attempt of $1, so it goes again."
+              sleep 30
+            done
+            if [[ "$(jq -r .status <<< "$result" 2>/dev/null)" != Accepted ]]; then
+              [[ -z "$id" ]] || xcrun notarytool log "$id" "${credentials[@]}" || true
               exit 1
             fi
             xcrun stapler staple "$2"
