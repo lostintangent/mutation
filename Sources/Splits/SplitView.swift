@@ -79,16 +79,6 @@ extension Split {
             }
         }
 
-        /// The menu bar's key for the action on the focused split.
-        var key: (equivalent: String, modifiers: NSEvent.ModifierFlags) {
-            switch self {
-            case .splitRight: ("d", .command)
-            case .splitDown: ("d", [.command, .shift])
-            case .maximize: ("\r", [.command, .shift])
-            case .close: ("w", .command)
-            }
-        }
-
         /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, or the other
         /// kind's for `otherKind`, and splitting a maximized split restores the tab and splits it in one motion.
         @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController, otherKind: Bool = false) {
@@ -136,7 +126,6 @@ extension SplitView {
             let item = StripControl.Item(action.title(in: tab), action.symbol(in: tab)) {
                 action.perform(on: split, in: tab, controller: controller)
             }
-            (item.keyEquivalent, item.keyEquivalentModifierMask) = action.key
             item.isEnabled = offered.contains(action)
             switch action {
             case .splitRight, .close: return [item]

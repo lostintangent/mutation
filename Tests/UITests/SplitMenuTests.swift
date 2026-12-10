@@ -21,9 +21,7 @@ final class SplitMenuTests: AppTestCase {
         XCTAssertFalse(try XCTUnwrap(lone.items["Maximize Split"]).isEnabled,
                        "A tab of one split should show Maximize Split disabled.")
         save("split-menu-one", of: XCUIScreen.main)
-        app.typeKey(.escape, modifierFlags: [])
-        terminal.rightClick()
-        try XCTUnwrap(shown("Split Right"), app.debugDescription).click()
+        try XCTUnwrap(lone.items["Split Right"], app.debugDescription).click()
         let second = run("echo two", notIn: [first])
         XCTAssertEqual(visibleTerminals().count, 2, app.debugDescription)
         save("split-menu")

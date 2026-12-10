@@ -567,7 +567,7 @@ struct StripControl: NSViewRepresentable {
 
         @objc private func run() { handler() }
 
-        /// A menu that enables its items itself, as a terminal's and a page's do, keeps the state the item was given.
+        /// A menu enables its items itself, so each keeps the state it was given.
         func validateMenuItem(_ item: NSMenuItem) -> Bool { item.isEnabled }
     }
 }
