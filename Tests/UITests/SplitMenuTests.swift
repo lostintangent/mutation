@@ -1,8 +1,9 @@
 import XCTest
 
 /// Splits a terminal, maximizes it and closes it from its own right-click menu, which acts on the split clicked rather
-/// than the one with focus and groups its items between separators, splits a page from its menu too, and maximizes and splits the page from its handle once
-/// its grip grows.
+/// than the one with focus and groups its items between separators, splits a page from its menu too, and maximizes and
+/// splits the page from its handle once its grip grows. The handle splits the other kind under Option, or from the
+/// menu a held press opens.
 final class SplitMenuTests: AppTestCase {
 
     func testSplittingAndMaximizingFromATerminalsMenu() throws {
@@ -93,6 +94,54 @@ final class SplitMenuTests: AppTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Split Down on a page should open the field on a new page.")
         XCTAssertEqual(visibleTerminals().count, 1, "Split Down on a page shouldn't open a terminal.")
         save("page-split-down")
+    }
+
+    /// While Option is down, the handle's split buttons open the other kind, and say so. A press held on one opens a
+    /// menu of both kinds under it, and the handle works as before once the menu has gone.
+    func testTheHandleSplitsTheOtherKind() throws {
+        try launch()
+        defer { app.terminate() }
+        let first = run("echo one")
+        let window = app.windows.firstMatch
+        grow(try XCTUnwrap(terminal(first), app.debugDescription).frame)
+        try XCUIElement.perform(withKeyModifiers: .option) {
+            let web = window.buttons["Split Right (Web)"]
+            XCTAssertTrue(wait { web.exists && web.isHittable }, "Option should turn Split Right to the web. \(app.debugDescription)")
+            XCTAssertTrue(window.buttons["Split Down (Web)"].exists, app.debugDescription)
+            XCTAssertFalse(window.buttons["Split Right"].exists, app.debugDescription)
+            web.hover()
+            save("handle-option")
+            web.click()
+        }
+        let field = window.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Split Right (Web) should open a page beside the terminal.")
+        XCTAssertEqual(visibleTerminals().count, 1, "Split Right (Web) shouldn't open a terminal.")
+        app.typeKey(.escape, modifierFlags: [])
+
+        // In a tab of its own, a press held on Split Right opens the menu, which stays open once the press lets go
+        // where it began, and Web opens a page beside the terminal, which Esc closes while it's empty.
+        app.typeKey("t", modifierFlags: .command)
+        let second = run("echo two", notIn: [first])
+        let terminal = try XCTUnwrap(self.terminal(second), app.debugDescription)
+        grow(terminal.frame)
+        // A click held in place, since a long press is a touch on the Mac, which never moves the pointer.
+        let right = window.buttons["Split Right"]
+        right.hover()
+        Thread.sleep(forTimeInterval: 0.3)
+        let center = right.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.click(forDuration: 0.7, thenDragTo: center)
+        let web = try XCTUnwrap(shown("Web"), "A held press should open the menu of both kinds. \(app.debugDescription)")
+        XCTAssertNotNil(shown("Terminal"), app.debugDescription)
+        save("handle-kinds", of: XCUIScreen.main)
+        web.click()
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Web in the menu should open a page beside the terminal.")
+        XCTAssertGreaterThanOrEqual(field.frame.minX, terminal.frame.maxX, "The page should open right of the terminal.")
+        app.typeKey(.escape, modifierFlags: [])
+
+        // The handle takes its next press as it always does.
+        grow(try XCTUnwrap(self.terminal(second), app.debugDescription).frame)
+        press(window.buttons["Split Down"])
+        XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, "Split Down should split the terminal after the menu.")
     }
 
     /// The open menu's items from `first` on, as groups of titles between separators, and each item by its title. A

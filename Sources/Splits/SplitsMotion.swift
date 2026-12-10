@@ -339,6 +339,10 @@ import SwiftUI
         return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
     }
 
+    /// Whether a handle's menu of both kinds is open, which keeps the handle open under it, though the pointer has left
+    /// its glass, until the menu closes.
+    @ObservationIgnored var isShowingKinds = false
+
     /// How long the pointer stays in a split before its handle shows, so sweeping across splits on the way to a tab
     /// shows nothing, how long it rests where the handle would be before the handle comes in under it, and how long it
     /// rests in the focused split before the handle goes, out of the way of what you type.
@@ -351,6 +355,7 @@ import SwiftUI
     /// and a click meant for the terminal can't land on a button. The handle shows as its grip, which grows into the
     /// buttons as soon as the pointer reaches it and shrinks back as soon as the pointer leaves the handle.
     func pointer(reaching split: UUID?, onHandle: Bool, isFocused: Bool = false) {
+        guard !isShowingKinds else { return }
         isOnHandle = split != nil && onHandle
         idling?.cancel()
         if split != nil, isFocused, !onHandle {
@@ -388,7 +393,7 @@ import SwiftUI
     /// Hides the handle as a person types or scrolls, or presses anywhere but on it to select, drag a divider or
     /// click, until the pointer moves again.
     func hideHandle(pressing: Bool) {
-        guard hovered != nil || resting != nil, !(pressing && isOnHandle && hovered != nil) else { return }
+        guard !isShowingKinds, hovered != nil || resting != nil, !(pressing && isOnHandle && hovered != nil) else { return }
         resting?.cancel()
         resting = nil
         reaching = nil

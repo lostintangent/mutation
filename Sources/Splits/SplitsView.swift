@@ -33,6 +33,11 @@ package struct SplitsView: View {
 
     /// Whether a drag on a split's handle is under way, which goes back to false when a drag ends or is cancelled.
     @GestureState private var isMoving = false
+    /// What opens the menu of both kinds once a press holds still on a split button, and how many times that menu has
+    /// opened. The menu takes the rest of the press, release included, so once it closes the handles take a new
+    /// identity, which ends the press's gesture, and the next press starts afresh.
+    @State private var holding: Task<Void, Never>?
+    @State private var menusShown = 0
     /// The dividers a person is dragging by a divider or a corner.
     @State private var resize: Resize?
     /// Whether a drag on a divider or corner is under way, which goes back to false when a drag ends or is cancelled.
@@ -156,6 +161,7 @@ package struct SplitsView: View {
                         let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: !isGrip)
                         SplitHandle(tab: tab, split: split, controller: controller, isGrip: isGrip)
                             .gesture(handling(split))
+                            .id(menusShown)
                             .position(x: handle.midX, y: handle.midY)
                             // The handle rides its canvas, so a new split's divider uncovers it with the split.
                             .mask(alignment: .topLeading) {
@@ -337,7 +343,15 @@ package struct SplitsView: View {
             }
             .onChanged { drag in
                 if tab.focus != split.id { tab.focus = split.id }
+                if holding == nil, motion.opened == split.id {
+                    let actions = Split.Action.offered(in: tab)
+                    if let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
+                       actions[index].axis != nil {
+                        holding = Task { await showKinds(of: split, splitting: actions[index], button: index) }
+                    }
+                }
                 guard Self.travels(drag) else { return }
+                holding?.cancel()
                 if controller.move == nil {
                     controller.move = tab.splits.count > 1 ? Move(split, of: tab, from: controller)
                         : Move(lifting: tab, from: controller)
@@ -345,6 +359,8 @@ package struct SplitsView: View {
                 controller.move?.drag(to: NSEvent.mouseLocation)
             }
             .onEnded { drag in
+                holding?.cancel()
+                holding = nil
                 guard Self.travels(drag) else {
                     // A click on the grip grows it, and the buttons wait for a fresh click, so a double click on the
                     // grip never lands on one.
@@ -353,12 +369,43 @@ package struct SplitsView: View {
                     let actions = Split.Action.offered(in: tab)
                     guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                           SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
-                    return actions[index].perform(on: split, in: tab, controller: controller)
+                    let otherKind = NSApp.currentEvent?.modifierFlags.contains(.option) == true
+                    return actions[index].perform(on: split, in: tab, controller: controller, otherKind: otherKind)
                 }
                 guard let move = controller.move, move.tab === tab, move.split != nil else { return }
                 controller.move = nil
                 move.end()
             }
+    }
+
+    /// How long a press holds still on a split button before it opens the menu of both kinds, as a system
+    /// click-and-hold waits, longer than any click.
+    static let hold = 0.5
+
+    /// Once a press has held still on a split button, opens a menu under it with both kinds, the split's own first,
+    /// which takes the rest of the press as a system menu does, so letting go on a kind splits that way. The handle
+    /// stays open while the menu is.
+    private func showKinds(of split: Split, splitting action: Split.Action, button: Int) async {
+        try? await Task.sleep(for: .seconds(Self.hold))
+        guard !Task.isCancelled, let axis = action.axis, let canvas = motion.canvases.first(where: { $0.id == split.id }),
+              let view = controller.window?.contentView else { return }
+        let own = split.page == nil ? ("Terminal", Symbol.terminal) : ("Web", Symbol.page)
+        let other = split.page == nil ? ("Web", Symbol.page) : ("Terminal", Symbol.terminal)
+        let menu = NSMenu()
+        for (index, kind) in [own, other].enumerated() {
+            menu.addItem(StripControl.Item(kind.0, kind.1) {
+                tab.focus = split.id
+                Workspace.shared.split(controller.model, on: axis, otherKind: index == 1)
+            })
+        }
+        let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, in: tab, isOpen: true))
+        // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
+        let below = CGPoint(x: frame.minX, y: view.isFlipped ? frame.maxY + 8 : view.bounds.height - frame.maxY - 8)
+        motion.isShowingKinds = true
+        menu.popUp(positioning: nil, at: below, in: view)
+        motion.isShowingKinds = false
+        holding = nil
+        menusShown += 1
     }
 
     /// Whether a press on a handle has traveled far enough to pick its split up.
@@ -520,6 +567,8 @@ private struct SplitHandle: View {
     let isGrip: Bool
     /// The button under the pointer, which shows a faint circle.
     @State private var hovered: Int?
+    /// Whether Option is down, which turns the split buttons to the other kind.
+    @State private var flipsKind = false
     @Environment(\.colorScheme) private var scheme
 
     static let height: CGFloat = 28
@@ -534,6 +583,14 @@ private struct SplitHandle: View {
 
     /// How wide a handle with `count` buttons is.
     static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline + 2 * end }
+
+    /// Where one of the first two buttons, the split buttons, is in a handle at `handle`.
+    static func frame(ofSplitButton index: Int, in handle: CGRect) -> CGRect {
+        CGRect(x: handle.minX + end + CGFloat(index) * button, y: handle.minY, width: button, height: height)
+    }
+
+    /// Where the other kind's badge sits from the middle of a split button's glyph, over its bottom trailing corner.
+    private static let badge = CGSize(width: 6, height: 4.5)
 
     /// Which of `count` buttons a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
     /// belongs to the button beside it.
@@ -595,9 +652,10 @@ private struct SplitHandle: View {
                     Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
-                Image(systemName: action.symbol(in: tab))
-                    .font(.system(size: action == .splitRight || action == .splitDown ? 11.5 : 10.5, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.85))
+                let other = flipsKind ? Split.otherKinds(besidePage: split.page != nil).first { $0.axis == action.axis }
+                    : nil
+                let title = other?.title ?? action.title(in: tab)
+                glyph(action, badge: other?.symbol)
                     .frame(width: Self.button, height: Self.height)
                     .background {
                         if hovered == index {
@@ -605,15 +663,61 @@ private struct SplitHandle: View {
                                 .frame(width: Self.circle, height: Self.circle)
                         }
                     }
-                    .help(action.title(in: tab))
+                    .help(title)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(action.title(in: tab))
+                    .accessibilityLabel(title)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { action.perform(on: split, in: tab, controller: controller) }
+                    .accessibilityAction {
+                        action.perform(on: split, in: tab, controller: controller, otherKind: other != nil)
+                    }
             }
         }
         .padding(.horizontal, Self.end)
         .frame(width: Self.width(of: actions.count), height: Self.height)
+        .onModifierKeysChanged(mask: .option) { _, keys in
+            withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.12) : .default) {
+                flipsKind = keys.contains(.option)
+            }
+        }
+    }
+
+    /// A button's symbol. A split button wears the other kind's `badge` at its bottom trailing corner, cut out of the
+    /// glyph by a ring, so its direction still shows. It comes in with the system's Appear and goes with Disappear,
+    /// or cross-fades with Reduce Motion.
+    private func glyph(_ action: Split.Action, badge: String?) -> some View {
+        let size: CGFloat = badge == Symbol.page ? 7.5 : 7
+        let transition = Motion.reducesMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.appear))
+        return ZStack {
+            Image(systemName: action.symbol(in: tab))
+                .font(.system(size: action.axis == nil ? 10.5 : 11.5, weight: .medium))
+                .mask { Cutout(diameter: badge == nil ? 0 : size + 3, center: Self.badge).fill(style: .init(eoFill: true)) }
+            if let badge {
+                Image(systemName: badge)
+                    .font(.system(size: size, weight: .semibold))
+                    .offset(Self.badge)
+                    .transition(transition)
+            }
+        }
+        .foregroundStyle(.primary.opacity(0.85))
+    }
+}
+
+/// A rectangle with a circle `diameter` wide cut out of it at `center` from its middle, which masks a split button's
+/// glyph around its badge. The circle grows from nothing as the badge comes.
+private struct Cutout: Shape {
+    var diameter: CGFloat
+    let center: CGSize
+
+    var animatableData: CGFloat {
+        get { diameter }
+        set { diameter = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect.insetBy(dx: -diameter, dy: -diameter))
+        path.addEllipse(in: CGRect(x: rect.midX + center.width - diameter / 2, y: rect.midY + center.height - diameter / 2,
+                                   width: diameter, height: diameter))
+        return path
     }
 }
 

@@ -70,6 +70,15 @@ extension Split {
             }
         }
 
+        /// The axis a split action splits on, or nil for one that doesn't split.
+        var axis: SplitTree.Axis? {
+            switch self {
+            case .splitRight: .horizontal
+            case .splitDown: .vertical
+            case .maximize, .close: nil
+            }
+        }
+
         /// The menu bar's key for the action on the focused split.
         var key: (equivalent: String, modifiers: NSEvent.ModifierFlags) {
             switch self {
@@ -80,13 +89,14 @@ extension Split {
             }
         }
 
-        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, and splitting
-        /// a maximized split restores the tab and splits it in one motion.
-        @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController) {
+        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, or the other
+        /// kind's for `otherKind`, and splitting a maximized split restores the tab and splits it in one motion.
+        @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController, otherKind: Bool = false) {
             switch self {
             case .splitRight, .splitDown:
                 tab.focus = split.id
-                Workspace.shared.split(controller.model, on: self == .splitRight ? .horizontal : .vertical)
+                Workspace.shared.split(controller.model, on: self == .splitRight ? .horizontal : .vertical,
+                                       otherKind: otherKind)
             case .maximize:
                 if !tab.isMaximized { tab.focus = split.id }
                 tab.isMaximized.toggle()
