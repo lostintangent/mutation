@@ -232,6 +232,9 @@ struct StripControl: NSViewRepresentable {
             let model = model
             let menu = NSMenu()
             menu.addItem(Item("New Tab After", Symbol.newTab) { workspace.newTab(in: model, after: tab) })
+            let move = Item("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(tab, from: model) }
+            move.isEnabled = model.tabs.count > 1
+            menu.addItem(move)
             menu.addItem(.separator())
             menu.addItem(Item("Split Right", Symbol.splitRight) {
                 model.selection = tab.id
@@ -284,10 +287,6 @@ struct StripControl: NSViewRepresentable {
                     workspace.toggleFavorite(location)
                 })
             }
-            menu.addItem(.separator())
-            let move = Item("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(tab, from: model) }
-            move.isEnabled = model.tabs.count > 1
-            menu.addItem(move)
             menu.addItem(.separator())
             let close = Item("Close Tab", Symbol.close) { [weak self] in self?.close(tab) }
             close.isEnabled = model.tabs.count > 1

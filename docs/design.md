@@ -145,6 +145,7 @@ A page that mutes itself, as a video that plays on its own does, isn't playing s
 | Item | Symbol |
 | --- | --- |
 | New Tab After | `plus` |
+| Move Tab to New Window | `macwindow.on.rectangle` |
 | Split Right and Split Down | `rectangle.split.2x1` and `rectangle.split.1x2` |
 | Split Right (Web) and Split Down (Web) beside a terminal, or Split Right (Terminal) and Split Down (Terminal) beside a page | `globe`, or `apple.terminal` |
 | Rename Tab | `pencil`, on a tab that isn't pinned |
@@ -152,10 +153,9 @@ A page that mutes itself, as a video that plays on its own does, isn't playing s
 | Mute Tab, or Unmute Tab | `speaker.slash`, or `speaker.wave.2` |
 | Tab Color | `paintpalette`, with a submenu of Project and the six hues, with a checkmark on the one in use |
 | Add to Favorites, or Remove from Favorites | `star`, or `star.slash` |
-| Move Tab to New Window | `macwindow.on.rectangle` |
 | Close Tab and Close Other Tabs | `xmark` on Close Tab, which stands for both |
 
-A divider follows New Tab After, Split Down (Web) or Split Down (Terminal), the favorite and Move Tab to New Window.
+A divider follows Move Tab to New Window, Split Down (Web) or Split Down (Terminal), and the favorite.
 
 ![A tab's menu in Dark and Light, with its ten items in five groups and a chevron beside Tab Color. It shows no symbol and no shortcut.](menus.png)
 
