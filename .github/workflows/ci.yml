@@ -36,15 +36,44 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Name the Xcode build
+        id: xcode
+        run: echo "build=$(plutil -extract ProductBuildVersion raw "$DEVELOPER_DIR/../version.plist")" >> "$GITHUB_OUTPUT"
+      # The job builds from the .build folder the latest push to main left with the same Xcode. The files of Mutation's
+      # that haven't changed since get back the times they had then, and resolving moves Thrush's checkout to its
+      # newest main, which rewrites only the files that changed there. So it compiles only what changed in either.
+      # Without a folder it builds everything, as it would anyway.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: build
+        with:
+          path: |
+            .build/*
+            !.build/app
+            !.build/benchmark
+            !.build/ui
+          key: test-${{ steps.xcode.outputs.build }}-${{ github.sha }}
+          restore-keys: test-${{ steps.xcode.outputs.build }}-
+      - name: Give unchanged files their earlier times
+        run: scripts/build-times.py restore
       - name: Show the Thrush it builds with
         run: swift package resolve && swift package show-dependencies
       - name: Build and test
-        run: |
-          swift build
-          swift test
+        run: swift test
       # Only a dispatched UI run drives the UI tests.
       - name: Package the app and the benchmark, and compile the UI tests
         run: |
           scripts/build.sh app
           scripts/build.sh benchmark
           python3 -B scripts/ui-test.py --build-only
+      - name: Note the files' times for the next run
+        if: github.event_name == 'push' && steps.build.outputs.cache-hit != 'true'
+        run: scripts/build-times.py record
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && steps.build.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .build/*
+            !.build/app
+            !.build/benchmark
+            !.build/ui
+          key: ${{ steps.build.outputs.cache-primary-key }}
