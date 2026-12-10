@@ -121,8 +121,9 @@ import XCTest
             window.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: x - window.frame.minX, dy: y - window.frame.minY))
         }
+        // The grip shows 0.1 s into the glide, and the next glide comes before the focused split's 0.5 s rest hides it.
         point(frame.minX + frame.width * 0.3, frame.minY + frame.height * 0.6).hover()
-        Thread.sleep(forTimeInterval: 0.3)
+        Thread.sleep(forTimeInterval: 0.1)
         let grip = point(frame.midX, max(frame.minY, window.frame.minY + 52) + 14)
         grip.hover()
         let close = window.buttons["Close Split"]

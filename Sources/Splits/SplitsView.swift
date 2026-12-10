@@ -570,7 +570,11 @@ private struct SplitHandle: View {
         .clipShape(Capsule())
         .contentShape(Capsule())
         .onContinuousHover(coordinateSpace: .local) { phase in
-            guard !isGrip, case .active(let point) = phase else { return hovered = nil }
+            guard case .active(let point) = phase else { return hovered = nil }
+            // The handle takes the pointer from the splits under it, so it tells their motion the pointer's on it,
+            // which keeps it and grows the grip once the pointer rests.
+            if controller.move == nil { controller.motion(of: tab).pointer(reaching: split.id, onHandle: true) }
+            guard !isGrip else { return }
             let index = Self.button(at: point, of: actions.count)
             if index != hovered { hovered = index }
         }
