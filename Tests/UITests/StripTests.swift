@@ -189,9 +189,7 @@ final class StripTests: AppTestCase {
 
         // Carried by its handle off every window, the split opens in a window of its own there.
         let joined = try XCTUnwrap(frame(first), app.debugDescription)
-        let grip = at(joined.maxX - 62, joined.minY + 17), close = app.windows.firstMatch.buttons["Close Split"]
-        grip.hover()
-        XCTAssertTrue(wait { close.exists && close.isHittable }, "The handle should show. \(app.debugDescription)")
+        let grip = grow(joined)
         grip.click(forDuration: 0.3, thenDragTo: at(joined.midX, off), withVelocity: 600, thenHoldForDuration: 0.3)
         XCTAssertTrue(wait { self.app.windows.count == 2 }, "The split should open a window. \(app.debugDescription)")
         let own = try XCTUnwrap(app.windows.allElementsBoundByIndex.map(\.frame).first { $0 != home })

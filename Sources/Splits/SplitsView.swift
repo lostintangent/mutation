@@ -152,8 +152,8 @@ package struct SplitsView: View {
                 }) { canvas in
                     if let split = canvas.split {
                         let frame = Self.belowStrip(canvas.frame.value)
-                        let isGrip = split.page != nil && motion.opened != split.id
-                        let handle = Self.handle(on: canvas.frame.value, of: split, in: tab, isOpen: !isGrip)
+                        let isGrip = motion.opened != split.id
+                        let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: !isGrip)
                         SplitHandle(tab: tab, split: split, controller: controller, isGrip: isGrip)
                             .gesture(handling(split))
                             .position(x: handle.midX, y: handle.midY)
@@ -166,8 +166,8 @@ package struct SplitsView: View {
                             .opacity(motion.held == split.id ? 0 : 1)
                             .zIndex(2.5)
                             .transition(.opacity)
-                            // With Reduce Motion a page's grip and its handle are two views, so one fades into the
-                            // other rather than growing.
+                            // With Reduce Motion the grip and the handle are two views, so one fades into the other
+                            // rather than growing.
                             .id(Motion.reducesMotion && isGrip)
                     }
                 }
@@ -185,9 +185,8 @@ package struct SplitsView: View {
                     return light([])
                 }
                 let reach = handle(near: point)
-                let isGrip = reach.flatMap { tab.splits[$0.split] }?.page != nil
                 if reach?.isOn == true, motion.hovered == reach?.split {
-                    motion.pointer(reaching: reach?.split, onHandle: true, isGrip: isGrip)
+                    motion.pointer(reaching: reach?.split, onHandle: true)
                     return light([])
                 }
                 let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
@@ -226,9 +225,9 @@ package struct SplitsView: View {
     /// glass. A maximized split covers the others.
     private func handle(near point: CGPoint) -> (split: UUID, isOn: Bool)? {
         motion.canvases.lazy.compactMap { canvas -> (split: UUID, isOn: Bool)? in
-            guard !canvas.isClosing, let split = canvas.split, !tab.isMaximized || canvas.id == tab.focus,
+            guard !canvas.isClosing, canvas.split != nil, !tab.isMaximized || canvas.id == tab.focus,
                   Self.belowStrip(canvas.frame.value).contains(point) else { return nil }
-            let handle = Self.handle(on: canvas.frame.value, of: split, in: tab, isOpen: motion.opened == canvas.id)
+            let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: motion.opened == canvas.id)
             return (canvas.id, handle.contains(point))
         }.first
     }
@@ -347,12 +346,10 @@ package struct SplitsView: View {
             }
             .onEnded { drag in
                 guard Self.travels(drag) else {
-                    if split.page != nil {
-                        // A click on a page's grip grows it, and its buttons wait for a fresh click, so a double
-                        // click on the grip never lands on one.
-                        guard motion.opened == split.id else { return motion.open(split.id) }
-                        guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
-                    }
+                    // A click on the grip grows it, and the buttons wait for a fresh click, so a double click on the
+                    // grip never lands on one.
+                    guard motion.opened == split.id else { return motion.open(split.id) }
+                    guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
                     let actions = Split.Action.offered(in: tab)
                     guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                           SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
@@ -419,15 +416,13 @@ package struct SplitsView: View {
         }
     }
 
-    /// Where the handle of a split in `tab` is, at the top of its canvas below the strip: a terminal's in the trailing
-    /// corner, so at the window's edge it lines up under the corner's capsule, and a page's at the center, since a
-    /// site's own account controls sit in its corner. A page's is its grip until it's open, with the same top.
-    static func handle(on canvas: CGRect, of split: Split, in tab: Tab, isOpen: Bool = false) -> CGRect {
+    /// Where the handle of a split in `tab` is, centered at the top of its canvas below the strip, clear of what a
+    /// program or a site keeps in its corners. It's the grip until it's open, with the same top.
+    static func handle(on canvas: CGRect, in tab: Tab, isOpen: Bool = false) -> CGRect {
         let frame = belowStrip(canvas)
-        let size = split.page != nil && !isOpen ? SplitHandle.grip
-            : CGSize(width: SplitHandle.width(of: Split.Action.offered(in: tab).count), height: SplitHandle.height)
-        let x = split.page == nil ? frame.maxX - SplitHandle.inset - size.width : frame.midX - size.width / 2
-        return CGRect(origin: CGPoint(x: x, y: frame.minY + 5), size: size)
+        let size = isOpen ? CGSize(width: SplitHandle.width(of: Split.Action.offered(in: tab).count),
+                                   height: SplitHandle.height) : SplitHandle.grip
+        return CGRect(origin: CGPoint(x: frame.midX - size.width / 2, y: frame.minY + 5), size: size)
     }
 
     /// The part of a canvas or divider below the strip, where it takes the pointer, since it runs on up under the
@@ -515,9 +510,9 @@ struct Notice: View {
     }
 }
 
-/// A split's handle, a capsule of glass at its top with the split's buttons, which a drag moves the split by. Its buttons
-/// act on its own split, and on a terminal Close Split sits at the corner, as a window's close button does. A page's
-/// waits as a grip with an ellipsis, out of the way of the site's own navigation, until it grows into the buttons.
+/// A split's handle, a capsule of glass at its top center with the split's buttons, which a drag moves the split by. Its
+/// buttons act on its own split. It waits as a grip with an ellipsis, out of the way of what the split shows, until it
+/// grows into the buttons.
 private struct SplitHandle: View {
     let tab: Tab
     let split: Split
@@ -529,8 +524,6 @@ private struct SplitHandle: View {
 
     static let height: CGFloat = 28
     static let grip = CGSize(width: 40, height: 18)
-    /// How far inside its split's trailing edge it sits, as the corner's capsule sits inside the window's.
-    static let inset: CGFloat = 8
     /// Each button's width, as tall as the handle, and the circle under the pointer.
     private static let button: CGFloat = 26
     private static let circle: CGFloat = 22

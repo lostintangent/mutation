@@ -208,8 +208,8 @@ struct SplitsMotionTests {
 }
 
 /// A split's handle shows once the pointer has stayed in the split, goes from the focused split once the pointer rests
-/// there, and never appears under the pointer, so a click meant for the terminal can't land on one of its buttons. A
-/// page's grip grows into its buttons only while the pointer rests on it.
+/// there, and never appears under the pointer, so a click meant for the terminal can't land on one of its buttons. Its
+/// grip grows into its buttons only while the pointer rests on it.
 @MainActor struct SplitHandleTests {
     /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
     @Test func aLandedSlabGoesOnceItHasFaded() async throws {
@@ -281,28 +281,22 @@ struct SplitsMotionTests {
         #expect(motion.hovered == split, "A pointer resting on the handle should keep it.")
     }
 
-    @Test func aPagesGripGrowsOnceThePointerRestsOnItAndShrinksAsItLeaves() async throws {
-        let motion = SplitsMotion(), page = UUID(), terminal = UUID()
-        motion.pointer(reaching: page, onHandle: false, isGrip: true)
-        #expect(await settles { motion.hovered == page }, "The grip should show as the pointer moves in the page.")
-        motion.pointer(reaching: page, onHandle: true, isGrip: true)
-        motion.pointer(reaching: page, onHandle: false, isGrip: true)
+    @Test func theGripGrowsOnceThePointerRestsOnItAndShrinksAsItLeaves() async throws {
+        let motion = SplitsMotion(), split = UUID()
+        motion.pointer(reaching: split, onHandle: false)
+        #expect(await settles { motion.hovered == split }, "The grip should show as the pointer moves in the split.")
+        motion.pointer(reaching: split, onHandle: true)
+        motion.pointer(reaching: split, onHandle: false)
         try await Task.sleep(for: .seconds(SplitsMotion.handleRest * 2))
         #expect(motion.opened == nil, "A pointer crossing the grip shouldn't grow it.")
-        motion.pointer(reaching: page, onHandle: true, isGrip: true)
-        #expect(await settles { motion.opened == page }, "A pointer that rests on the grip should grow it.")
-        motion.pointer(reaching: page, onHandle: false, isGrip: true)
+        motion.pointer(reaching: split, onHandle: true)
+        #expect(await settles { motion.opened == split }, "A pointer that rests on the grip should grow it.")
+        motion.pointer(reaching: split, onHandle: false)
         #expect(motion.opened == nil, "Leaving the handle should shrink it back into the grip at once.")
-        #expect(motion.hovered == page, "The grip should stay while the pointer is in the page.")
-        motion.open(page)
+        #expect(motion.hovered == split, "The grip should stay while the pointer is in the split.")
+        motion.open(split)
         motion.hideHandle(pressing: false)
         #expect(motion.opened == nil, "A hidden handle should come back as the grip.")
-
-        motion.pointer(reaching: terminal, onHandle: false)
-        #expect(await settles { motion.hovered == terminal })
-        motion.pointer(reaching: terminal, onHandle: true)
-        try await Task.sleep(for: .seconds(SplitsMotion.handleRest * 2))
-        #expect(motion.opened == nil, "A terminal's handle has no grip to grow.")
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {

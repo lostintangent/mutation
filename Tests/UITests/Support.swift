@@ -111,6 +111,33 @@ import XCTest
                       "Esc should close Settings. \(app.debugDescription)")
     }
 
+    /// Grows the handle of the split on screen at `frame`: moves the pointer in the split so its grip shows, then rests
+    /// it on the grip, 5 pt below the strip at the split's top center, until the grip grows into the buttons. It returns
+    /// the grip's place, which the grown handle covers.
+    @discardableResult
+    func grow(_ frame: CGRect) -> XCUICoordinate {
+        let window = app.windows.firstMatch
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            window.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: x - window.frame.minX, dy: y - window.frame.minY))
+        }
+        point(frame.minX + frame.width * 0.3, frame.minY + frame.height * 0.6).hover()
+        Thread.sleep(forTimeInterval: 0.3)
+        let grip = point(frame.midX, max(frame.minY, window.frame.minY + 52) + 14)
+        grip.hover()
+        let close = window.buttons["Close Split"]
+        XCTAssertTrue(wait { close.exists && close.isHittable }, "A rest on the grip should grow it. \(app.debugDescription)")
+        return grip
+    }
+
+    /// Rests the pointer on a grown handle's button until the handle knows it's there, and presses it.
+    func press(_ button: XCUIElement) {
+        button.hover()
+        Thread.sleep(forTimeInterval: 0.3)
+        XCTAssertTrue(wait { button.exists && button.isHittable }, "The handle should stay. \(app.debugDescription)")
+        button.click()
+    }
+
     func wait(timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {

@@ -223,8 +223,8 @@ import SwiftUI
 
     /// Where the split in hand came from in its window: its handle.
     private var handle: CGRect? {
-        guard let split, let frame = splitFrame else { return nil }
-        return SplitsView.handle(on: frame, of: split, in: tab)
+        guard let frame = splitFrame else { return nil }
+        return SplitsView.handle(on: frame, in: tab)
     }
 
     /// The size of a window for the split in hand: the split's, with a strip of its own, and never smaller than a
