@@ -298,6 +298,7 @@ Every split has a handle, a capsule of glass with the split's four buttons, and 
 | A button under the pointer | A 22 pt circle of the label color at 16% in Dark and 9% in Light, and after a moment the system's tooltip with its name |
 | In a tab of one split | It leaves out Maximize Split and is 93 pt wide, and Close Split closes the tab |
 | On a maximized split | Restore Split, with `arrow.down.right.and.arrow.up.left`, in Maximize Split's place |
+| While Option is down | Split Right and Split Down wear the other kind's symbol as a badge at their bottom trailing corner, `globe` at 7.5 pt or `apple.terminal` at 7 pt, semibold, cut out of the glyph by a 1.5 pt ring |
 
 | When | The grip |
 | --- | --- |
@@ -312,9 +313,13 @@ Every split has a handle, a capsule of glass with the split's four buttons, and 
 
 **The grip grows only when you ask.** Resting on it 0.15 s, or a click on it, grows it in place into the handle, anchored at its top center: the glass changes size with Grow as the ellipsis cross-fades into the buttons in 0.12 s. The buttons wait for a fresh click, so a double click on the grip only grows it. As soon as the pointer leaves the handle's glass it shrinks back into the grip the same way, and from then on only the grip takes the pointer. So the buttons cover the split only while the pointer is on them, and a click meant for the program or the site never lands on Close Split. A press on the grip or the handle that travels 4 pt picks the split up. The menus, the right-click menu and their keys, such as ⌘D and ⇧⌘↩, act without the rest.
 
+**The other kind is a key or a hold away.** While Option is down, Split Right and Split Down open the other kind, a page beside a terminal or a terminal beside a page, and each wears that kind's badge. The split glyph and its direction stay as they were, so Right and Down never look alike. The badges come in with the system's Appear symbol effect as Option goes down and leave with Disappear as it comes up, and the buttons' tooltips and VoiceOver labels read Split Right (Web), Split Down (Terminal) and so on. Maximize, Restore and Close don't change. A press that holds still on Split Right or Split Down for 0.5 s, longer than any click, opens a menu under the button with both kinds, the split's own first: Terminal and Web, with `apple.terminal` and `globe` as in the menus. Letting go on one, or clicking it, splits that way, and Esc or a click elsewhere closes it with nothing split. The handle stays open while its menu is, and a press that travels 4 pt before the menu opens picks the split up as always.
+
+![The handle's other kind up close. In Dark, Option is down, so Split Right and Split Down each wear a small globe at their bottom trailing corner, and the pointer on Split Right shows the tooltip Split Right (Web). In Light, a press held on Split Right has opened a menu under it with Terminal and Web, and the pointer is on Web.](handle-other-kind.png)
+
 ![The handle up close in four states, each under the strip. In a tab of one split in Dark it holds Split Right, Split Down and Close Split, and the pointer on Split Right shows its tooltip. On a maximized split in Light the pointer is on Restore Split. With Reduce Transparency the grip in Dark and the handle in Light are the theme's opaque backing with an outline, as the corner's capsule above them is.](handle-states.png)
 
-With Reduce Transparency or Increase Contrast the grip and the handle are the theme's opaque backing with its outline, as the strip is. With Reduce Motion the grip fades as it always does, and it cross-fades with the handle in place in 0.15 s rather than changing size. VoiceOver offers Split Right, Split Down, the same with the other kind, Maximize Split or Restore Split, Mute Split or Unmute Split, and Close Split as custom actions on every split, a page's included, whether its grip shows or not.
+With Reduce Transparency or Increase Contrast the grip and the handle are the theme's opaque backing with its outline, as the strip is. With Reduce Motion the grip fades as it always does, it cross-fades with the handle in place in 0.15 s rather than changing size, and Option's badges cross-fade in 0.12 s. VoiceOver offers Split Right, Split Down, the same with the other kind, Maximize Split or Restore Split, Mute Split or Unmute Split, and Close Split as custom actions on every split, a page's included, whether its grip shows or not.
 
 ### Creating, resizing and closing
 
