@@ -40,7 +40,7 @@ jobs:
         id: xcode
         run: echo "build=$(plutil -extract ProductBuildVersion raw "$DEVELOPER_DIR/../version.plist")" >> "$GITHUB_OUTPUT"
       # The job builds from the .build folder the latest push to main left with the same Xcode. The files of Mutation's
-      # that haven't changed since get back the times they had then, and resolving moves Thrush's checkout to its
+      # that haven't changed since get back the times they had then, and updating moves Thrush's checkout to its
       # newest main, which rewrites only the files that changed there. So it compiles only what changed in either.
       # Without a folder it builds everything, as it would anyway.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -55,8 +55,11 @@ jobs:
           restore-keys: test-${{ steps.xcode.outputs.build }}-
       - name: Give unchanged files their earlier times
         run: scripts/build-times.py restore
+      # Updating, not resolving, since resolving keeps the Thrush the restored .build folder last resolved.
       - name: Show the Thrush it builds with
-        run: swift package resolve && swift package show-dependencies
+        run: |
+          swift package update
+          jq -r '.pins[] | select(.identity == "thrush") | "Thrush \(.state.revision) from \(.state.branch)"' Package.resolved
       - name: Build and test
         run: swift test
       # Only a dispatched UI run drives the UI tests.
