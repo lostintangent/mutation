@@ -546,8 +546,9 @@ private struct SplitHandle: View {
         return min(count - 1, 2 + Int(rest / button))
     }
 
-    /// How the ellipsis and the buttons cross-fade as the grip grows or shrinks.
-    private static let fade = AnyTransition.opacity.animation(.easeInOut(duration: 0.15))
+    /// How the ellipsis and the buttons cross-fade as the grip grows or shrinks, in the first part of Grow, so the
+    /// buttons land as the glass does.
+    private static let fade = AnyTransition.opacity.animation(.easeInOut(duration: 0.12))
 
     var body: some View {
         let actions = Split.Action.offered(in: tab)

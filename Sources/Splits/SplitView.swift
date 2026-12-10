@@ -107,9 +107,10 @@ extension Split {
 }
 
 extension SplitView {
-    /// What a right-click in the split and VoiceOver offer after its own items: its actions, with the splits of the
-    /// other kind after Split Down, then Mute Split or Unmute Split, which the handle leaves out, with Close Split after
-    /// a separator.
+    /// What a right-click in the split and VoiceOver offer after its own items, in three groups: the split commands,
+    /// with the other kind's after Split Down, then Maximize Split or Restore Split with Mute Split or Unmute Split,
+    /// which the handle leaves out, then Close Split. A tab of one split has nothing to maximize, so its Maximize Split
+    /// shows disabled, as the menu bar's does, and VoiceOver leaves it out.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
         let mute = StripControl.Item(split.isMuted ? "Unmute Split" : "Mute Split",
@@ -120,15 +121,17 @@ extension SplitView {
                 Workspace.shared.split(controller.model, on: other.axis, otherKind: true)
             }
         }
-        return Split.Action.offered(in: tab).flatMap { action -> [NSMenuItem] in
+        let offered = Split.Action.offered(in: tab)
+        return Split.Action.allCases.flatMap { action -> [NSMenuItem] in
             let item = StripControl.Item(action.title(in: tab), action.symbol(in: tab)) {
                 action.perform(on: split, in: tab, controller: controller)
             }
             (item.keyEquivalent, item.keyEquivalentModifierMask) = action.key
+            item.isEnabled = offered.contains(action)
             switch action {
-            case .splitDown: return [item] + others
-            case .close: return [mute, .separator(), item]
-            default: return [item]
+            case .splitRight, .close: return [item]
+            case .splitDown: return [item] + others + [.separator()]
+            case .maximize: return [item, mute, .separator()]
             }
         }
     }

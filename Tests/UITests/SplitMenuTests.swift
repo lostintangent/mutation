@@ -1,7 +1,7 @@
 import XCTest
 
 /// Splits a terminal, maximizes it and closes it from its own right-click menu, which acts on the split clicked rather
-/// than the one with focus, splits a page from its menu too, and maximizes and splits the page from its handle once
+/// than the one with focus and groups its items between separators, splits a page from its menu too, and maximizes and splits the page from its handle once
 /// its grip grows.
 final class SplitMenuTests: AppTestCase {
 
@@ -11,6 +11,16 @@ final class SplitMenuTests: AppTestCase {
         let first = run("echo one")
         let terminal = try XCTUnwrap(self.terminal(first), app.debugDescription)
 
+        // The split's items come in three groups. A tab of one split has nothing to maximize, so Maximize Split shows
+        // disabled, as the menu bar's does.
+        terminal.rightClick()
+        let lone = try groups(from: "Split Right")
+        XCTAssertEqual(lone.titles, [["Split Right", "Split Down", "Split Right (Web)", "Split Down (Web)"],
+                                     ["Maximize Split", "Mute Split"], ["Close Split"]], app.debugDescription)
+        XCTAssertFalse(try XCTUnwrap(lone.items["Maximize Split"]).isEnabled,
+                       "A tab of one split should show Maximize Split disabled.")
+        save("split-menu-one", of: XCUIScreen.main)
+        app.typeKey(.escape, modifierFlags: [])
         terminal.rightClick()
         try XCTUnwrap(shown("Split Right"), app.debugDescription).click()
         let second = run("echo two", notIn: [first])
@@ -19,6 +29,10 @@ final class SplitMenuTests: AppTestCase {
 
         // The first terminal's menu maximizes the first, though the second has focus.
         try XCTUnwrap(self.terminal(first), app.debugDescription).rightClick()
+        let two = try groups(from: "Split Right")
+        XCTAssertEqual(two.titles[1], ["Maximize Split", "Mute Split"], app.debugDescription)
+        XCTAssertTrue(try XCTUnwrap(two.items["Maximize Split"]).isEnabled, app.debugDescription)
+        save("split-menu-two", of: XCUIScreen.main)
         try XCTUnwrap(shown("Maximize Split"), app.debugDescription).click()
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 && self.terminal(first) != nil },
                       "Maximize Split should fill the tab with the split clicked. \(app.debugDescription)")
@@ -81,4 +95,22 @@ final class SplitMenuTests: AppTestCase {
         save("page-split-down")
     }
 
+    /// The open menu's items from `first` on, as groups of titles between separators, and each item by its title. A
+    /// separator leaves room between the items around it, which is how the groups are told apart, whether or not
+    /// accessibility lists the separator itself.
+    private func groups(from first: String) throws -> (titles: [[String]], items: [String: XCUIElement]) {
+        let shown = try XCTUnwrap(self.shown(first), app.debugDescription)
+        let menu = try XCTUnwrap(app.menus.containing(NSPredicate(format: "title == %@", first)).allElementsBoundByIndex
+            .first { $0.isHittable }, app.debugDescription)
+        let items = menu.menuItems.allElementsBoundByIndex.filter { !$0.title.isEmpty }
+        let start = try XCTUnwrap(items.firstIndex { $0.frame == shown.frame }, app.debugDescription)
+        var titles: [[String]] = [[]], byTitle: [String: XCUIElement] = [:], last = shown.frame
+        for item in items[start...] {
+            if item.frame.minY - last.maxY > 4 { titles.append([]) }
+            titles[titles.count - 1].append(item.title)
+            byTitle[item.title] = item
+            last = item.frame
+        }
+        return (titles, byTitle)
+    }
 }

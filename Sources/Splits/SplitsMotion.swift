@@ -405,11 +405,11 @@ import SwiftUI
         }
     }
 
-    /// Grows the grip of `split` into its handle on Glide, or shrinks the grown one back for nil. With Reduce
-    /// Motion one fades into the other.
+    /// Grows the grip of `split` into its handle on Grow, or shrinks the grown one back for nil. With Reduce Motion
+    /// one fades into the other.
     func open(_ split: UUID?) {
         guard opened != split else { return }
-        withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(Motion.glide)) { opened = split }
+        withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(Motion.grow)) { opened = split }
     }
 
     private func rest(_ seconds: Double, then act: @escaping @MainActor (SplitsMotion) -> Void) {

@@ -555,7 +555,7 @@ struct StripControl: NSViewRepresentable {
     }
 
     /// A menu item that runs a closure, with its action's symbol. A contextual menu shows no shortcuts.
-    final class Item: NSMenuItem {
+    final class Item: NSMenuItem, NSMenuItemValidation {
         private let handler: () -> Void
 
         init(_ title: String, _ symbol: String? = nil, _ handler: @escaping () -> Void) {
@@ -568,5 +568,8 @@ struct StripControl: NSViewRepresentable {
         required init(coder: NSCoder) { fatalError() }
 
         @objc private func run() { handler() }
+
+        /// A menu that enables its items itself, as a terminal's and a page's do, keeps the state the item was given.
+        func validateMenuItem(_ item: NSMenuItem) -> Bool { item.isEnabled }
     }
 }

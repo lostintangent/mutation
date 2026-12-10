@@ -43,7 +43,7 @@ import WebKit
         /// The split's items are VoiceOver's custom actions on the page too, as they are on a terminal.
         override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
             let actions = (menuItems?() ?? []).compactMap { item -> NSAccessibilityCustomAction? in
-                guard let action = item.action, !item.isSeparatorItem else { return nil }
+                guard let action = item.action, item.isEnabled, !item.isSeparatorItem else { return nil }
                 return NSAccessibilityCustomAction(name: item.title) {
                     NSApplication.shared.sendAction(action, to: item.target, from: item)
                 }

@@ -9,6 +9,8 @@ package enum Motion {
     static let glide = Spring(duration: 0.25, bounce: 0.10)
     /// A tab leaving its place under the pointer.
     static let lift = Spring(duration: 0.20, bounce: 0.30)
+    /// A split's grip growing into its handle and shrinking back.
+    static let grow = Spring(duration: 0.20, bounce: 0.10)
     /// Dividers, which never overshoot, because the text beside them would reflow twice.
     package static let settle = Spring(duration: 0.30, bounce: 0)
 
