@@ -136,8 +136,6 @@ import SwiftUI
     private(set) var fieldOpenings = 0
     /// Where SwiftUI put the trailing end's controls, which take their own clicks.
     @ObservationIgnored var trailingFrame = CGRect.zero
-    /// Where a page's icon is among its controls, which a chip that came from it flies back into.
-    @ObservationIgnored var pageIconFrame: CGRect?
     /// The tab whose title card shows. A rest on a tab brings it, and while it shows the pointer on another tab sends
     /// it there at once. It goes once the pointer has been off the tabs' row a moment, or at once with a press, a
     /// keystroke, a scroll or the window losing focus.

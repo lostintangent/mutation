@@ -177,7 +177,7 @@ import SwiftUI
         }
     }
 
-    /// Puts what's in hand back where it was, as Esc does: a split flies back into its handle or its page's icon, and a
+    /// Puts what's in hand back where it was, as Esc does: a split flies back into its handle, and a
     /// tab into its place in the strip, selected.
     func cancel() {
         guard !isDone else { return }
@@ -221,10 +221,10 @@ import SwiftUI
         split.flatMap { split in source.motion(of: tab).canvases.first { $0.id == split.id }?.frame.target }
     }
 
-    /// Where the split in hand came from in its window: its handle, or a page's icon among its controls in the strip.
+    /// Where the split in hand came from in its window: its handle.
     private var handle: CGRect? {
-        if split?.page != nil { return source.strip.pageIconFrame }
-        return splitFrame.map { SplitsView.handle(on: $0, in: tab) }
+        guard let split, let frame = splitFrame else { return nil }
+        return SplitsView.handle(on: frame, of: split, in: tab)
     }
 
     /// The size of a window for the split in hand: the split's, with a strip of its own, and never smaller than a

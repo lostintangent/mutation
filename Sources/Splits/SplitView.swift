@@ -41,7 +41,7 @@ struct SplitView: View {
 }
 
 extension Split {
-    /// What a person can do to a split from its handle, its menu, its page's controls or VoiceOver, each acting on that
+    /// What a person can do to a split from its handle, its menu or VoiceOver, each acting on that
     /// split rather than the one with focus: split it right or down, maximize it or restore its tab, and close it.
     enum Action: CaseIterable {
         case splitRight, splitDown, maximize, close
@@ -99,7 +99,7 @@ extension Split {
 
 extension SplitView {
     /// What a right-click in the split and VoiceOver offer after its own items: its actions, with Split Right (Web) and
-    /// Split Down (Web) after Split Down, then Mute Split or Unmute Split, which the handle and a page's controls leave
+    /// Split Down (Web) after Split Down, then Mute Split or Unmute Split, which the handle leaves
     /// out, with Close Split after a separator.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)

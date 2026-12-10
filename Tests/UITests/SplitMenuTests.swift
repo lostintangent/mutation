@@ -1,7 +1,7 @@
 import XCTest
 
 /// Splits a terminal, maximizes it and closes it from its own right-click menu, which acts on the split clicked rather
-/// than the one with focus, splits a page from its menu too, and maximizes the page from its controls in the strip.
+/// than the one with focus, splits a page from its menu too, and maximizes the page from its handle.
 final class SplitMenuTests: AppTestCase {
 
     func testSplittingAndMaximizingFromATerminalsMenu() throws {
@@ -44,19 +44,30 @@ final class SplitMenuTests: AppTestCase {
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Split Right should open a terminal beside the page.")
         save("split-menu-page")
 
-        // A page draws nothing on itself, and its split's buttons sit with its controls in the strip once it has the
-        // keyboard. Maximize Split there fills the tab with the page, and Restore Split brings the terminal back.
+        // A page's handle shows at its top center, clear of a site's own controls in its corner. Maximize Split there
+        // fills the tab with the page, and Restore Split brings the terminal back.
         let page = app.webViews.firstMatch, window = app.windows.firstMatch
-        page.click()
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).hover()
         let maximize = window.buttons["Maximize Split"]
-        XCTAssertTrue(maximize.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(window.buttons["Close Split"].exists, app.debugDescription)
-        save("page-split-buttons")
-        maximize.click()
+        XCTAssertTrue(wait { maximize.exists && maximize.isHittable }, "The page's handle should show. \(app.debugDescription)")
+        XCTAssertEqual(window.buttons["Close Split"].frame.midX, page.frame.midX, accuracy: 70,
+                       "The page's handle should sit at its center.")
+        XCTAssertLessThan(maximize.frame.maxY, page.frame.midY, "The page's handle should sit at its top.")
+        save("page-handle")
+        press(maximize)
         XCTAssertTrue(wait { self.visibleTerminals().isEmpty }, "Maximize Split should fill the tab with the page.")
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).hover()
         let restore = window.buttons["Restore Split"]
-        XCTAssertTrue(restore.waitForExistence(timeout: 10), app.debugDescription)
-        restore.click()
+        XCTAssertTrue(wait { restore.exists && restore.isHittable }, app.debugDescription)
+        press(restore)
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Restore Split should bring the terminal back.")
+    }
+
+    /// Rests the pointer on a handle's button until the handle knows it's there, and presses it.
+    private func press(_ button: XCUIElement) {
+        button.hover()
+        Thread.sleep(forTimeInterval: 0.3)
+        XCTAssertTrue(wait { button.exists && button.isHittable }, "The handle should stay. \(app.debugDescription)")
+        button.click()
     }
 }
