@@ -188,18 +188,28 @@ import Testing
         #expect(window.isLocating && window.isEditingAddress)
     }
 
-    /// Split Right (Web) puts the blank page beside the focused split, with the field open on it.
-    @Test func aWebSplitOpensTheFieldOnABlankPageBesideTheFocusedSplit() throws {
+    /// A split opens more of its kind beside the focused split, or the other kind from Split Right (Web) or Split Right
+    /// (Terminal). A page opens blank with the field open on it.
+    @Test func aSplitOpensMoreOfItsKindOrTheOther() throws {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
         let terminal = workspace.terminal()
         let window = Window(tabs: [Tab(terminal)])
-        workspace.newPage(in: window, splitting: .horizontal)
         let tab = window.selectedTab
+        workspace.split(window, on: .horizontal, otherKind: true)
         #expect(window.tabs.count == 1 && tab.splits.count == 2)
         #expect(tab.orderedSplits.map(\.id).first == terminal.id && tab.focus != terminal.id)
         #expect(tab.focused.page?.address == Page.blank)
         #expect(window.isLocating && window.isEditingAddress)
+
+        (window.isLocating, window.isEditingAddress) = (false, false)
+        workspace.split(window, on: .vertical)
+        #expect(tab.splits.count == 3 && tab.focused.page?.address == Page.blank)
+        #expect(window.isLocating && window.isEditingAddress)
+        workspace.split(window, on: .vertical, otherKind: true)
+        #expect(tab.splits.count == 4 && tab.focused.page == nil)
+        workspace.split(window, on: .horizontal)
+        #expect(tab.splits.count == 5 && tab.focused.page == nil)
     }
 
     /// A recent's xmark forgets it, and the next recent comes in at the foot of the five opened last.

@@ -707,9 +707,11 @@ import Thrush
         save()
     }
 
-    /// Splits the focused split with a terminal in its folder, at its font size when it's a terminal.
-    package func split(_ window: Window, on axis: SplitTree.Axis) {
+    /// Splits the focused split with more of its kind, or with the other kind when `otherKind`: a terminal in its
+    /// folder, at its font size when it's a terminal, or a blank page with the field open on it.
+    package func split(_ window: Window, on axis: SplitTree.Axis, otherKind: Bool = false) {
         let focused = window.selectedTab.focused
+        if (focused.page != nil) != otherKind { return newPage(in: window, splitting: axis) }
         let new = terminal(in: focused.folder)
         if focused.page == nil { new.zoom = focused.zoom }
         open(new, in: window, inSplit: true, on: axis)

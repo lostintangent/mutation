@@ -80,8 +80,8 @@ extension Split {
             }
         }
 
-        /// Does the action to `split`, the selected tab's in its window. Splitting a maximized split restores the tab
-        /// and splits it in one motion.
+        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, and splitting
+        /// a maximized split restores the tab and splits it in one motion.
         @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController) {
             switch self {
             case .splitRight, .splitDown:
@@ -97,18 +97,27 @@ extension Split {
     }
 }
 
+extension Split {
+    /// The menus' items after Split Down that split a split with the other kind: Split Right (Web) and Split Down (Web)
+    /// beside a terminal, and Split Right (Terminal) and Split Down (Terminal) beside a page.
+    static func otherKinds(besidePage: Bool) -> [(title: String, symbol: String, axis: SplitTree.Axis)] {
+        let (kind, symbol) = besidePage ? ("Terminal", Symbol.terminal) : ("Web", Symbol.page)
+        return [("Split Right (\(kind))", symbol, .horizontal), ("Split Down (\(kind))", symbol, .vertical)]
+    }
+}
+
 extension SplitView {
-    /// What a right-click in the split and VoiceOver offer after its own items: its actions, with Split Right (Web) and
-    /// Split Down (Web) after Split Down, then Mute Split or Unmute Split, which the handle leaves
-    /// out, with Close Split after a separator.
+    /// What a right-click in the split and VoiceOver offer after its own items: its actions, with the splits of the
+    /// other kind after Split Down, then Mute Split or Unmute Split, which the handle leaves out, with Close Split after
+    /// a separator.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
         let mute = StripControl.Item(split.isMuted ? "Unmute Split" : "Mute Split",
                                      split.isMuted ? Symbol.unmute : Symbol.mute) { Workspace.shared.toggleMute(split) }
-        let pages = [(SplitTree.Axis.horizontal, "Split Right (Web)"), (.vertical, "Split Down (Web)")].map { axis, title in
-            StripControl.Item(title, Symbol.page) {
+        let others = Split.otherKinds(besidePage: split.page != nil).map { other in
+            StripControl.Item(other.title, other.symbol) {
                 tab.focus = split.id
-                Workspace.shared.newPage(in: controller.model, splitting: axis)
+                Workspace.shared.split(controller.model, on: other.axis, otherKind: true)
             }
         }
         return Split.Action.offered(in: tab).flatMap { action -> [NSMenuItem] in
@@ -117,7 +126,7 @@ extension SplitView {
             }
             (item.keyEquivalent, item.keyEquivalentModifierMask) = action.key
             switch action {
-            case .splitDown: return [item] + pages
+            case .splitDown: return [item] + others
             case .close: return [mute, .separator(), item]
             default: return [item]
             }

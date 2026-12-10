@@ -55,6 +55,7 @@ enum Symbol {
     static let mergeAllWindows = "arrow.triangle.merge"
     static let folder = "folder"
     static let page = "globe"
+    static let terminal = "apple.terminal"
 
     /// A favorite or recent location's icon: a folder, or a globe for a page.
     static func of(_ location: Location) -> String { location.isFolder ? folder : page }

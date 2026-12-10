@@ -1,7 +1,7 @@
 import XCTest
 
 /// Splits a terminal, maximizes it and closes it from its own right-click menu, which acts on the split clicked rather
-/// than the one with focus, splits a page from its menu too, and maximizes the page from its handle.
+/// than the one with focus, splits a page from its menu too, and maximizes and splits the page from its handle.
 final class SplitMenuTests: AppTestCase {
 
     func testSplittingAndMaximizingFromATerminalsMenu() throws {
@@ -31,7 +31,8 @@ final class SplitMenuTests: AppTestCase {
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 && self.terminal(first) == nil && self.terminal(second) != nil },
                       "Close Split should close the split clicked. \(app.debugDescription)")
 
-        // A page's menu offers the same after WebKit's own items. Split Right beside it opens a terminal.
+        // A page's menu offers the same after WebKit's own items, with the other kind's, so Split Right (Terminal) opens
+        // a terminal beside it.
         app.typeText("site=$(mktemp -d); echo '<h1>Menu page</h1>' > $site/index.html; " +
                      "python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
                      "runpy.run_module(\"http.server\", run_name=\"__main__\")' 8765 --bind 127.0.0.1 " +
@@ -40,8 +41,9 @@ final class SplitMenuTests: AppTestCase {
         open("http://127.0.0.1:8765/")
         XCTAssertTrue(app.webViews.staticTexts["Menu page"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         app.webViews.firstMatch.rightClick()
-        try XCTUnwrap(shown("Split Right"), app.debugDescription).click()
-        XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Split Right should open a terminal beside the page.")
+        try XCTUnwrap(shown("Split Right (Terminal)"), app.debugDescription).click()
+        XCTAssertTrue(wait { self.visibleTerminals().count == 1 },
+                      "Split Right (Terminal) should open a terminal beside the page.")
         save("split-menu-page")
 
         // A page's handle shows at its top center, clear of a site's own controls in its corner. Maximize Split there
@@ -61,6 +63,16 @@ final class SplitMenuTests: AppTestCase {
         XCTAssertTrue(wait { restore.exists && restore.isHittable }, app.debugDescription)
         press(restore)
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Restore Split should bring the terminal back.")
+
+        // Split Down in the page's handle opens more of its kind, an empty page with the field open on it.
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).hover()
+        let splitDown = window.buttons["Split Down"]
+        XCTAssertTrue(wait { splitDown.exists && splitDown.isHittable }, app.debugDescription)
+        press(splitDown)
+        let field = window.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Split Down on a page should open the field on a new page.")
+        XCTAssertEqual(visibleTerminals().count, 1, "Split Down on a page shouldn't open a terminal.")
+        save("page-split-down")
     }
 
     /// Rests the pointer on a handle's button until the handle knows it's there, and presses it.
