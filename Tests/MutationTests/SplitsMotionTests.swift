@@ -257,6 +257,32 @@ struct SplitsMotionTests {
         #expect(motion.hovered == nil, "A press off the handle should hide it.")
     }
 
+    /// A handle stays open under its menu of both kinds wherever the pointer goes, and goes with the menu unless the
+    /// pointer is back on it with nothing picked, since the pointer may not move again to let it go.
+    @Test func aHandleStaysUnderItsMenuOfBothKindsAndGoesWithIt() async throws {
+        let motion = SplitsMotion(), split = UUID()
+        func open() async -> Bool {
+            motion.pointer(reaching: split, onHandle: true)
+            guard await settles({ motion.hovered == split }) else { return false }
+            motion.pointer(reaching: split, onHandle: true)
+            motion.isShowingKinds = true
+            return motion.opened == split
+        }
+        #expect(await open())
+        motion.pointer(reaching: nil, onHandle: false)
+        motion.hideHandle(pressing: false)
+        #expect(motion.opened == split, "The handle should stay open while its menu is.")
+        motion.kindsClosed(picked: false, onHandle: true)
+        #expect(motion.opened == split, "A menu closed with nothing picked and the pointer on the handle should keep it.")
+
+        motion.isShowingKinds = true
+        motion.kindsClosed(picked: true, onHandle: true)
+        #expect(motion.hovered == nil, "Picking a kind should let the handle go.")
+        #expect(await open())
+        motion.kindsClosed(picked: false, onHandle: false)
+        #expect(motion.hovered == nil, "A menu closed away from the handle should let it go.")
+    }
+
     @Test func theFocusedSplitsHandleGoesOnceThePointerRestsOffIt() async throws {
         let motion = SplitsMotion(), split = UUID()
         // Moves the pointer in the split every 0.1 s, well inside the rest that hides its handle, until `condition`.

@@ -343,6 +343,13 @@ import SwiftUI
     /// its glass, until the menu closes.
     @ObservationIgnored var isShowingKinds = false
 
+    /// Lets the handle go with its menu of both kinds once the menu closes, unless nothing was `picked` and the pointer
+    /// is back `onHandle`, since the pointer may not move again to let it go.
+    func kindsClosed(picked: Bool, onHandle: Bool) {
+        isShowingKinds = false
+        if picked || !onHandle { hideHandle(pressing: false) }
+    }
+
     /// How long the pointer stays in a split before its handle shows, so sweeping across splits on the way to a tab
     /// shows nothing, how long it rests where the handle would be before the handle comes in under it, and how long it
     /// rests in the focused split before the handle goes, out of the way of what you type.

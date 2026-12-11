@@ -343,7 +343,7 @@ package struct SplitsView: View {
             }
             .onChanged { drag in
                 if tab.focus != split.id { tab.focus = split.id }
-                if holding == nil, motion.opened == split.id {
+                if holding == nil, controller.move == nil, motion.opened == split.id {
                     let actions = Split.Action.offered(in: tab)
                     if let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                        actions[index].axis != nil {
@@ -351,7 +351,6 @@ package struct SplitsView: View {
                     }
                 }
                 guard Self.travels(drag) else { return }
-                holding?.cancel()
                 if controller.move == nil {
                     controller.move = tab.splits.count > 1 ? Move(split, of: tab, from: controller)
                         : Move(lifting: tab, from: controller)
@@ -384,27 +383,30 @@ package struct SplitsView: View {
 
     /// Once a press has held still on a split button, opens a menu under it with both kinds, the split's own first,
     /// which takes the rest of the press as a system menu does, so letting go on a kind splits that way. The handle
-    /// stays open while the menu is.
+    /// stays open while the menu is, and closes with it unless the pointer is back on it with nothing picked.
     private func showKinds(of split: Split, splitting action: Split.Action, button: Int) async {
         try? await Task.sleep(for: .seconds(Self.hold))
-        guard !Task.isCancelled, let axis = action.axis, let canvas = motion.canvases.first(where: { $0.id == split.id }),
+        guard !Task.isCancelled else { return }
+        holding = nil
+        // A press can end, or lose its handle as you type, scroll or change tabs, without its gesture hearing of it, so
+        // the menu opens only for a press still down and still, on the open handle of a split on screen.
+        guard NSEvent.pressedMouseButtons & 1 == 1, controller.move == nil, tab.isSelected, motion.opened == split.id,
+              let canvas = motion.canvases.first(where: { $0.id == split.id }), !canvas.isClosing,
               let view = controller.window?.contentView else { return }
         let own = split.page == nil ? ("Terminal", Symbol.terminal) : ("Web", Symbol.page)
         let other = split.page == nil ? ("Web", Symbol.page) : ("Terminal", Symbol.terminal)
         let menu = NSMenu()
         for (index, kind) in [own, other].enumerated() {
             menu.addItem(StripControl.Item(kind.0, kind.1) {
-                tab.focus = split.id
-                Workspace.shared.split(controller.model, on: axis, otherKind: index == 1)
+                action.perform(on: split, in: tab, controller: controller, otherKind: index == 1)
             })
         }
         let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, in: tab, isOpen: true))
-        // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
-        let below = CGPoint(x: frame.minX, y: view.isFlipped ? frame.maxY + 8 : view.bounds.height - frame.maxY - 8)
         motion.isShowingKinds = true
-        menu.popUp(positioning: nil, at: below, in: view)
-        motion.isShowingKinds = false
-        holding = nil
+        // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
+        let picked = menu.popUp(positioning: nil, at: CGPoint(x: frame.minX, y: frame.maxY + 8), in: view)
+        let pointer = handle(near: view.convert(view.window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
+        motion.kindsClosed(picked: picked, onHandle: pointer?.split == split.id && pointer?.isOn == true)
         menusShown += 1
     }
 
@@ -630,7 +632,7 @@ private struct SplitHandle: View {
         .onContinuousHover(coordinateSpace: .local) { phase in
             guard case .active(let point) = phase else { return hovered = nil }
             // The handle takes the pointer from the splits under it, so it tells their motion the pointer's on it,
-            // which keeps it and grows the grip once the pointer rests.
+            // which keeps it and grows the grip.
             if controller.move == nil { controller.motion(of: tab).pointer(reaching: split.id, onHandle: true) }
             guard !isGrip else { return }
             let index = Self.button(at: point, of: actions.count)

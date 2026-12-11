@@ -61,7 +61,7 @@ final class SplitMenuTests: AppTestCase {
         save("split-menu-page")
 
         // A page's handle waits at its top center as a grip, clear of the site's own navigation, and grows into its
-        // buttons once the pointer rests on it. Maximize Split there fills the tab with the page, and Restore Split
+        // buttons once the pointer reaches it. Maximize Split there fills the tab with the page, and Restore Split
         // brings the terminal back.
         let page = app.webViews.firstMatch, window = app.windows.firstMatch
         let maximize = window.buttons["Maximize Split"]
@@ -134,6 +134,7 @@ final class SplitMenuTests: AppTestCase {
         web.click()
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Web in the menu should open a page beside the terminal.")
         XCTAssertGreaterThanOrEqual(field.frame.minX, terminal.frame.maxX, "The page should open right of the terminal.")
+        XCTAssertTrue(window.buttons["Close Split"].waitForNonExistence(timeout: 5), "The handle should go with the menu.")
         app.typeKey(.escape, modifierFlags: [])
 
         // The handle takes its next press as it always does.

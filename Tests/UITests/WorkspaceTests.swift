@@ -21,7 +21,7 @@ final class WorkspaceTests: AppTestCase {
         save("splits")
 
         // In the split you're in, the handle goes once the pointer rests off it, out of the way of what you type, and
-        // its grip grows into the buttons while the pointer rests on it. Anywhere in a split you're not in shows that
+        // its grip grows into the buttons while the pointer is on it. Anywhere in a split you're not in shows that
         // one's grip, which grows the same way.
         let focused = frame(of: third), rest = frame(of: second)
         let closeSplit = window.buttons["Close Split"]
@@ -156,8 +156,8 @@ final class WorkspaceTests: AppTestCase {
         save("tab")
 
         // The handle's buttons act on their own split: Split Down splits this tab of one split, which has nothing to
-        // maximize, and the new split's Close Split closes it. Each is the split you're in, so the pointer rests on its
-        // grip, where the grown handle stays.
+        // maximize, and the new split's Close Split closes it. Each is the split you're in, so the pointer stays on its
+        // grip, which the grown handle covers.
         grow(frame(of: tab))
         let splitDown = window.buttons["Split Down"]
         XCTAssertTrue(splitDown.exists, app.debugDescription)

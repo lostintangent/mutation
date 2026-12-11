@@ -111,9 +111,9 @@ import XCTest
                       "Esc should close Settings. \(app.debugDescription)")
     }
 
-    /// Grows the handle of the split on screen at `frame`: moves the pointer in the split so its grip shows, then rests
-    /// it on the grip, 5 pt below the strip at the split's top center, until the grip grows into the buttons. It returns
-    /// the grip's place, which the grown handle covers.
+    /// Grows the handle of the split on screen at `frame`: moves the pointer in the split so its grip shows, then onto
+    /// the grip, 5 pt below the strip at the split's top center, which grows into the buttons. It returns the grip's
+    /// place, which the grown handle covers.
     @discardableResult
     func grow(_ frame: CGRect) -> XCUICoordinate {
         let window = app.windows.firstMatch
@@ -127,7 +127,7 @@ import XCTest
         let grip = point(frame.midX, max(frame.minY, window.frame.minY + 52) + 14)
         grip.hover()
         let close = window.buttons["Close Split"]
-        XCTAssertTrue(wait { close.exists && close.isHittable }, "A rest on the grip should grow it. \(app.debugDescription)")
+        XCTAssertTrue(wait { close.exists && close.isHittable }, "The pointer on the grip should grow it. \(app.debugDescription)")
         return grip
     }
 
