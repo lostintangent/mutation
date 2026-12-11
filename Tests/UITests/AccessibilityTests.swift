@@ -34,17 +34,18 @@ final class AccessibilityTests: AppTestCase {
         let window = app.windows.firstMatch
         open(try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_PAGE"]))
         XCTAssertTrue(app.webViews.staticTexts["Mutation page"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
-        // The pointer leaves the strip, and the capsule fades out.
+        // The capsule shows while the page has the keyboard, with the pointer resting in the page.
         window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).hover()
         Thread.sleep(forTimeInterval: 1.5)
-        // Out of sight, the capsule's controls stay where VoiceOver and Full Keyboard Access find them.
         for name in ["Back", "Forward", "Address", "Reload"] {
-            XCTAssertTrue(window.buttons[name].exists, "\(name) left the accessibility tree with the capsule hidden")
+            XCTAssertTrue(window.buttons[name].exists, "\(name) left the accessibility tree")
         }
-        audit("capsule-hidden")
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0)).withOffset(CGVector(dx: 0, dy: 26)).hover()
-        Thread.sleep(forTimeInterval: 1)
-        audit("capsule-shown")
+        audit("capsule")
+        // On the address its hover fill shows, then its tooltip, which the audit waits for so every run sees the same.
+        window.buttons["Address"].hover()
+        XCTAssertTrue(app.helpTags.firstMatch.waitForExistence(timeout: 10),
+                      "The address's tooltip should show. \(app.debugDescription)")
+        audit("capsule-hovered")
     }
 
     func testLocationField() throws {
@@ -213,6 +214,13 @@ final class AccessibilityTests: AppTestCase {
         ("SwiftUI hosting an AppKit view that has the keyboard, such as the terminal, a page or a field, leaves the audit "
             + "a parent and child it can't name. It names no element, and none of Mutation's own views is involved.",
          { issue, element in issue.auditType == .parentChild && element == nil }),
+        // Run 48683467639 audited the address as its tooltip came up.
+        ("AppKit's tooltip for a control's help reads to the audit with no label, title or value. The control it belongs "
+            + "to carries the same text as its own label or value.",
+         { issue, element in
+             issue.auditType == .sufficientElementDescription && element?.elementType == .helpTag
+                 && element?.label.isEmpty == true
+         }),
     ]
 
     /// The contrast of an element's text as the screen shows it, the way a person reads it: the color farthest from
