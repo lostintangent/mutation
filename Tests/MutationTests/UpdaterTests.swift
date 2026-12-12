@@ -24,10 +24,10 @@ import Testing
     }
 
     @Test func theRunningVersionsReleaseIsListedByItsTagBesideTheLatest() {
-        #expect(Updater.feed(of: "0.13.0", beside: URL(string: "https://api.github.com/repos/lostintangent/mutation/releases/latest")!)
-            == URL(string: "https://api.github.com/repos/lostintangent/mutation/releases/tags/v0.13.0"))
-        #expect(Updater.feed(of: "0.13.0", beside: URL(string: "http://127.0.0.1:8080/latest.json")!)
-            == URL(string: "http://127.0.0.1:8080/tags/v0.13.0"))
+        #expect(Updater.feed(of: "0.13.0", beside: URL(string: "https://github.com/lostintangent/mutation/releases/latest/download/release.json")!)
+            == URL(string: "https://github.com/lostintangent/mutation/releases/download/v0.13.0/release.json"))
+        #expect(Updater.feed(of: "0.13.0", beside: URL(string: "http://127.0.0.1:8080/latest/download/release.json")!)
+            == URL(string: "http://127.0.0.1:8080/download/v0.13.0/release.json"))
     }
 
     @Test func theNotesReadAsHeadingsParagraphsAndBullets() {

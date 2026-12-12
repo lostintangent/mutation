@@ -329,7 +329,7 @@ def feed(bundle, work, signing):
             pass
 
         def do_GET(self):
-            if self.path == "/latest.json" and not listed.is_set():
+            if self.path == "/latest/download/release.json" and not listed.is_set():
                 listed.set()
                 self.path = "/running.json"
             super().do_GET()
@@ -341,14 +341,15 @@ def feed(bundle, work, signing):
                 "published_at": "2026-12-07T20:30:00Z",
                 "assets": [{"name": "Mutation.zip", "browser_download_url": f"{address}/Mutation.zip"}]})
         release = listing(version)
-        (site / "latest.json").write_text(release)
         (site / "running.json").write_text(listing(running))
-        # What's New in the new version asks for its release by its tag, beside the latest.
-        (site / "tags").mkdir()
-        (site / "tags" / f"v{version}").write_text(release)
+        # The feed's files sit where a release's do on GitHub, the latest's under latest/download and each tag's under
+        # download/<tag>, where What's New in the new version asks for its own.
+        for folder in (site / "latest/download", site / f"download/v{version}"):
+            folder.mkdir(parents=True)
+            (folder / "release.json").write_text(release)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            yield dict(MUTATION_UPDATE=version), dict(updates=f"{address}/latest.json")
+            yield dict(MUTATION_UPDATE=version), dict(updates=f"{address}/latest/download/release.json")
         finally:
             server.shutdown()
 

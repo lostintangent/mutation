@@ -5,9 +5,12 @@ name: Release
 # It keeps the app with the run as Mutation.zip, which the app updates itself from, and Mutation.dmg, which people
 # install from, and a published release gets both. Without a passing CI run and UI suite at the commit it fails,
 # naming which. With no Developer ID it signs ad hoc as a dry run, and a release gets no app.
+#
+# A release that has its app also gets release.json, its listing in the form GitHub's API gives, which the app checks for
+# updates, since the API answers only 60 requests an hour from one address. Editing a release writes it again.
 on:
   release:
-    types: [published]
+    types: [published, edited]
   # Naming a draft release takes the same path a published one does and attaches the app to it, which proves a change.
   workflow_dispatch:
     inputs:
@@ -22,6 +25,7 @@ permissions:
 jobs:
   app:
     name: Sign and notarize
+    if: github.event.action != 'edited'
     runs-on: xcode-27
     timeout-minutes: 40
     env:
@@ -182,3 +186,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.release }}
         run: gh release upload "$TAG" Mutation.zip Mutation.dmg --repo "$GITHUB_REPOSITORY"
+
+  listing:
+    name: List the release for the app's updates
+    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event.action == 'edited') }}
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.release }}
+    steps:
+      # The list of releases holds drafts too, which a release by its tag doesn't.
+      - name: Attach the release's listing, once it has the app
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.tag_name == env.TAG)
+            | {tag_name, html_url, body, published_at, assets: [.assets[] | {name, browser_download_url}]}' > release.json
+          if ! jq -e '.assets | any(.name == "Mutation.zip")' release.json > /dev/null; then
+            echo "::notice title=No listing::$TAG doesn't have its app yet."
+            exit 0
+          fi
+          gh release upload "$TAG" release.json --clobber --repo "$GITHUB_REPOSITORY"

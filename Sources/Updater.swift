@@ -35,9 +35,10 @@ import Security
 
     /// The running version, such as 0.14.0.
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-    /// Where the latest release is listed, or the `updates` default's feed, for tests.
+    /// Where the latest release is listed, or the `updates` default's feed, for tests. Each release carries its listing
+    /// as a file, since GitHub's API answers only 60 requests an hour from one address, which a shared network spends.
     static let feed = UserDefaults.standard.string(forKey: "updates").flatMap(URL.init(string:))
-        ?? URL(string: "https://api.github.com/repos/lostintangent/mutation/releases/latest")!
+        ?? URL(string: "https://github.com/lostintangent/mutation/releases/latest/download/release.json")!
     private static let folder = URL.cachesDirectory
         .appending(path: (Bundle.main.bundleIdentifier ?? "Mutation") + "/Update", directoryHint: .isDirectory)
 
@@ -147,14 +148,17 @@ import Security
         try await release(at: feed(of: version))
     }
 
-    /// The release a feed lists.
+    /// The release a feed lists. A release that has no listing yet, as while its app is still being signed, has nothing
+    /// to install.
     private static func release(at feed: URL) async throws -> Release? {
-        // Each look asks again, since a cached answer, which GitHub allows for a minute, would miss a release.
-        var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        // Each look asks again, since a cached answer would miss a release.
+        let request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData)
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { throw URLError(.badServerResponse) }
-        return release(from: data)
+        switch (response as? HTTPURLResponse)?.statusCode ?? 200 {
+        case 200: return release(from: data)
+        case 404: return nil
+        default: throw URLError(.badServerResponse)
+        }
     }
 
     private func download(_ release: Release) {
@@ -205,10 +209,11 @@ import Security
                        released: feed.publishedAt, app: app.browserDownloadUrl)
     }
 
-    /// Where the release of `version` is listed, beside the latest release in `latest`, as GitHub lists a release by
-    /// its tag.
+    /// Where the release of `version` is listed, beside the latest release's listing in `latest`, as GitHub serves the
+    /// latest release's files from `latest/download` and a tag's from `download/<tag>`.
     static func feed(of version: String, beside latest: URL = feed) -> URL {
-        latest.deletingLastPathComponent().appending(path: "tags/v\(version)")
+        let releases = latest.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return releases.appending(path: "download/v\(version)/\(latest.lastPathComponent)")
     }
 
     /// Whether one version comes after another, part by part, so 0.14.0 follows 0.13.2 and 0.10 follows 0.9.
