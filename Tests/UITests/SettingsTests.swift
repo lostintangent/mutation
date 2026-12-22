@@ -22,29 +22,29 @@ final class SettingsTests: AppTestCase {
         save("cursor-program-block")
         app.typeText("printf '\\e[0 q'\n")
         save("cursor-default-bar")
-        let columns = self.columns()
+        let columns = try self.columns()
 
         // ⌘= and ⌘+ each zoom the split in a point, and ⌘− zooms it out, to 15 points.
         for key in ["=", "=", "+", "-"] { app.typeKey(key, modifierFlags: .command) }
-        let stepped = self.columns()
+        let stepped = try self.columns()
         XCTAssertLessThan(stepped, columns, "⌘+ should make the font larger.")
 
         // A split made from it starts at its size, so ⌘0 there makes its font smaller and leaves the first split's.
         app.typeKey("d", modifierFlags: .command)
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, app.debugDescription)
-        let split = self.columns()
+        let split = try self.columns()
         app.typeKey("0", modifierFlags: .command)
-        XCTAssertGreaterThan(self.columns(), split, "The new split should start at 15 points and reset to 13.")
+        XCTAssertGreaterThan(try self.columns(), split, "The new split should start at 15 points and reset to 13.")
         save("split-reset")
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, app.debugDescription)
-        XCTAssertEqual(self.columns(), stepped, "The first split should keep its size.")
+        XCTAssertEqual(try self.columns(), stepped, "The first split should keep its size.")
 
         // Both Option keys become Meta, so ⌥B moves back a word, and a larger font gives every open terminal fewer
         // columns. The split keeps its two points over it, at 22.
         change(optionAsMeta: "Both Option Keys", cursor: "Underline", size: 20)
         typeBackWord("both", expecting: "xtwo")
-        let larger = self.columns()
+        let larger = try self.columns()
         XCTAssertLessThan(larger, columns * 2 / 3, "The open terminal should take the larger font.")
         save("larger")
 
@@ -53,10 +53,10 @@ final class SettingsTests: AppTestCase {
         app.launch()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         typeBackWord("kept", expecting: "xtwo")
-        XCTAssertEqual(self.columns(), larger, "The font size should be kept.")
+        XCTAssertEqual(try self.columns(), larger, "The font size should be kept.")
         save("relaunched")
         app.typeKey("0", modifierFlags: .command)
-        let reset = self.columns()
+        let reset = try self.columns()
         XCTAssertGreaterThan(reset, larger, "⌘0 should bring the split back to the Settings size.")
         XCTAssertLessThan(reset, columns * 3 / 4, "⌘0 should keep the Settings size.")
 
@@ -128,17 +128,10 @@ final class SettingsTests: AppTestCase {
     }
 
     /// The shell the focused terminal runs, bash or zsh, from the variable each sets.
-    private func shell() -> String {
+    private func shell() -> String? {
         step += 1
-        app.typeText("echo shell\(step)-${BASH_VERSION:+bash}${ZSH_VERSION:+zsh}\n")
-        let pattern = try! Regex("shell\(step)-(bash|zsh)")
-        var shell = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            guard let match = self.text().firstMatch(of: pattern), let found = match.output[1].substring else { return false }
-            shell = String(found)
-            return true
-        }, app.debugDescription)
-        return shell
+        app.typeText("echo \"shell\(step)=${BASH_VERSION:+bash}${ZSH_VERSION:+zsh}.\"\n")
+        return printed("shell\(step)")
     }
 
     /// Chooses Option as Meta and Cursor on their pages, then steps Font Size with − and +, which step it while its
@@ -191,17 +184,10 @@ final class SettingsTests: AppTestCase {
     }
 
     /// The columns the terminal has, from its shell's COLUMNS variable.
-    private func columns() -> Int {
+    private func columns() throws -> Int {
         step += 1
-        app.typeText("echo cols\(step)-$COLUMNS\n")
-        let pattern = try! Regex("cols\(step)-([0-9]+)")
-        var columns = 0
-        XCTAssertTrue(wait(timeout: 20) {
-            guard let match = self.text().firstMatch(of: pattern), let found = match.output[1].substring else { return false }
-            columns = Int(found) ?? 0
-            return true
-        }, app.debugDescription)
-        return columns
+        app.typeText("echo \"cols\(step)=$COLUMNS.\"\n")
+        return try XCTUnwrap(printed("cols\(step)").flatMap(Int.init), app.debugDescription)
     }
 
     private func text() -> String {

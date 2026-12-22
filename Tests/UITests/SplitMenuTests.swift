@@ -47,12 +47,9 @@ final class SplitMenuTests: AppTestCase {
 
         // A page's menu offers the same after WebKit's own items, with the other kind's, so Split Right (Terminal) opens
         // a terminal beside it.
-        app.typeText("site=$(mktemp -d); echo '<h1>Menu page</h1>' > $site/index.html; " +
-                     "python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
-                     "runpy.run_module(\"http.server\", run_name=\"__main__\")' 8765 --bind 127.0.0.1 " +
-                     "--directory $site 2> /dev/null &\n")
-        Thread.sleep(forTimeInterval: 1)
-        open("http://127.0.0.1:8765/")
+        let port = try makeSite(["index.html": Data("<h1>Menu page</h1>".utf8)])
+        serveSite()
+        open("http://127.0.0.1:\(port)/")
         XCTAssertTrue(app.webViews.staticTexts["Menu page"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         app.webViews.firstMatch.rightClick()
         try XCTUnwrap(shown("Split Right (Terminal)"), app.debugDescription).click()
