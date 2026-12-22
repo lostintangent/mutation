@@ -3,79 +3,53 @@ import SwiftUI
 
 /// Moves a window's keyboard between its splits.
 ///
-/// Each split marks its place with a ``Marker``. Focusing a split gives the keyboard straight to the split's own view,
-/// its terminal or web page, wherever the splits around it are moving. The focus follows the keyboard back to the split
-/// whose view is on top where the keyboard is, so a click, a drop, a shortcut and a reopen all leave the keyboard in the
-/// split the tab focuses.
+/// Each split's view takes the keyboard for its split and says when it has it, through SwiftUI's focus, which finds the
+/// split's own view, its terminal or web page, wherever the splits around it are moving. The focus follows the keyboard
+/// back to the split it's in, so a click, a drop, a shortcut and a reopen all leave the keyboard in the split the tab
+/// focuses.
 @MainActor final class Keyboard {
     private unowned let controller: WindowController
-    private var markers: [UUID: Weak] = [:]
-    /// The split the keyboard is on its way to, until it takes it, another focus takes its place or it closes.
-    private var pending: UUID?
+    /// The split the keyboard is on its way to, until it takes it, another focus takes its place or it closes. The
+    /// window opens with the keyboard on its way to the selected tab's focus, whichever terminal mounts first, unless
+    /// the palette or the location field opens before that.
+    private lazy var pending: UUID? = model.selectedTab.focus
+    /// The split the keyboard is in, whether its own view has it or a field of its own, such as its find bar's.
+    private(set) var holder: UUID?
+    /// Whether a press is on its way to a view, which might take the keyboard.
+    private var isPressed = false
     private var settling: Task<Void, Never>?
     /// Keys typed while the keyboard is on its way to a split, which reach it once it takes the keyboard.
     private var held: [NSEvent] = []
-    private var firstResponder: NSKeyValueObservation?
-
-    private struct Weak { weak var view: NSView? }
+    /// What each split in the window takes the keyboard through. SwiftUI gives it the keyboard at its next update.
+    private var takers: [UUID: FocusState<Bool>.Binding] = [:]
 
     private var model: Window { controller.model }
-    private var window: NSWindow? { controller.window }
 
     init(of controller: WindowController) {
         self.controller = controller
     }
 
-    /// Follows the window's keyboard until the window closes. The window opens with the keyboard on its way to the
-    /// selected tab's focus, whichever terminal mounts first.
-    func attach(to window: NSWindow?) {
-        guard let window else {
-            firstResponder = nil
-            return cancel()
-        }
-        pending = model.selectedTab.focus
-        firstResponder = window.observe(\.firstResponder) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.follow(onClick: NSApp.currentEvent?.type == .leftMouseDown) }
-        }
-    }
-
     // MARK: To a split
 
-    /// Gives the keyboard to a split. A split already in the window, as a shown tab's is, takes it in this update, so
-    /// the frame that shows the split draws it with the keyboard. A new split's views are placed by SwiftUI after this
-    /// update, and a busy window can take a while to place them, so the keyboard waits for them however long they
-    /// take, until another focus takes its place or the split closes. A split that holds the keyboard already keeps it
-    /// where it is, in its find field say. The keys typed on the way reach the split once it takes the keyboard.
+    /// Gives the keyboard to a split. A split already in the window, as a shown tab's is, takes it as the window lays
+    /// out this update, so the frame that shows the split draws it with the keyboard. A new split's views are placed by
+    /// SwiftUI after this update, and a busy window can take a while to place them, so the keyboard waits for them
+    /// however long they take, until another focus takes its place or the split closes. A split that holds the keyboard
+    /// already keeps it where it is, in its find field say. The keys typed on the way reach the split once it takes the
+    /// keyboard.
     func focus(_ split: UUID) {
         if pending != split { held = [] }
         pending = split
-        take(split)
-        settle()
-    }
-
-    /// Finishes the keyboard's way to a split once the update that sent it there, or that placed the split's views,
-    /// has landed. The split takes the keyboard and the keys typed for it, or it waits for its views to reach the
-    /// window or move, or the focus ends as the split closes.
-    private func settle() {
-        settling?.cancel()
-        settling = Task { @MainActor [controller] in
-            await Task.yield()
-            guard !Task.isCancelled, let split = pending else { return }
-            if hasClosed(split) { return cancel() }
-            guard take(split) else { return }
-            pending = nil
-            releaseKeys()
-            controller.palette.prepare()
-            controller.overlay.prepareWhenQuiet()
-        }
+        isPressed = false
+        ask()
     }
 
     /// Gives the keyboard to the split a tab focuses in place of `previous`. Once `previous` has closed, as its program
     /// ends say, the keyboard moves on only from that split or the window itself, so the palette, the location field or
     /// another split's find bar keeps it.
     func focus(_ split: UUID, after previous: UUID) {
-        if hasClosed(previous), pending == nil, let responder = window?.firstResponder, responder !== window,
-           !isIn(previous) { return }
+        if hasClosed(previous), pending == nil, let window = controller.window, window.firstResponder !== window,
+           holder != previous { return }
         focus(split)
     }
 
@@ -86,30 +60,48 @@ import SwiftUI
         controller.window?.makeFirstResponder(nil)
     }
 
-    /// Whether a view takes the keyboard for a split that has closed, as a closing split's do until they've moved out
-    /// of the window.
-    func isClosing(_ view: NSView) -> Bool {
-        markers.keys.contains { hasClosed($0) && views(of: $0).contains { $0 === view } }
+    /// Gives the keyboard back to the view in a split that the palette took it from, its find field say. SwiftUI says
+    /// nothing of a split that lost the keyboard and has it back by the window's next update.
+    func giveBack(to view: NSView, in split: UUID?) {
+        controller.window?.makeFirstResponder(view)
+        holder = split
     }
 
+    /// Asks the split that is getting the keyboard to take it.
+    private func ask() {
+        guard let pending, !isPressed else { return }
+        if holder == pending { return settle() }
+        // A split that lost the keyboard since the window's last update still reads as having it, and asking for what it
+        // has does nothing. So it gives the keyboard up first, and asks again once it has.
+        guard let taker = takers[pending] else { return }
+        taker.wrappedValue = !taker.wrappedValue
+    }
+
+    /// Whether a split has closed, though its view may still be on its way out of the window.
     private func hasClosed(_ split: UUID) -> Bool {
         !model.tabs.contains { $0.splits[split] != nil }
     }
 
-    /// Gives the keyboard to a split's own view now, its terminal or web page, if it's in the window, and returns
-    /// whether the split has it. Of the views that take the keyboard there, it's the largest.
-    @discardableResult func take(_ split: UUID) -> Bool {
-        if isIn(split) { return true }
-        let view = views(of: split).max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
-        return view.map { window?.makeFirstResponder($0) == true } ?? false
-    }
-
-    /// Stops moving the keyboard to a split and drops the keys typed for it, as the location field opens to take the
-    /// keyboard itself.
+    /// Stops moving the keyboard to a split and drops the keys typed for it, as something else, such as the location
+    /// field, takes the keyboard.
     func cancel() {
+        holder = nil
         pending = nil
         settling?.cancel()
         held = []
+    }
+
+    /// Lets the split have the keys typed for it once the update that gave it the keyboard has landed.
+    private func settle() {
+        settling?.cancel()
+        settling = Task { @MainActor [controller] in
+            await Task.yield()
+            guard !Task.isCancelled, let pending, pending == holder else { return }
+            self.pending = nil
+            releaseKeys()
+            controller.palette.prepare()
+            controller.overlay.prepareWhenQuiet()
+        }
     }
 
     // MARK: Keys typed on the way
@@ -124,9 +116,9 @@ import SwiftUI
             held.append(key)
             return true
         }
-        guard let split = pending else { return false }
-        settle()
-        if held.isEmpty, isIn(split) { return false }
+        guard let pending, !hasClosed(pending) else { return false }
+        ask()
+        if held.isEmpty, holder == pending { return false }
         held.append(key)
         return true
     }
@@ -137,123 +129,60 @@ import SwiftUI
         for key in keys { NSApp.sendEvent(key) }
     }
 
-    // MARK: Back to the focus
+    // MARK: From a split
 
-    /// Focuses the split that took the keyboard, unless the keyboard is in the palette, New Tab's list or Settings,
-    /// which float over the splits. While the keyboard is on its way to another split, only a click takes it elsewhere,
-    /// since AppKit hands it on by itself as views come and go.
-    func follow(onClick: Bool) {
-        guard !controller.palette.isOpen, controller.strip.list == nil, let view = window?.firstResponder as? NSView,
-              let split = split(holding: view)
-        else { return }
-        if let pending, pending != split {
-            guard onClick else { return }
-            cancel()
+    /// Notes a press, which can take the keyboard anywhere. SwiftUI moves the keyboard at the window's next update, so
+    /// what it was asked before the press lands first, and what's asked during it waits until the press has landed.
+    func pressed() {
+        controller.window?.layoutIfNeeded()
+        isPressed = true
+        Task {
+            controller.window?.layoutIfNeeded()
+            isPressed = false
+            ask()
         }
+    }
+
+    /// Focuses the split that took the keyboard, unless it's in a tab that isn't showing, or the keyboard is in the
+    /// palette, New Tab's list or Settings, which float over the splits. While the keyboard is on its way to another
+    /// split, only a press takes it elsewhere, since AppKit hands it on by itself as views come and go.
+    fileprivate func moved(to split: UUID) {
+        if isPressed, pending != split { cancel() }
+        holder = split
+        if pending != nil { return ask() }
         let tab = model.selectedTab
+        guard !controller.palette.isOpen, controller.strip.list == nil, tab.splits[split] != nil else { return }
         if tab.focus != split { tab.focus = split }
     }
 
-    /// The selected tab's split a view lies in, once the view is on top at its middle. Hidden tabs keep their views
-    /// in the window, right where the selected tab's might be, and the splits around a new one can be moving over it.
-    private func split(holding view: NSView) -> UUID? {
-        guard view.window === window else { return nil }
-        let frame = view.convert(view.bounds, to: nil)
-        guard let top = responder(atMiddleOf: frame),
-              top === view || top.isDescendant(of: view) || view.isDescendant(of: top) else { return nil }
-        let tab = model.selectedTab
-        return ([tab.focus] + tab.tree.splits).first { place(of: $0)?.contains(frame) == true }
+    fileprivate func left(_ split: UUID) {
+        if holder == split { holder = nil }
+        if pending == split { ask() }
     }
 
-    /// The view that takes the keyboard in the middle of the part of a frame below the strip, which the window's top
-    /// holds.
-    private func responder(atMiddleOf frame: CGRect) -> NSView? {
-        guard let content = controller.content else { return nil }
-        let top = min(frame.maxY, content.frame.maxY - StripMotion.height)
-        guard top > frame.minY else { return nil }
-        let point = CGPoint(x: frame.midX, y: (frame.minY + top) / 2)
-        var view = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
-        while let candidate = view, !candidate.acceptsFirstResponder { view = candidate.superview }
-        return view === content || view === content.hosting ? nil : view
-    }
-
-    // MARK: A split's views
-
-    /// Whether the keyboard is in a split, which a new terminal can take for itself as it lands. It asks the split's
-    /// own views, since a hit test through the window's SwiftUI views costs the frame that adds a split half a
-    /// millisecond.
-    private func isIn(_ split: UUID) -> Bool {
-        guard let responder = window?.firstResponder as? NSView else { return false }
-        return views(of: split).contains { $0 === responder }
-    }
-
-    /// The views that take the keyboard in a split's frame, of those nearest the split's marker, such as its terminal
-    /// and its find field. A view counts by the frame SwiftUI gives the view it lies in, since a terminal keeps its own
-    /// size while it's hidden and takes its split's as it shows. Each tab keeps its views in a container of its own, so
-    /// a hidden tab's split in the same place never answers, and a closing split's view lies outside the frames of the
-    /// splits taking its space until they've grown over it.
-    private func views(of split: UUID) -> [NSView] {
-        guard let place = place(of: split), let content = controller.content else { return [] }
-        func keyboards(in view: NSView) -> [NSView] {
-            guard !view.isHidden else { return [] }
-            return (view.acceptsFirstResponder ? [view] : []) + view.subviews.flatMap(keyboards)
-        }
-        var container = markers[split]?.view?.superview
-        while let view = container, view !== content, view !== content.hosting {
-            let views = view.subviews.filter { place.contains($0.convert($0.bounds, to: nil)) }.flatMap(keyboards)
-            if !views.isEmpty { return views }
-            container = view.superview
-        }
-        return []
-    }
-
-    /// Where a split's marker is in the window, with a point around it for rounding.
-    private func place(of split: UUID) -> CGRect? {
-        guard let marker = markers[split]?.view, marker.window === window else { return nil }
-        return marker.convert(marker.bounds, to: nil).insetBy(dx: -1, dy: -1)
-    }
-
-    /// A view behind a split that marks where it is in the window.
-    struct Marker: NSViewRepresentable {
+    /// Takes the keyboard for a split when the window sends it there, and says when the split has it.
+    struct Taker: ViewModifier {
+        let split: Split
         let controller: WindowController
-        let split: UUID
+        @FocusState private var hasKeyboard: Bool
 
-        func makeNSView(context: Context) -> NSView { Probe(controller: controller, split: split) }
-        func updateNSView(_ view: NSView, context: Context) {}
-
-        private final class Probe: NSView {
-            let controller: WindowController
-            let split: UUID
-            init(controller: WindowController, split: UUID) {
-                self.controller = controller
-                self.split = split
-                super.init(frame: .zero)
-            }
-            required init?(coder: NSCoder) { nil }
-            override func viewDidMoveToWindow() {
-                super.viewDidMoveToWindow()
-                if window != nil { controller.keyboard.mark(split, with: self) } else { moved() }
-            }
-            override func setFrameSize(_ size: NSSize) {
-                super.setFrameSize(size)
-                moved()
-            }
-            override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-            /// Settles the keyboard's way to the split once its marker has moved, or left the window as the split
-            /// closes.
-            private func moved() { controller.keyboard.settle(for: split) }
+        func body(content: Content) -> some View {
+            content
+                .focused($hasKeyboard)
+                .onChange(of: hasKeyboard) { _, hasKeyboard in
+                    if hasKeyboard { controller.keyboard.moved(to: split.id) } else { controller.keyboard.left(split.id) }
+                }
+                .onDisappear {
+                    controller.keyboard.left(split.id)
+                    // A split that moved to another tab has its place there already.
+                    if controller.keyboard.hasClosed(split.id) { controller.keyboard.takers[split.id] = nil }
+                }
+                // The split's own view joins the window after this, in the same update, and SwiftUI drops a request for a
+                // view that isn't there yet, so a new split asks once the update has landed.
+                .onAppear {
+                    controller.keyboard.takers[split.id] = $hasKeyboard
+                    Task { if controller.keyboard.pending == split.id { controller.keyboard.ask() } }
+                }
         }
-    }
-
-    private func mark(_ split: UUID, with view: NSView) {
-        markers = markers.filter { $0.value.view != nil }
-        markers[split] = Weak(view: view)
-        if pending == split { focus(split) }
-        controller.overlay.watchSize(of: split)
-    }
-
-    private func settle(for split: UUID) {
-        if pending == split { settle() }
     }
 }

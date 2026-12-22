@@ -101,6 +101,8 @@ import Thrush
     private(set) var appearance = SpringValue(0)
     /// What had the keyboard before the palette took it, which has it back when the palette closes.
     @ObservationIgnored private weak var keyboard: NSResponder?
+    /// The split that was in, if it was in one.
+    @ObservationIgnored private var split: UUID?
     /// The field, so a palette that opens again before it has faded out takes the keyboard again.
     @ObservationIgnored weak var field: NSTextField?
     /// The view the palette draws in.
@@ -168,7 +170,11 @@ import Thrush
         isReady = true
         if !isOpen {
             leaveLocationField()
+            // The window's update moves the keyboard to a tab or split just focused, so it lands before the palette
+            // takes the keyboard.
+            window.layoutIfNeeded()
             keyboard = Self.keeper(of: window.firstResponder)
+            split = controller.keyboard.holder
         }
         controller.keyboard.cancel()
         // The last list puts back what it changed and goes first, with what was typed for it, so the new list starts
@@ -251,9 +257,11 @@ import Thrush
         list = nil
         fadeOut()
         guard let window = controller.window else { return }
-        // A split that closed while the palette was open leaves the keyboard to the one taking its place.
-        if let view = keyboard as? NSView, view.window === window, !controller.keyboard.isClosing(view) {
-            window.makeFirstResponder(view)
+        // A split the tab no longer focuses, as when it closed or a new tab opened just before the palette, leaves the
+        // keyboard to the one the tab focuses now.
+        if let view = keyboard as? NSView, view.window === window,
+           split == nil || split == controller.model.selectedTab.focus {
+            controller.keyboard.giveBack(to: view, in: split)
         } else {
             controller.keyboard.returnToSplit()
         }
@@ -266,11 +274,11 @@ import Thrush
         clock.start()
     }
 
-    /// Closes the location field and gives its split the keyboard back now, as the palette takes the field's place.
+    /// Closes the location field and gives its split the keyboard back, as the palette takes the field's place.
     private func leaveLocationField() {
         guard controller.model.isLocating else { return }
         controller.model.isLocating = false
-        controller.keyboard.take(controller.model.selectedTab.focus)
+        controller.keyboard.returnToSplit()
     }
 
     /// What to give the keyboard back to: a text field rather than the editor it borrows while it's editing.

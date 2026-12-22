@@ -13,7 +13,8 @@ struct SplitView: View {
 
     var body: some View {
         content
-            .background(Keyboard.Marker(controller: controller, split: split.id))
+            .modifier(Keyboard.Taker(split: split, controller: controller))
+            .onAppear { controller.overlay.watchSize(of: split.id) }
             .onChange(of: isInFront, initial: true) { _, isInFront in split.isInFront = isInFront }
             .onChange(of: split.hasEnded, initial: true) { _, ended in
                 guard ended else { return }
