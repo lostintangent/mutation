@@ -99,7 +99,7 @@ package struct SplitsView: View {
                                   sides: isActive ? (sides.before.flatMap { tab.splits[$0] },
                                                      sides.after.flatMap { tab.splits[$0] }) : (nil, nil),
                                   tab: tab, controller: controller)
-                        .onTapGesture(count: 2) { even([divider]) }
+                        .onTapGesture(count: 2) { tab.even(divider) }
                         .gesture(resizing([divider], in: bounds))
                         .position(x: line.midX, y: line.midY)
                         .zIndex(1)
@@ -134,7 +134,7 @@ package struct SplitsView: View {
                 ForEach(frames.corners.sorted { $0.value.x + $0.value.y < $1.value.x + $1.value.y }, id: \.key.id) {
                     corner, point in
                     CornerView()
-                        .onTapGesture(count: 2) { even(corner.dividers) }
+                        .onTapGesture(count: 2) { for divider in corner.dividers { tab.even(divider) } }
                         .gesture(resizing(corner.dividers, in: bounds))
                         .position(point)
                         .zIndex(1.2)
@@ -279,15 +279,7 @@ package struct SplitsView: View {
                 held.snapped = snapped
                 if held != resize { resize = held }
             }
-            .onEnded { _ in
-                resize = nil
-                Workspace.shared.save()
-            }
-    }
-
-    private func even(_ dividers: [SplitTree.Divider]) {
-        for divider in dividers { tab.even(divider) }
-        Workspace.shared.save()
+            .onEnded { _ in resize = nil }
     }
 
     /// How far to move a divider toward `direction`, in the fewest whole points, for `split` to show one column or row

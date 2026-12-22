@@ -71,7 +71,6 @@ import Thrush
             try? await Task.sleep(for: .seconds(0.5))
             guard !Task.isCancelled, let tab else { return }
             tab.isResizing = false
-            Workspace.shared.save()
         }
     }
 

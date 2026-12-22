@@ -31,14 +31,18 @@ import AppKit
     Task { try? await Task.sleep(for: .seconds(1)); run() }
 }
 
-/// Runs an action once the app has gone a second since a time with no key, click or scroll and no frame of a
-/// motion, so its work lands on no one's typing or motion. It looks a moment from now at the soonest, so what the
-/// last step changed has been drawn, and again whenever something has happened since.
-@MainActor func whenQuiet(since start: TimeInterval = 0, _ action: @escaping @MainActor () -> Void) {
+/// Runs an action once the app has gone a second since a time with no key, click or scroll, no mouse button held and
+/// no frame of a motion, so its work lands on no one's typing, drag or motion, or at a `deadline` that comes first.
+/// It looks a moment from now at the soonest, so what the last step changed has been drawn, and again whenever
+/// something has happened since.
+@MainActor func whenQuiet(since start: TimeInterval = 0, by deadline: TimeInterval = .infinity,
+                          _ action: @escaping @MainActor () -> Void) {
     func wait() -> TimeInterval {
-        max(start, WindowController.lastInput, FrameClock.lastFrame) + 1 - ProcessInfo.processInfo.systemUptime
+        let now = ProcessInfo.processInfo.systemUptime
+        let held = NSEvent.pressedMouseButtons == 0 ? 0 : now
+        return min(max(start, WindowController.lastInput, FrameClock.lastFrame, held) + 1, deadline) - now
     }
-    after(max(wait(), 0.3)) { wait() > 0 ? whenQuiet(since: start, action) : action() }
+    after(max(wait(), 0.3)) { wait() > 0 ? whenQuiet(since: start, by: deadline, action) : action() }
 }
 
 /// Runs an action once no motion has stepped for a few frames, so work a motion's change needs, but not in its

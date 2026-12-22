@@ -148,7 +148,6 @@ import SwiftUI
     private func startTerminal() {
         workspace.quick?.isClosed = true
         workspace.quick = workspace.makeTerminal()
-        workspace.save()
     }
 
     private func makeSheet() -> Sheet {

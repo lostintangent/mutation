@@ -19,8 +19,8 @@ import Thrush
     private let file: URL
     /// Writes each save, in the order they're made, so a slow disk never holds the main thread.
     @ObservationIgnored private let writer = DispatchQueue(label: "Workspace.json", qos: .utility)
-    /// Whether a change waits to be saved once nothing moves.
-    @ObservationIgnored private var isUnsaved = false
+    /// What the last write saved, so a change that leaves it as it was writes nothing.
+    @ObservationIgnored private var written: Saved?
     package private(set) var windows: [Window] = []
     /// The pages and folders kept as favorites, in the order they were kept.
     private(set) var favorites: [Location] = []
@@ -126,6 +126,7 @@ import Thrush
     /// Opens the windows saved at the last quit, with the one that was in front in front again, or a new window.
     func launch() {
         Menus.shared.follow(self)
+        autosave()
         guard let front = lastUsed else { return newWindow() }
         for window in windows where window !== front { show(window) }
         show(front)
@@ -156,7 +157,6 @@ import Thrush
     private func newWindow(with tab: Tab, frame: CGRect? = nil) {
         let window = Window(tabs: [tab])
         windows.append(window)
-        save()
         show(window, frame: frame)
     }
 
@@ -166,7 +166,6 @@ import Thrush
         let index = tab.flatMap { tab in window.tabs.firstIndex { $0.id == tab.id } }
         window.insert(Tab(makeTerminal(in: (tab ?? window.selectedTab).focused.folder)),
                       at: index.map { $0 + 1 } ?? window.tabs.count)
-        save()
     }
 
     /// Opens a blank page at the end of the strip, or beside the focused split on `axis`, with the field open on it, as
@@ -180,7 +179,6 @@ import Thrush
             window.insert(Tab(split), at: window.tabs.count)
         }
         (window.isLocating, window.isEditingAddress) = (true, true)
-        save()
     }
 
     /// Opens a terminal in each folder at the end of the window used last, as Finder's New Mutation Tab Here and
@@ -199,7 +197,6 @@ import Thrush
                 windows.append(Window(tabs: [tab]))
             }
         }
-        save()
         if let window = lastUsed { show(window) }
         NSApp.activate()
     }
@@ -209,31 +206,17 @@ import Thrush
         let pinned = window.pinnedCount
         tab.isPinned.toggle()
         window.move(tab, to: tab.isPinned ? pinned : pinned - 1)
-        save()
-    }
-
-    func tint(_ tab: Tab, _ tint: Tint?) {
-        tab.tint = tint
-        save()
     }
 
     /// Mutes every split in a tab, or unmutes them once they all are, as its sound button does.
     func toggleMute(_ tab: Tab) {
         tab.mute(!tab.isMuted)
-        save()
-    }
-
-    /// Mutes a split, or unmutes it, as its menu does.
-    func toggleMute(_ split: Split) {
-        split.isMuted.toggle()
-        save()
     }
 
     /// Gives a tab a title, or with nothing but spaces gives it back its focused split's.
     func rename(_ tab: Tab, _ title: String) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         tab.title = title.isEmpty ? nil : title
-        save()
     }
 
     /// Moves a tab out to a window of its own, which fills `frame` on the screen or opens a step down and across from
@@ -248,7 +231,6 @@ import Thrush
     func move(_ tab: Tab, from source: Window, to target: Window, at index: Int) {
         remove(tab, from: source)
         target.insert(tab, at: index)
-        save()
     }
 
     /// Moves a tab's splits onto the edge of a group of splits in another tab, where they take half its space arranged
@@ -258,7 +240,6 @@ import Thrush
         guard tab !== target, !group.isEmpty, group.allSatisfy(target.tree.contains) else { return }
         remove(tab, from: source)
         target.take(tab, beside: group, at: edge)
-        save()
     }
 
     /// Moves a split onto the edge of a group of splits in its own tab or another, as dropping it there by its handle
@@ -270,7 +251,6 @@ import Thrush
         } else if let moved = tab.remove(id) {
             target.take(Tab(moved), beside: group, at: edge)
         }
-        save()
     }
 
     /// Moves every other window's tabs to the end of this one and closes those windows, as Merge All Windows does.
@@ -284,7 +264,6 @@ import Thrush
             }
         }
         window.selection = selection
-        save()
     }
 
     /// Takes a tab out of its window, or closes the window with its last tab, with nothing for ⇧⌘T to bring back. A
@@ -302,7 +281,6 @@ import Thrush
     func moveToNewTab(_ id: UUID, from tab: Tab, in window: Window, at index: Int) {
         guard let split = tab.remove(id) else { return }
         window.insert(Tab(split, from: tab), at: index)
-        save()
     }
 
     /// Moves a split out of its tab into a window of its own that fills `frame` on the screen, as dropping it off
@@ -318,7 +296,6 @@ import Thrush
         for other in window.tabs.reversed() where other.id != tab.id && !other.isPinned {
             if let index = window.remove(other) { bury(.tab(other, window: window.id, index: index)) }
         }
-        save()
     }
 
     /// Closes a terminal whose program ended, with its tab when it's the tab's last split, and its window with the
@@ -327,7 +304,6 @@ import Thrush
         guard !isQuitting, let (window, tab, _) = find({ $0 === split }) else { return }
         split.isClosed = true
         if tab.remove(split.id) == nil { remove(tab, from: window) }
-        save()
     }
 
     /// Zooms a split by `step`, a point for a terminal or one of Safari's levels for a page, or back to its own size
@@ -336,7 +312,6 @@ import Thrush
         split.zoom = step.map {
             split.page == nil ? TerminalSettings().zoom(split.zoom, steppedBy: $0) : Page.zoom(split.zoom, steppedBy: $0)
         } ?? 0
-        save()
     }
 
     /// Splits the focused split with more of its kind, or with a given one: a terminal in its folder, at its font size
@@ -360,13 +335,11 @@ import Thrush
         } else {
             return closeWindow(window)
         }
-        save()
     }
 
     func close(_ tab: Tab, in window: Window) {
         guard window.tabs.count > 1, let index = window.remove(tab) else { return }
         bury(.tab(tab, window: window.id, index: index))
-        save()
     }
 
     /// Forgets a window a person closed, keeping its terminals for a moment so ⇧⌘T can bring it back. Quitting closes
@@ -378,7 +351,6 @@ import Thrush
         windows.remove(at: index)
         if front === window { front = nil }
         if keepsTerminals { bury(.window(window)) }
-        save()
         guard let controller = controllers.removeValue(forKey: window.id) else { return }
         if closesLater {
             RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { controller.close() } }
@@ -417,7 +389,6 @@ import Thrush
             windows.append(window)
             show(window)
         }
-        save()
     }
 
     var canReopen: Bool { !closed.isEmpty }
@@ -453,7 +424,6 @@ import Thrush
     /// every terminal when the person asked.
     func quit() async {
         isQuitting = true
-        save()
         if closesTerminals {
             Server.end()
         } else {
@@ -482,28 +452,23 @@ import Thrush
             location.title = location.title ?? recents.first { $0.url == location.url }?.title
             favorites.append(location)
         }
-        save()
     }
 
     /// Names a page's row after the title it shows at that address.
     func retitle(_ url: URL, _ title: String) {
         let url = Location(url).url
         let stale = { (location: Location) in location.url == url && location.title != title && !title.isEmpty }
-        guard favorites.contains(where: stale) || recents.contains(where: stale) else { return }
         for index in favorites.indices where stale(favorites[index]) { favorites[index].title = title }
         for index in recents.indices where stale(recents[index]) { recents[index].title = title }
-        save()
     }
 
     func clearRecents() {
         recents = []
-        save()
     }
 
     /// Forgets a recent page or folder, so the next one takes its place in the lists.
     func forget(_ location: Location) {
         recents.removeAll { $0.url == location.url }
-        save()
     }
 
     /// Opens a location, wherever it comes from: a terminal for a folder and a page for anything else, in a tab beside
@@ -514,7 +479,6 @@ import Thrush
         guard let window else { return newWindow(with: Tab(makeSplit(at: location))) }
         if !inSplit, inPlace, !location.isFolder, let page = window.selectedTab.focused.page {
             page.load(location.url)
-            save()
         } else {
             open(makeSplit(at: location), in: window, inSplit: inSplit)
         }
@@ -528,7 +492,6 @@ import Thrush
         } else {
             window.insert(Tab(split, from: tab))
         }
-        save()
     }
 
     /// Opens a page another page opened as a window, in a tab right after the opener's, as Safari does.
@@ -536,7 +499,6 @@ import Thrush
         guard let (window, beside, _) = find({ $0.page === opener }),
               let index = window.tabs.firstIndex(where: { $0 === beside }) else { return }
         window.insert(Tab(Split(id: UUID(), content: .page(page)), from: beside), at: index + 1)
-        save()
     }
 
     /// Whether a page is in the tab its window shows, and no maximized split covers it.
@@ -563,13 +525,13 @@ import Thrush
 
     // MARK: Saving
 
-    struct Saved: Codable {
-        struct Window: Codable {
+    struct Saved: Codable, Equatable {
+        struct Window: Codable, Equatable {
             var id: UUID
             var tabs: [Tab]
             var selection: UUID
         }
-        struct Tab: Codable {
+        struct Tab: Codable, Equatable {
             var id: UUID
             var title: String?
             var color: Tint?
@@ -580,7 +542,7 @@ import Thrush
         }
         /// Where a split is, a terminal's folder or a page's address, its zoom if it has one, and whether it's
         /// muted. A terminal's folder only matters when its shell is gone, as after the Mac restarts.
-        struct Split: Codable {
+        struct Split: Codable, Equatable {
             var id: UUID
             var location: URL?
             var zoom: Double?
@@ -594,29 +556,37 @@ import Thrush
         var quick: Split?
     }
 
-    /// Saves the workspace for the next launch once nothing moves, since encoding it would cost the frame of the
-    /// motion a change starts. Every change until then goes in the one save.
-    func save() {
-        guard !isUnsaved else { return }
-        isUnsaved = true
-        whenStill { [weak self] in self?.write() }
+    /// Saves the workspace for the next launch now and whenever what it saves changes. A burst of changes makes one
+    /// write, once the app has been quiet a second, so it lands on no one's typing, drag or motion. A change waits 5
+    /// seconds at most, so one made while a person types is never long unsaved.
+    private func autosave() {
+        let saved = withObservationTracking { snapshot } onChange: {
+            Task { @MainActor in
+                let changed = ProcessInfo.processInfo.systemUptime
+                whenQuiet(since: changed, by: changed + 5) { self.autosave() }
+            }
+        }
+        write(saved)
     }
 
-    /// Takes what's waiting to be saved here, where it can't change underneath, and encodes and writes it on the
-    /// writer's queue.
-    private func write() {
-        guard isUnsaved else { return }
-        isUnsaved = false
+    /// What the workspace saves as it is now.
+    private var snapshot: Saved {
         func saved(_ split: Split) -> Saved.Split {
             Saved.Split(id: split.id, location: split.location?.url,
                         zoom: split.zoom == 0 ? nil : split.zoom, muted: split.isMuted ? true : nil)
         }
-        let saved = Saved(windows: windows.map { window in
+        return Saved(windows: windows.map { window in
             Saved.Window(id: window.id, tabs: window.tabs.map { tab in
                 Saved.Tab(id: tab.id, title: tab.title, color: tab.tint, pinned: tab.isPinned ? true : nil,
                           focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
             }, selection: window.selection)
         }, front: front?.id, favorites: favorites, recents: recents, quick: quick.map(saved))
+    }
+
+    /// Encodes and writes what's saved on the writer's queue, unless the last write saved the same.
+    private func write(_ saved: Saved) {
+        guard saved != written else { return }
+        written = saved
         let file = file
         writer.async {
             // The file reads as it's laid out and in the same order every time, for a person who opens it.
@@ -630,9 +600,9 @@ import Thrush
         }
     }
 
-    /// Waits until every save made so far is written, writing any that waits for the motion to stop.
+    /// Writes what's saved now, and waits until it and every write before it are written.
     func saved() async {
-        write()
+        write(snapshot)
         await withCheckedContinuation { continuation in writer.async { continuation.resume() } }
     }
 

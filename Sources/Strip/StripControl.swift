@@ -197,8 +197,8 @@ struct StripControl: NSViewRepresentable {
                 if let move = controller.move {
                     controller.move = nil
                     move.end()
-                } else if motion.endPress() {
-                    Workspace.shared.save()
+                } else {
+                    motion.endPress()
                 }
             case .row, nil:
                 break
@@ -258,12 +258,12 @@ struct StripControl: NSViewRepresentable {
                 workspace.toggleMute(tab)
             })
             let colors = NSMenu()
-            let project = MenuItem("Project") { workspace.tint(tab, nil) }
+            let project = MenuItem("Project") { tab.tint = nil }
             project.state = tab.tint == nil ? .on : .off
             colors.addItem(project)
             colors.addItem(.separator())
             for tint in Tint.allCases {
-                let item = MenuItem(tint.name) { workspace.tint(tab, tint) }
+                let item = MenuItem(tint.name) { tab.tint = tint }
                 item.image = Self.swatch(NSColor(tint.color(effectiveAppearance.scheme)))
                 item.state = tab.tint == tint ? .on : .off
                 colors.addItem(item)

@@ -105,7 +105,7 @@ extension SplitView {
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
         let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
-            Workspace.shared.toggleMute(split)
+            split.isMuted.toggle()
         }
         let other = split.kind.other
         let others = other.splits.map { item in

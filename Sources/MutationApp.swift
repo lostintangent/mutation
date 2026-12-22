@@ -84,10 +84,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Updater.shared.install()
     }
 
-    func applicationWillResignActive(_ notification: Notification) {
-        Workspace.shared.save()
-    }
-
     /// New Window and New Tab, then the favorites and the pages and folders opened last, as New Tab's list shows them.
     /// The app delegate gives it because SwiftUI has no way to fill the Dock's menu.
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {

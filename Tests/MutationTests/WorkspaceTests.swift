@@ -30,7 +30,6 @@ import Testing
         let window = Workspace.Saved.Window(id: UUID(), tabs: tabs, selection: tabs[1].id)
         try JSONEncoder().encode(Workspace.Saved(windows: [window], front: window.id)).write(to: file)
         let restored = Workspace(server: server, file: file)
-        restored.save()
         await restored.saved()
 
         let workspace = Workspace(server: server, file: file)
