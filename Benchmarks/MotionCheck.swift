@@ -277,7 +277,7 @@ import WebKit
     /// Notes where every tab, canvas and the sheet are in the display frame that began at `time`, while a moment
     /// plays. Core Animation slides the sheet, so it's where the frame AppKit commits now shows it, at `shown`.
     static func sample(at time: Double = CACurrentMediaTime(), shown: Double? = nil) {
-        guard let (_, content, strip, splits) = moment else { return }
+        guard let (_, content, strip, _) = moment else { return }
         var sample = Sample(time: time, noted: CACurrentMediaTime())
         sample.bounds = content.bounds.divided(atDistance: StripMotion.height, from: .minYEdge).remainder
         for slot in strip.slots {
