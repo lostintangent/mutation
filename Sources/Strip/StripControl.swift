@@ -15,22 +15,27 @@ struct StripControl: NSViewRepresentable {
     final class Control: NSView, NSViewToolTipOwner {
         let model: Window
         let motion: StripMotion
-        /// The tab whose close button is pressed, which closes if the press ends on it.
-        private var closing: UUID?
-        /// The tab whose sound button is pressed and where, which mutes or unmutes the tab if the press ends on it, or
-        /// picks the tab up once it travels.
-        private var muting: (id: UUID, point: CGPoint)?
-        /// The button pressed, which acts if the press ends on it.
-        private var pressed: StripMotion.Button?
-        /// Where the pointer and the window were at a press on the empty row, which moves the window once the pointer
-        /// moves, and whether the window server has been offered the drag. On some Macs it takes a drag it's handed
-        /// from a drag event, and on others it declines at once, so the strip moves the window itself.
-        private var windowMove: (mouse: CGPoint, origin: CGPoint, isOffered: Bool)?
+        /// What the press under way is on.
+        private var press: Press?
         /// The tooltips by where they are: one on each of the strip's buttons, and one where each tab's sound button
         /// would be, which says nothing until the button shows.
         private var tips: [CGRect: NSView.ToolTipTag] = [:]
         /// What accessibility finds over the tabs' capsule.
         fileprivate lazy var group = TabGroup(self)
+
+        private enum Press {
+            /// One of the strip's buttons, which acts if the press ends on it.
+            case button(StripMotion.Button)
+            /// A tab's close button, which closes the tab if the press ends on it.
+            case close(UUID)
+            /// A tab's sound button, which mutes or unmutes the tab if the press ends on it, and where the press was,
+            /// which picks the tab up once it travels.
+            case sound(UUID, CGPoint)
+            /// A tab, which a drag moves.
+            case tab
+            /// The empty row, which moves the window, and where the pointer and the window were.
+            case row(mouse: CGPoint, origin: CGPoint, isOffered: Bool)
+        }
 
         init(window: Window, motion: StripMotion) {
             model = window
@@ -73,9 +78,7 @@ struct StripControl: NSViewRepresentable {
         override func mouseExited(with event: NSEvent) { motion.pointerMoved(to: nil) }
 
         override func mouseDown(with event: NSEvent) {
-            windowMove = nil
-            pressed = nil
-            muting = nil
+            press = nil
             let point = location(event)
             motion.pointerMoved(to: point)
             motion.dismissCard()
@@ -85,29 +88,25 @@ struct StripControl: NSViewRepresentable {
                 if button == .newTabList || button == .newTab && event.modifierFlags.contains(.control) {
                     motion.list = .newTab
                 } else {
-                    pressed = button
+                    press = .button(button)
                 }
                 return
             }
             // A click away from a tab being renamed keeps its title, and gives the keyboard back to the split.
             if model.renaming != nil { Workspace.shared.controller(of: model)?.keyboard.returnToSplit() }
             if let slot = motion.slot(at: point) {
-                // A click on a close button doesn't select its tab first.
+                // A click on a tab's close button or its sound button doesn't select the tab first.
                 if motion.hover == slot.id, motion.canClose(slot), motion.closeFrame(of: slot).contains(point) {
-                    closing = slot.id
-                    return
-                }
-                // Nor does a click on its sound button.
-                if motion.hasSoundButton(slot), motion.soundFrame(of: slot).contains(point) {
-                    muting = (slot.id, point)
-                    return
-                }
-                // A double-click on the selected tab's title renames the tab.
-                if event.clickCount == 2, !slot.isPinned, model.selection == slot.id {
+                    press = .close(slot.id)
+                } else if motion.hasSoundButton(slot), motion.soundFrame(of: slot).contains(point) {
+                    press = .sound(slot.id, point)
+                } else if event.clickCount == 2, !slot.isPinned, model.selection == slot.id {
+                    // A double-click on the selected tab's title renames the tab.
                     model.renaming = slot.id
-                    return
+                } else {
+                    press = .tab
+                    motion.press(slot, at: point)
                 }
-                motion.press(slot, at: point)
                 return
             }
             guard !motion.capsuleFrame.contains(point), let window else { return }
@@ -118,7 +117,7 @@ struct StripControl: NSViewRepresentable {
                 default: window.performZoom(nil)
                 }
             } else {
-                windowMove = (NSEvent.mouseLocation, window.frame.origin, false)
+                press = .row(mouse: NSEvent.mouseLocation, origin: window.frame.origin, isOffered: false)
             }
         }
 
@@ -132,78 +131,81 @@ struct StripControl: NSViewRepresentable {
         }
 
         override func mouseDragged(with event: NSEvent) {
-            if let move = windowMove, let window {
-                if !move.isOffered {
-                    windowMove?.isOffered = true
-                    window.performDrag(with: event)
-                    // Once the window server has moved the window, the drag is over.
-                    guard window.frame.origin == move.origin else {
-                        windowMove = nil
-                        return
-                    }
-                }
-                // The window follows the pointer, and its top stays below the menu bar of the screen the pointer is on.
-                let mouse = NSEvent.mouseLocation
-                let frame = CGRect(origin: CGPoint(x: move.origin.x + mouse.x - move.mouse.x,
-                                                   y: move.origin.y + mouse.y - move.mouse.y), size: window.frame.size)
-                let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? window.screen
-                window.setFrameOrigin(window.constrainFrameRect(frame, to: screen).origin)
-                return
-            }
-            guard closing == nil else { return }
-            // A press on a sound button that travels picks its tab up, as a press anywhere on a tab does.
-            if let muting {
+            switch press {
+            case .tab:
+                dragTab(event)
+            case .sound(let id, let start):
                 let point = location(event)
-                guard hypot(point.x - muting.point.x, point.y - muting.point.y) >= StripMotion.liftDistance,
-                      let slot = motion.slots.first(where: { $0.id == muting.id && !$0.isClosing }) else { return }
-                self.muting = nil
-                motion.press(slot, at: muting.point)
+                guard hypot(point.x - start.x, point.y - start.y) >= StripMotion.liftDistance,
+                      let slot = motion.slot(id) else { return }
+                press = .tab
+                motion.press(slot, at: start)
+                dragTab(event)
+            case .row(let mouse, let origin, let isOffered):
+                dragWindow(event, from: mouse, origin, isOffered: isOffered)
+            case .button, .close, nil:
+                break
             }
-            let controller = Workspace.shared.controller(of: model)
-            if let move = controller?.move { return move.drag(to: NSEvent.mouseLocation) }
-            guard let torn = motion.drag(to: location(event)), let controller, let move = Move(torn, from: controller) else {
-                return
+        }
+
+        /// Moves the pressed tab along the strip, or once it has left, over every window.
+        private func dragTab(_ event: NSEvent) {
+            guard let controller = Workspace.shared.controller(of: model) else { return }
+            if controller.move == nil {
+                controller.move = motion.drag(to: location(event)).flatMap { Move($0, from: controller) }
             }
-            controller.move = move
-            move.drag(to: NSEvent.mouseLocation)
+            controller.move?.drag(to: NSEvent.mouseLocation)
+        }
+
+        /// Moves the window by its empty row. On some Macs the window server takes a drag it's handed from a drag event,
+        /// and on others it declines at once, so the strip offers it the drag, and moves the window itself if it's
+        /// declined.
+        private func dragWindow(_ event: NSEvent, from start: CGPoint, _ origin: CGPoint, isOffered: Bool) {
+            guard let window else { return }
+            if !isOffered {
+                press = .row(mouse: start, origin: origin, isOffered: true)
+                window.performDrag(with: event)
+                // Once the window server has moved the window, the drag is over.
+                guard window.frame.origin == origin else { return press = nil }
+            }
+            // The window follows the pointer, and its top stays below the menu bar of the screen the pointer is on.
+            let mouse = NSEvent.mouseLocation
+            let frame = CGRect(origin: CGPoint(x: origin.x + mouse.x - start.x, y: origin.y + mouse.y - start.y),
+                               size: window.frame.size)
+            let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? window.screen
+            window.setFrameOrigin(window.constrainFrameRect(frame, to: screen).origin)
         }
 
         override func mouseUp(with event: NSEvent) {
-            windowMove = nil
+            defer { press = nil }
             let point = location(event)
-            if let button = pressed {
-                pressed = nil
+            let controller = Workspace.shared.controller(of: model)
+            switch press {
+            case .button(let button):
                 guard motion.button(at: point) == button else { return }
-                let controller = Workspace.shared.controller(of: model)
                 switch button {
-                case .settings: controller?.toggleSettings(selectingFirst: false)
-                case .palette: controller?.palette.toggle()
                 case .newTab, .newTabList: Workspace.shared.newTab(in: model)
+                case .palette: controller?.palette.toggle()
+                case .settings: controller?.toggleSettings(selectingFirst: false)
                 }
-                return
-            }
-            if let id = closing {
-                closing = nil
-                if let slot = motion.slots.first(where: { $0.id == id && !$0.isClosing }),
-                   motion.closeFrame(of: slot).contains(point) {
-                    motion.keepWidths()
-                    close(slot.tab)
+            case .close(let id):
+                guard let slot = motion.slot(id), motion.closeFrame(of: slot).contains(point) else { return }
+                motion.keepWidths()
+                close(slot.tab)
+            case .sound(let id, _):
+                guard let slot = motion.slot(id), motion.hasSoundButton(slot),
+                      motion.soundFrame(of: slot).contains(point) else { return }
+                Workspace.shared.toggleMute(slot.tab)
+            case .tab:
+                if let move = controller?.move {
+                    controller?.move = nil
+                    move.end()
+                } else if motion.endPress() {
+                    Workspace.shared.save()
                 }
-                return
+            case .row, nil:
+                break
             }
-            if let muting {
-                self.muting = nil
-                if let slot = motion.slots.first(where: { $0.id == muting.id && !$0.isClosing }),
-                   motion.hasSoundButton(slot), motion.soundFrame(of: slot).contains(point) {
-                    Workspace.shared.toggleMute(slot.tab)
-                }
-                return
-            }
-            if let controller = Workspace.shared.controller(of: model), let move = controller.move {
-                controller.move = nil
-                return move.end()
-            }
-            if motion.endPress() { Workspace.shared.save() }
         }
 
         // MARK: Menu and tooltips
