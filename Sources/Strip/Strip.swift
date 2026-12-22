@@ -76,12 +76,10 @@ struct Strip: View {
         return split?.scheme ?? scheme
     }
 
-    /// The appearance a page asks for once it has painted: Light where its color's relative luminance is above 0.18,
-    /// where black and white text read alike, and Dark where it's below.
+    /// The appearance a page asks for once it has painted: Dark where white text reads better on its color than black.
     static func scheme(of page: Page) -> ColorScheme? {
         guard !page.isEmpty, let color = page.background.usingColorSpace(.sRGB) else { return nil }
-        let luminance = relativeLuminance([color.redComponent, color.greenComponent, color.blueComponent].map { 255 * $0 })
-        return luminance > 0.18 ? .light : .dark
+        return isDark([color.redComponent, color.greenComponent, color.blueComponent].map { 255 * $0 }) ? .dark : .light
     }
 
     /// What the strip lays out from, besides its width.

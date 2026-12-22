@@ -53,6 +53,11 @@ struct Theme: Identifiable, Equatable, Sendable {
     /// The opaque backing the strip's glass becomes with Reduce Transparency or Increase Contrast.
     func backing(_ scheme: ColorScheme) -> Terminal.RGB { look(scheme).backing }
 
+    /// The line around that backing.
+    func outline(_ scheme: ColorScheme) -> NSColor {
+        NSColor(original(scheme).palette.ansi[8]).withAlphaComponent(0.55)
+    }
+
     /// A 16 pt square of the theme's background, cut corner to corner with its light above its dark, as the palette's
     /// rows and Settings show it.
     var swatch: NSImage {

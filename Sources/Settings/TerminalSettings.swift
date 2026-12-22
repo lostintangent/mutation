@@ -22,8 +22,7 @@ struct TerminalSettings: DynamicProperty {
     @AppStorage(HotkeyListener.key) var hotkey: String?
     @AppStorage(QuickTerminal.menuBarItemKey) var showsMenuBarItem = true
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isOpaque) private var isOpaque
 
     /// The sizes a terminal view draws, in points.
     static let sizes = 6.0...96.0
@@ -73,7 +72,7 @@ struct TerminalSettings: DynamicProperty {
     /// Transparency or Increase Contrast, opaque with its original inks.
     @MainActor func theme(focused: Bool) -> TerminalTheme {
         let inUse = Gallery.shared.inUse
-        guard !reducesTransparency, contrast != .increased else { return inUse.original(scheme) }
+        guard !isOpaque else { return inUse.original(scheme) }
         var theme = inUse.onGlass(scheme)
         theme.backgroundOpacity = focused ? TerminalTheme.focusedOpacity : TerminalTheme.unfocusedOpacity
         return theme
