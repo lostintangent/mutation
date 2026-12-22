@@ -16,7 +16,6 @@ import Testing
         let release = try #require(Updater.release(from: feed()))
         #expect(release.version == "0.14.0")
         #expect(release.app == URL(string: "https://example.com/Mutation.zip"))
-        #expect(release.page.absoluteString.hasSuffix("/releases/tag/v0.14.0"))
         #expect(release.notes == "Mutation 0.14 says what's in an update.\r\n\r\n## Bug Fixes")
         #expect(release.released == Date(timeIntervalSince1970: 1_796_675_400))
         #expect(try #require(Updater.release(from: feed(body: "null"))).notes == "", "A release may have no notes.")

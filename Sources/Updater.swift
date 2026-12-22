@@ -14,24 +14,25 @@ import Security
         var version: String
         /// What's in it, in the Markdown of its page on GitHub, which opens with one sentence that tells its story.
         var notes: String
-        /// Its page on GitHub.
-        var page: URL
         /// When it was published, which a release still being drafted hasn't been.
         var released: Date?
         /// Where its Mutation.zip downloads from.
         var app: URL
+
+        /// Where its app waits once it's downloaded.
+        var staged: URL { Updater.folder.appending(path: "\(version)/Mutation.app", directoryHint: .isDirectory) }
     }
 
     /// The release whose app is downloaded and checked, which installs as the app quits.
     private(set) var ready: Release?
-    @ObservationIgnored private var staged: URL?
     @ObservationIgnored private var downloading: (version: String, task: Task<Void, Never>)?
-    /// Whether the app opens again once it has quit and installed the update.
-    @ObservationIgnored private var relaunches = false
     /// The version whose notes Check for Updates opened, which needs no notification once it's ready.
     @ObservationIgnored private var shown: String?
     /// Whether Restart is waiting for the update to download.
     private(set) var restarting = false
+    /// Whether the app opens again once it has quit and installed the update. Only Restart's own quit does, so a quit
+    /// by hand while Restart waits installs the update and leaves the app closed.
+    @ObservationIgnored private var relaunches = false
 
     /// The running version, such as 0.14.0.
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -39,14 +40,13 @@ import Security
     /// as a file, since GitHub's API answers only 60 requests an hour from one address, which a shared network spends.
     static let feed = UserDefaults.standard.string(forKey: "updates").flatMap(URL.init(string:))
         ?? URL(string: "https://github.com/lostintangent/mutation/releases/latest/download/release.json")!
-    private static let folder = URL.cachesDirectory
+    private nonisolated static let folder = URL.cachesDirectory
         .appending(path: (Bundle.main.bundleIdentifier ?? "Mutation") + "/Update", directoryHint: .isDirectory)
 
     /// Why this copy of the app can't replace itself, or nil when it can.
     static let obstacle: String? = {
-        var code: SecCode?, signing: SecStaticCode?, info: CFDictionary?
-        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-              SecCodeCopyStaticCode(code, [], &signing) == errSecSuccess, let signing,
+        var info: CFDictionary?
+        guard let signing = signing(),
               SecCodeCopySigningInformation(signing, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
               let certificates = (info as? [String: Any])?[kSecCodeInfoCertificates as String] as? [Any],
               !certificates.isEmpty else {
@@ -103,7 +103,7 @@ import Security
             relaunches = true
             // Quitting waits for the workspace to save on the main actor, which can't happen while a task holds it,
             // so the app quits on the run loop's next turn.
-            RunLoop.main.perform { NSApp.terminate(nil) }
+            RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         }
     }
 
@@ -120,11 +120,11 @@ import Security
     /// process has ended. It checks the app again first, since the folder it waits in isn't guarded as an installed
     /// app is.
     func install() {
-        guard let staged, let ready, let requirement = Self.requirement(),
-              Self.accepts(staged, version: ready.version, requirement: requirement) else { return }
+        guard let ready, let requirement = Self.requirement(),
+              Self.accepts(ready.staged, version: ready.version, requirement: requirement) else { return }
         let bundle = Bundle.main.bundleURL
         do {
-            _ = try FileManager.default.replaceItemAt(bundle, withItemAt: staged)
+            _ = try FileManager.default.replaceItemAt(bundle, withItemAt: ready.staged)
         } catch {
             FileHandle.standardError.write(Data("Mutation couldn't install its update: \(error)\n".utf8))
             return
@@ -164,8 +164,7 @@ import Security
     private func download(_ release: Release) {
         downloading?.task.cancel()
         let task = Task {
-            let folder = Self.folder.appending(path: release.version, directoryHint: .isDirectory)
-            let app = folder.appending(path: "Mutation.app", directoryHint: .isDirectory)
+            let folder = release.staged.deletingLastPathComponent()
             defer { if downloading?.version == release.version { downloading = nil } }
             do {
                 try? FileManager.default.removeItem(at: folder)
@@ -177,8 +176,9 @@ import Security
                 FileHandle.standardError.write(Data("Mutation couldn't download \(release.version): \(error)\n".utf8))
                 return
             }
-            if let staged, staged != app { try? FileManager.default.removeItem(at: staged.deletingLastPathComponent()) }
-            staged = app
+            if let ready, ready.version != release.version {
+                try? FileManager.default.removeItem(at: ready.staged.deletingLastPathComponent())
+            }
             ready = release
             if shown != release.version { Notifications.shared.announce(update: Self.name(release.version)) }
         }
@@ -196,7 +196,6 @@ import Security
             }
             var tagName: String
             var body: String?
-            var htmlUrl: URL
             var publishedAt: Date?
             var assets: [Asset]
         }
@@ -205,7 +204,7 @@ import Security
         decoder.dateDecodingStrategy = .iso8601
         guard let feed = try? decoder.decode(Feed.self, from: data),
               let app = feed.assets.first(where: { $0.name == "Mutation.zip" }) else { return nil }
-        return Release(version: String(feed.tagName.trimmingPrefix("v")), notes: feed.body ?? "", page: feed.htmlUrl,
+        return Release(version: String(feed.tagName.trimmingPrefix("v")), notes: feed.body ?? "",
                        released: feed.publishedAt, app: app.browserDownloadUrl)
     }
 
@@ -218,14 +217,7 @@ import Security
 
     /// Whether one version comes after another, part by part, so 0.14.0 follows 0.13.2 and 0.10 follows 0.9.
     static func isNewer(_ version: String, than other: String) -> Bool {
-        let (parts, others) = (version.split(separator: ".").map { Int($0) ?? 0 },
-                               other.split(separator: ".").map { Int($0) ?? 0 })
-        for index in 0..<max(parts.count, others.count) {
-            let (part, otherPart) = (parts.indices.contains(index) ? parts[index] : 0,
-                                     others.indices.contains(index) ? others[index] : 0)
-            if part != otherPart { return part > otherPart }
-        }
-        return false
+        name(version).compare(name(other), options: .numeric) == .orderedDescending
     }
 
     /// A version as people read it, without a last part of 0, so 0.14.0 is Mutation 0.14.
@@ -251,11 +243,18 @@ import Security
 
     /// This app's designated requirement, which an update must satisfy.
     nonisolated static func requirement() -> SecRequirement? {
-        var code: SecCode?, signing: SecStaticCode?, requirement: SecRequirement?
-        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-              SecCodeCopyStaticCode(code, [], &signing) == errSecSuccess, let signing,
+        var requirement: SecRequirement?
+        guard let signing = signing(),
               SecCodeCopyDesignatedRequirement(signing, [], &requirement) == errSecSuccess else { return nil }
         return requirement
+    }
+
+    /// How this app is signed.
+    private nonisolated static func signing() -> SecStaticCode? {
+        var code: SecCode?, signing: SecStaticCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &signing) == errSecSuccess else { return nil }
+        return signing
     }
 
     // MARK: Effects
