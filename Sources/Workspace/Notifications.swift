@@ -43,7 +43,7 @@ import UserNotifications
         guard let client = split.client else { return }
         client.onBell = { [weak split] in if let split { self.ring(in: split) } }
         client.onNotification = { [weak split] notification in if let split { self.post(notification, from: split) } }
-        client.onCommandStart = { [weak split] in if let split { split.command = (.now, split.title) } }
+        client.onCommandStart = { [weak split] in split?.commandStart = .now }
         client.onCommandEnd = { [weak split] status in if let split { self.endCommand(in: split, status: status) } }
     }
 
@@ -65,16 +65,16 @@ import UserNotifications
              body: notification.body)
     }
 
-    /// A split's command ended. A client that attached while it ran never heard it start, so its length is unknown.
+    /// A split's command ended, with the split's title still the one it ran under. A client that attached while it ran
+    /// never heard it start, so its length is unknown.
     func endCommand(in split: Split, status: Int32?, at now: ContinuousClock.Instant = .now) {
-        let command = split.command
-        split.command = nil
-        let duration = command.map { now - $0.start }
+        let duration = split.commandStart.map { now - $0 }
+        split.commandStart = nil
         guard !split.isInFront, !split.isClosed, !split.isMuted,
               let mark = Self.mark(afterRunning: duration, status: status) else { return }
         split.mark = max(split.mark ?? mark, mark)
-        guard let command, let duration, duration >= Self.longCommand else { return }
-        send(.command, from: split, title: tabTitle(of: split) ?? command.title,
+        guard let duration, duration >= Self.longCommand else { return }
+        send(.command, from: split, title: tabTitle(of: split) ?? split.title,
              body: Self.summary(afterRunning: duration, status: status))
     }
 

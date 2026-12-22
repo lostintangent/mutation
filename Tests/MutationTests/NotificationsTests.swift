@@ -17,7 +17,7 @@ import Thrush
     /// Runs a command in a split that ends after `seconds` with `status`.
     private func run(in split: Split, client: TerminalClient, for seconds: Int, status: Int32?) throws {
         client.onCommandStart?()
-        let start = try #require(split.command?.start)
+        let start = try #require(split.commandStart)
         notifications.endCommand(in: split, status: status, at: start + .seconds(seconds))
     }
 

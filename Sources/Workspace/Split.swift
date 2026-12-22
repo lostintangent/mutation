@@ -51,8 +51,8 @@ import Thrush
             if isMuted { clearMark() }
         }
     }
-    /// The command running in the split: when it started, and the title the split had as it ran.
-    @ObservationIgnored var command: (start: ContinuousClock.Instant, title: String)?
+    /// When the command running in the split started.
+    @ObservationIgnored var commandStart: ContinuousClock.Instant?
     /// The folder a terminal opened in, or nil for the home folder. It stands for the folder the terminal is in until
     /// its shell reports one, so a new terminal is named for its folder from its first frame.
     private let openedIn: URL?
@@ -61,7 +61,6 @@ import Thrush
         self.id = id
         self.content = content
         openedIn = folder
-        if case .terminal = content { keepCommandTitle() }
     }
 
     /// The client of a terminal's shell, or nil for a page.
@@ -77,19 +76,6 @@ import Thrush
     private func clearMark() {
         mark = nil
         Notifications.shared.remove(from: self)
-    }
-
-    /// Keeps the title a running command gives its split. The title a read sets changes before the read's commands are
-    /// heard, so the title is kept only once its read is done, and a command that ends keeps the title it ran under
-    /// rather than the one the shell sets as it ends.
-    private func keepCommandTitle() {
-        withObservationTracking { _ = title } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                if self.command != nil { self.command?.title = self.title }
-                self.keepCommandTitle()
-            }
-        }
     }
 
     /// What the tab strip and window title show for the split.
