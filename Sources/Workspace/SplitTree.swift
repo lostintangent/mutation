@@ -109,32 +109,14 @@ package struct SplitTree: Equatable, Codable, Sendable {
         /// The divider along the edge of split `id` that faces `direction`, or nil where that edge is the tab's.
         func divider(along id: UUID, facing direction: Direction) -> Divider? {
             guard let frame = splits[id] else { return nil }
-            return dividers.first { divider, line in
-                switch direction {
-                case .left, .right:
-                    divider.axis == .horizontal && line.minY < frame.maxY && frame.minY < line.maxY
-                        && abs(direction == .left ? line.maxX - frame.minX : line.minX - frame.maxX) < 0.5
-                case .up, .down:
-                    divider.axis == .vertical && line.minX < frame.maxX && frame.minX < line.maxX
-                        && abs(direction == .up ? line.maxY - frame.minY : line.minY - frame.maxY) < 0.5
-                }
-            }?.key
+            return dividers.first { $0.key.axis == direction.axis && frame.contact(with: $0.value, at: direction) > 0 }?.key
         }
 
         /// The first split in reading order along a divider's side toward `direction`.
         func split(beside divider: Divider, toward direction: Direction) -> UUID? {
             guard let line = dividers[divider] else { return nil }
-            return splits.filter { _, frame in
-                switch direction {
-                case .left, .right:
-                    line.minY < frame.maxY && frame.minY < line.maxY
-                        && abs(direction == .left ? frame.maxX - line.minX : frame.minX - line.maxX) < 0.5
-                case .up, .down:
-                    line.minX < frame.maxX && frame.minX < line.maxX
-                        && abs(direction == .up ? frame.maxY - line.minY : frame.minY - line.maxY) < 0.5
-                }
-            }
-            .min { ($0.value.minY, $0.value.minX) < ($1.value.minY, $1.value.minX) }?.key
+            return splits.filter { line.contact(with: $0.value, at: direction) > 0 }
+                .min { ($0.value.minY, $0.value.minX) < ($1.value.minY, $1.value.minX) }?.key
         }
     }
 
@@ -274,33 +256,18 @@ package struct SplitTree: Equatable, Codable, Sendable {
         return frames.divider(along: id, facing: direction) ?? frames.divider(along: id, facing: direction.opposite)
     }
 
-    /// The split across the nearest edge from `id` in `direction`, choosing the one it overlaps most, and the first in
-    /// reading order between equals.
+    /// The split across the edge of `id` in `direction`, choosing the one it meets along the most of it, and the first
+    /// in reading order between equals.
     func neighbor(of id: UUID, toward direction: Direction) -> UUID? {
         let side = CGFloat(1 << 20)
         let frames = frames(in: CGRect(x: 0, y: 0, width: side, height: side), spacing: 0).splits
         guard let origin = frames[id] else { return nil }
-        let tolerance: CGFloat = 0.5
-        var best: (id: UUID, gap: CGFloat, overlap: CGFloat)?
-        for candidate in splits where candidate != id {
-            guard let frame = frames[candidate] else { continue }
-            let gap: CGFloat, overlap: CGFloat
-            switch direction {
-            case .left: gap = origin.minX - frame.maxX
-            case .right: gap = frame.minX - origin.maxX
-            case .up: gap = origin.minY - frame.maxY
-            case .down: gap = frame.minY - origin.maxY
-            }
-            switch direction {
-            case .left, .right: overlap = min(origin.maxY, frame.maxY) - max(origin.minY, frame.minY)
-            case .up, .down: overlap = min(origin.maxX, frame.maxX) - max(origin.minX, frame.minX)
-            }
-            guard gap > -tolerance, overlap > tolerance else { continue }
-            if let current = best, gap > current.gap + tolerance
-                || (abs(gap - current.gap) <= tolerance && overlap <= current.overlap) { continue }
-            best = (candidate, gap, overlap)
+        var best: (id: UUID?, contact: CGFloat) = (nil, 0)
+        for other in splits {
+            let contact = frames[other].map { origin.contact(with: $0, at: direction) } ?? 0
+            if contact > best.contact { best = (other, contact) }
         }
-        return best?.id
+        return best.id
     }
 }
 
@@ -519,6 +486,19 @@ extension SplitTree {
 extension CGRect {
     fileprivate func length(on axis: SplitTree.Axis) -> CGFloat {
         axis == .horizontal ? width : height
+    }
+
+    /// How much of its `edge` a rect in the same tab meets another along, which is 0 where they don't touch there.
+    fileprivate func contact(with other: CGRect, at edge: SplitTree.Direction) -> CGFloat {
+        let gap = switch edge {
+        case .left: minX - other.maxX
+        case .right: other.minX - maxX
+        case .up: minY - other.maxY
+        case .down: other.minY - maxY
+        }
+        guard abs(gap) < 0.5 else { return 0 }
+        return max(edge.axis == .horizontal ? min(maxY, other.maxY) - max(minY, other.minY)
+                                            : min(maxX, other.maxX) - max(minX, other.minX), 0)
     }
 }
 
