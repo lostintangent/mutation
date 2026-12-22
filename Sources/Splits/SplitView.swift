@@ -110,15 +110,17 @@ extension SplitView {
                 Workspace.shared.split(controller.model, on: item.axis, opening: item.opening)
             }
         }
-        let maximize = MenuItem(Split.Action.maximize.title(in: tab), Split.Action.maximize.symbol(in: tab)) {
-            Split.Action.maximize.perform(on: split, in: tab, controller: controller)
+        func item(_ action: Split.Action) -> MenuItem {
+            MenuItem(action.title(in: tab), action.symbol(in: tab)) {
+                action.perform(on: split, in: tab, controller: controller)
+            }
         }
+        let maximize = item(.maximize)
         maximize.isEnabled = Split.Action.offered(in: tab).contains(.maximize)
         let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
             split.isMuted.toggle()
         }
-        let close = MenuItem("Close Split", Symbol.close) { controller.close(split) }
-        return splits + [.separator(), maximize, mute, .separator(), close]
+        return splits + [.separator(), maximize, mute, .separator(), item(.close)]
     }
 
     /// A split's terminal, drawn and typed as Settings say. It reads the settings itself, since a view holding them
