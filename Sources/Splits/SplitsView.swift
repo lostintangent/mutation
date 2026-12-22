@@ -15,20 +15,17 @@ package struct SplitsView: View {
     /// How near an even division a divider holds there.
     package static let snap: CGFloat = 8
 
-    /// The grid's padding across and down a terminal's canvas, where it draws no cells.
-    static let padding = CGSize(width: 24, height: 20)
-
     /// The least width or height a divider leaves a split, which is 20 columns or 4 rows of the default font with the
     /// grid's padding. A split along the top keeps its rows below the strip.
     package static func minimum(on axis: SplitTree.Axis) -> CGFloat {
         switch axis {
-        case .horizontal: ceil(20 * columnWidth) + padding.width
-        case .vertical: ceil(4 * 13 * 18 / 14) + padding.height
+        case .horizontal: ceil(20 * defaultCell.width) + TerminalSettings.gridPadding.width
+        case .vertical: 4 * defaultCell.height + TerminalSettings.gridPadding.height
         }
     }
 
-    private static let columnWidth = ("M" as NSString)
-        .size(withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)]).width
+    /// The default font's cell where its rows are tallest, on a screen of one pixel to a point.
+    private static let defaultCell = TerminalSettings.cell(family: nil, size: 13, scale: 1)
 
     /// Whether a drag on a split's handle is under way, which goes back to false when a drag ends or is cancelled.
     @GestureState private var isMoving = false
@@ -320,8 +317,8 @@ package struct SplitsView: View {
     /// below the strip.
     static func cells(in frame: CGRect, on axis: SplitTree.Axis, cell: CGSize) -> Int {
         switch axis {
-        case .horizontal: Int((frame.width - padding.width) / cell.width)
-        case .vertical: Int((belowStrip(frame).height - padding.height) / cell.height)
+        case .horizontal: Int((frame.width - TerminalSettings.gridPadding.width) / cell.width)
+        case .vertical: Int((belowStrip(frame).height - TerminalSettings.gridPadding.height) / cell.height)
         }
     }
 

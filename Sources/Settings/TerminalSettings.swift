@@ -42,12 +42,16 @@ struct TerminalSettings: DynamicProperty {
         cell(size: TerminalSettings().size(zoom: zoom), scale: scale)
     }
 
-    /// The size of a cell of the font in use at `size` points on a screen of `scale`.
-    static func cell(size: Double, scale: CGFloat) -> CGSize {
-        let font = NSFont.terminal(TerminalSettings().family, size: size)
+    /// The size of a cell of a font at `size` points on a screen of `scale`, the font in use unless `family` names
+    /// another or nil for SF Mono.
+    static func cell(family: String? = TerminalSettings().family, size: Double, scale: CGFloat) -> CGSize {
+        let font = NSFont.terminal(family, size: size)
         let width = ("0" as NSString).size(withAttributes: [.font: font]).width
         return CGSize(width: width, height: (size * 18 / 14 * scale).rounded() / scale)
     }
+
+    /// What a terminal keeps clear around its grid, across and down.
+    static let gridPadding = CGSize(width: 24, height: 20)
 
     /// The choices of Option keys that are Meta, each with the name the defaults hold and the one Settings shows.
     static let metaChoices: [(keys: TerminalView.OptionKeys, name: String, title: String)] = [

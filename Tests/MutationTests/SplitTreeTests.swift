@@ -550,6 +550,34 @@ struct SplitTreeTests {
         #expect(frames.split(beside: row, toward: .down) == c)
     }
 
+    /// Thrush's own view, at a split's least size, measures the grid the design promises on any screen.
+    @MainActor @Test(.timeLimit(.minutes(1)), arguments: [1.0, 2]) func theLeastSplitHoldsTwentyColumnsAndFourRows(scale: CGFloat) async {
+        final class Screen: NSWindow {
+            var scale: CGFloat = 1
+            override var backingScaleFactor: CGFloat { scale }
+        }
+        struct Ended: PTY {
+            func read() async throws -> Data? { nil }
+            func write(_ bytes: Data) async throws {}
+            func resize(to size: Terminal.Size) async throws {}
+            func close() async {}
+        }
+        let (sizes, measured) = AsyncStream.makeStream(of: Terminal.Size.self)
+        let client = TerminalClient { size in
+            measured.yield(size)
+            return Ended()
+        }
+        let window = Screen(contentRect: CGRect(x: 0, y: 0, width: SplitsView.minimum(on: .horizontal),
+                                                height: SplitsView.minimum(on: .vertical)),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        window.scale = scale
+        window.contentView = NSHostingView(rootView: TerminalView(client))
+        window.layoutIfNeeded()
+        var opened = sizes.makeAsyncIterator()
+        let size = await opened.next()
+        #expect(size?.columns == 20 && size?.rows == 4)
+    }
+
     @MainActor @Test func aKeyboardStepMovesADividerOneColumnOfTheSplitUntilItsLeastSize() {
         var tree = SplitTree(a)
         tree.insert(b, beside: a, on: .horizontal)
