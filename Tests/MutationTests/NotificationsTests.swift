@@ -7,11 +7,9 @@ import Thrush
     private let notifications = Notifications.shared
 
     private func terminal() -> (Split, TerminalClient) {
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let split = Split(id: id, content: .terminal(client))
+        let split = Split.terminal()
         notifications.listen(to: split)
-        return (split, client)
+        return (split, split.client!)
     }
 
     /// Runs a command in a split that ends after `seconds` with `status`.
@@ -64,13 +62,13 @@ import Thrush
         #expect(split.mark == .failed)
     }
 
-    @Test func aClosedSplitAsksForNothingUntilItsBroughtBack() async throws {
+    @Test func aClosedSplitAsksForNothingUntilItsBroughtBack() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         let tabs = (0..<3).map { _ in let id = UUID(); return Workspace.Saved.Tab(id: UUID(), focus: id, tree: SplitTree(id), splits: []) }
         let saved = Workspace.Saved(windows: [.init(id: UUID(), tabs: tabs, selection: tabs[0].id)])
         try JSONEncoder().encode(saved).write(to: file)
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace(file: file)
         let window = try #require(workspace.windows.first)
         let (closing, ending) = (window.tabs[1].focused, window.tabs[2].focused)
         let (client, program) = (try #require(closing.client), try #require(ending.client))
@@ -90,7 +88,6 @@ import Thrush
         #expect(ending.mark == .failed)
         workspace.close(ended: ending)
         #expect(ending.mark == nil)
-        await workspace.saved()
     }
 
     @Test func aMutedSplitAsksForNothingAndKeepsNothingForLater() throws {

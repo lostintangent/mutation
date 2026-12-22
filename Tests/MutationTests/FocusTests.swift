@@ -1,6 +1,5 @@
 import AppKit
 import Testing
-import Thrush
 @testable import Mutation
 
 /// The window gives the keyboard to the split its tab focuses, and the focus follows the keyboard back.
@@ -9,9 +8,9 @@ import Thrush
 
     @Test func theFocusFollowsTheKeyboardIntoTheSelectedTabsSplits() async throws {
         // The hidden tab's splits sit right where the selected tab's do.
-        let tab = Tab(terminal(a)), hidden = Tab(terminal(c))
-        tab.insert(terminal(b), beside: a, on: .horizontal)
-        hidden.insert(terminal(d), beside: c, on: .horizontal)
+        let tab = Tab(.terminal(a)), hidden = Tab(.terminal(c))
+        tab.insert(.terminal(b), beside: a, on: .horizontal)
+        hidden.insert(.terminal(d), beside: c, on: .horizontal)
         let window = Window(tabs: [tab, hidden])
         window.selection = tab.id
         let controller = WindowController(window: window)
@@ -57,7 +56,7 @@ import Thrush
     /// The palette keeps the keyboard when it opens before the window's first frame, while a new tab is on its way to
     /// taking it, or as another tab is selected, and gives it to the tab in front as it closes.
     @Test func thePaletteKeepsTheKeyboardUntilItCloses() async throws {
-        let model = Window(tabs: [Tab(terminal(a))])
+        let model = Window(tabs: [Tab(.terminal(a))])
         let controller = WindowController(window: model)
         let palette = controller.palette
         palette.toggle()
@@ -67,7 +66,7 @@ import Thrush
         palette.cancel()
         #expect(await settles { controller.keyboard.holder == a })
 
-        model.insert(Tab(terminal(b)), at: 1)
+        model.insert(Tab(.terminal(b)), at: 1)
         try await Task.sleep(for: .milliseconds(1))
         palette.toggle()
         #expect(await settles { palette.hasKeyboard })
@@ -94,8 +93,8 @@ import Thrush
 
     @Test func theSplitTakingAClosingSplitsSpaceTakesTheKeyboardAsTheyMove() async throws {
         // The hidden tab's split sits right where the one left behind starts.
-        let tab = Tab(terminal(a)), hidden = Tab(terminal(c))
-        tab.insert(terminal(b), beside: a, on: .horizontal)
+        let tab = Tab(.terminal(a)), hidden = Tab(.terminal(c))
+        tab.insert(.terminal(b), beside: a, on: .horizontal)
         let window = Window(tabs: [tab, hidden])
         window.selection = tab.id
         let controller = WindowController(window: window)
@@ -115,8 +114,8 @@ import Thrush
     }
 
     @Test func thePaletteKeepsTheKeyboardAsTheSplitItsOverCloses() async throws {
-        let tab = Tab(terminal(a))
-        tab.insert(terminal(b), beside: a, on: .horizontal)
+        let tab = Tab(.terminal(a))
+        tab.insert(.terminal(b), beside: a, on: .horizontal)
         let window = Window(tabs: [tab])
         window.selection = tab.id
         let controller = WindowController(window: window)
@@ -141,7 +140,7 @@ import Thrush
     }
 
     @Test func theSelectedTabTakesTheKeyboardHoweverLateItsViewsArrive() async throws {
-        let other = Tab(terminal(a)), tab = Tab(terminal(b))
+        let other = Tab(.terminal(a)), tab = Tab(.terminal(b))
         let window = Window(tabs: [other, tab])
         window.selection = tab.id
         let controller = WindowController(window: window)
@@ -178,7 +177,7 @@ import Thrush
             return event
         }
         defer { monitor.map(NSEvent.removeMonitor) }
-        let window = Window(tabs: [Tab(terminal(a))])
+        let window = Window(tabs: [Tab(.terminal(a))])
         let controller = WindowController(window: window)
         let nsWindow = try #require(controller.window)
         let content = try #require(nsWindow.contentView)
@@ -187,7 +186,7 @@ import Thrush
 
         // A key typed ahead, in the turn the tab opens, comes before the window's update, and the new tab's canvas joins
         // a frame after that. So the key waits for the new terminal.
-        window.insert(Tab(terminal(b)), at: window.tabs.count)
+        window.insert(Tab(.terminal(b)), at: window.tabs.count)
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                                                 timestamp: ProcessInfo.processInfo.systemUptime,
                                                 windowNumber: nsWindow.windowNumber, context: nil, characters: "q",
@@ -207,9 +206,9 @@ import Thrush
             return event
         }
         defer { monitor.map(NSEvent.removeMonitor) }
-        let tab = Tab(terminal(a))
-        tab.insert(terminal(b), beside: a, on: .vertical)
-        tab.insert(terminal(c), beside: b, on: .vertical)
+        let tab = Tab(.terminal(a))
+        tab.insert(.terminal(b), beside: a, on: .vertical)
+        tab.insert(.terminal(c), beside: b, on: .vertical)
         tab.focus = a
         let controller = WindowController(window: Window(tabs: [tab]))
         let nsWindow = try #require(controller.window)
@@ -239,8 +238,8 @@ import Thrush
     /// A press lands in the split it's in, even before the window's next update moves the keyboard to another, and one
     /// that lands on nothing that takes the keyboard leaves it on its way.
     @Test func aPressLandsWhereItsMadeWhileTheKeyboardIsOnItsWay() async throws {
-        let tab = Tab(terminal(a))
-        tab.insert(terminal(b), beside: a, on: .horizontal)
+        let tab = Tab(.terminal(a))
+        tab.insert(.terminal(b), beside: a, on: .horizontal)
         let controller = WindowController(window: Window(tabs: [tab]))
         let nsWindow = try #require(controller.window)
         let content = try #require(nsWindow.contentView)
@@ -263,23 +262,14 @@ import Thrush
         // The press comes as a new split's views are on their way to the window.
         tab.focus = b
         #expect(await settles { controller.keyboard.holder == b })
-        tab.insert(terminal(c), beside: b, on: .vertical)
+        tab.insert(.terminal(c), beside: b, on: .vertical)
         await Task.yield()
         try await press(on: left)
         #expect(tab.focus == a && controller.keyboard.holder == a)
-        tab.insert(terminal(d), beside: c, on: .vertical)
+        tab.insert(.terminal(d), beside: c, on: .vertical)
         try await press()
         #expect(await settles { tab.focus == d && controller.keyboard.holder == d })
         nsWindow.close()
-    }
-
-    private func terminal(_ id: UUID) -> Split {
-        Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
-    }
-
-    private func settles(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-        return condition()
     }
 
     /// The view on top at a point in the window that takes the keyboard.

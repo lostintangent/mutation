@@ -6,7 +6,7 @@ import Testing
     @Test func savesAreWrittenInTheOrderTheyreMadeAndAllOfThemByTheTimeSavedReturns() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace(file: file)
         for index in 0..<40 { workspace.toggleFavorite(Location(URL(string: "https://site\(index).example/")!)) }
         await workspace.saved()
         let saved = try JSONDecoder().decode(Workspace.Saved.self, from: Data(contentsOf: file))
@@ -16,7 +16,6 @@ import Testing
     @Test func whatTheWorkspaceRestoresItSavesAsItWas() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
-        let server = URL(string: "ws://127.0.0.1:9/")!
         let folder = URL(filePath: "/tmp/", directoryHint: .isDirectory), address = URL(string: "http://localhost:5173/")!
         let pinned = UUID(), page = UUID(), terminal = UUID()
         let tree = SplitTree(root: .stack(.vertical, [page, terminal].map { .init(node: .split($0), share: 0.5) }))
@@ -29,10 +28,10 @@ import Testing
         ]
         let window = Workspace.Saved.Window(id: UUID(), tabs: tabs, selection: tabs[1].id)
         try JSONEncoder().encode(Workspace.Saved(windows: [window], front: window.id)).write(to: file)
-        let restored = Workspace(server: server, file: file)
+        let restored = Workspace(file: file)
         await restored.saved()
 
-        let workspace = Workspace(server: server, file: file)
+        let workspace = Workspace(file: file)
         let saved = try #require(workspace.windows.first)
         #expect(workspace.windows.count == 1 && workspace.front === saved && saved.id == window.id)
         #expect(saved.tabs.map(\.id) == tabs.map(\.id) && saved.selection == tabs[1].id)
@@ -50,8 +49,7 @@ import Testing
 
 @MainActor struct SplitTitleTests {
     @Test func aTerminalIsNamedForItsProgramOrElseItsFolderFromItsFirstFrame() {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace()
         // Before its shell reports a folder, a new terminal is named for the one it opens in.
         #expect(workspace.makeTerminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)).title == "site")
         #expect(workspace.makeTerminal().title == "~")
@@ -63,9 +61,7 @@ import Testing
 
     /// A title a person gives a tab wins over its focused split's, whatever names that, until it's cleared.
     @Test func aTabsGivenTitleWinsOverItsSplitsUntilItsCleared() {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace()
         let tab = Tab(workspace.makeTerminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)))
         workspace.rename(tab, " API server ")
         #expect(tab.title == "API server" && tab.shownTitle == "API server")
@@ -77,7 +73,7 @@ import Testing
 @MainActor struct WindowTests {
     /// Merge All Windows brings every window's tabs to the end of the front one, in order, and closes the rest, and
     /// the front window keeps showing its tab.
-    @Test func mergingAllWindowsBringsEveryTabIntoTheFrontOne() async throws {
+    @Test func mergingAllWindowsBringsEveryTabIntoTheFrontOne() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         let ids = (0..<5).map { _ in UUID() }
@@ -91,7 +87,7 @@ import Testing
             Workspace.Saved.Window(id: UUID(), tabs: [tab(ids[3]), tab(ids[4])], selection: ids[4]),
         ]
         try JSONEncoder().encode(Workspace.Saved(windows: windows, front: windows[0].id)).write(to: file)
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace(file: file)
         let front = try #require(workspace.windows.first)
         let others = workspace.windows.dropFirst()
 
@@ -100,13 +96,12 @@ import Testing
         #expect(front.tabs.map(\.id) == ids && front.selection == ids[0])
         // A window always has a tab, since its view shows the selected one until it's gone.
         #expect(others.allSatisfy { !$0.tabs.isEmpty })
-        await workspace.saved()
     }
 
     /// A tab dropped on a split's edge in another window brings its splits there arranged as they were, and its window
     /// closes as its last tab leaves. A split dropped on another tab's edge leaves its own tab for that one, and one
     /// dropped on its own tab's edge moves there.
-    @Test func aTabOrSplitDroppedOnAnotherTabsEdgeJoinsThatTab() async throws {
+    @Test func aTabOrSplitDroppedOnAnotherTabsEdgeJoinsThatTab() throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         let (a, b, c, d) = (UUID(), UUID(), UUID(), UUID())
@@ -122,7 +117,7 @@ import Testing
                                    selection: tabs[2]),
         ]
         try JSONEncoder().encode(Workspace.Saved(windows: windows, front: windows[0].id)).write(to: file)
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace(file: file)
         let (front, other) = (workspace.windows[0], workspace.windows[1])
         let (target, beside, moved) = (front.tabs[0], front.tabs[1], other.tabs[0])
 
@@ -137,12 +132,10 @@ import Testing
 
         workspace.move(c, from: target, beside: [a], at: .up, in: target)
         #expect(target.tree.splits == [c, a] && target.focus == c)
-        await workspace.saved()
     }
 
     @Test func choosingAnotherTabClosesTheLocationField() {
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
-                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let workspace = Workspace()
         let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
         (window.isLocating, window.isEditingAddress) = (true, true)
         window.selection = window.tabs[0].id
@@ -157,8 +150,7 @@ import Testing
     /// Each tab knows whether it's selected, so its canvas follows its own selection, as a tab moves between windows
     /// too.
     @Test func onlyTheSelectedTabIsMarkedSelected() {
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
-                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let workspace = Workspace()
         let (a, b, c) = (Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()))
         let window = Window(tabs: [a, b], selection: b.id)
         #expect(!a.isSelected && b.isSelected)
@@ -175,8 +167,7 @@ import Testing
 
     /// New Web Tab's field edits the blank page it opens, so what's typed loads there.
     @Test func aNewWebTabOpensTheFieldOnABlankPageAtTheEnd() throws {
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
-                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let workspace = Workspace()
         let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
         window.selection = window.tabs[0].id
         workspace.newPage(in: window)
@@ -190,8 +181,7 @@ import Testing
     /// A split opens more of its kind beside the focused split, or the other kind from Split Right (Web) or Split Right
     /// (Terminal). A page opens blank with the field open on it.
     @Test func aSplitOpensMoreOfItsKindOrTheOther() throws {
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
-                                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
+        let workspace = Workspace()
         let terminal = workspace.makeTerminal()
         let window = Window(tabs: [Tab(terminal)])
         let tab = window.selectedTab
@@ -217,7 +207,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: file) }
         let pages = (0..<7).map { Location(URL(string: "https://site\($0).example/")!) }
         try JSONEncoder().encode(Workspace.Saved(windows: [], favorites: [pages[0]], recents: pages)).write(to: file)
-        let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
+        let workspace = Workspace(file: file)
         #expect(workspace.lastOpened.map(\.url) == pages[1...5].map(\.url))
         workspace.forget(pages[2])
         #expect(workspace.lastOpened.map(\.url) == [1, 3, 4, 5, 6].map { pages[$0].url })

@@ -1,14 +1,11 @@
 import AppKit
 import Observation
 import Testing
-import Thrush
 @testable import Mutation
 
 @MainActor struct StripMotionTests {
     @Test func draggingATabPastItsNeighborsKeepsTheStripsWidth() {
-        let (window, tabs) = Self.window(tabs: 3)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 3)
         let capsule = strip.capsuleFrame
         let start = strip.frame(of: strip.slots[2])
         strip.press(strip.slots[2], at: CGPoint(x: start.midX, y: start.midY))
@@ -19,9 +16,7 @@ import Thrush
     }
 
     @Test func aTabThatClosesMidDragLetsGoOfTheStrip() throws {
-        let (window, tabs) = Self.window(tabs: 3)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 3)
         let start = strip.frame(of: strip.slots[0])
         strip.press(strip.slots[0], at: CGPoint(x: start.midX, y: start.midY))
         strip.drag(to: CGPoint(x: start.midX + start.width / 3, y: start.midY))
@@ -38,9 +33,7 @@ import Thrush
     }
 
     @Test func aResizeMovesNoTabWhileTheRowHoldsThem() {
-        let (window, _) = Self.window(tabs: 3)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, _, strip) = Self.strip(tabs: 3)
         let moved = Flag()
         withObservationTracking {
             for slot in strip.slots { _ = (slot.x, slot.width) }
@@ -96,9 +89,7 @@ import Thrush
     /// A click that closes a tab on a narrowed row keeps the rest at their width while the pointer stays on the row, so
     /// the next close button comes under it, and they widen once it leaves.
     @Test func aClickedCloseKeepsTheRestsWidthUntilThePointerLeavesTheRow() throws {
-        let (window, tabs) = Self.window(tabs: 5)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 5)
         let width = strip.slots[0].width.target
         #expect(width < StripMotion.tabWidth)
         let close = strip.closeFrame(of: strip.slots[2])
@@ -184,9 +175,7 @@ import Thrush
     /// A tab held within 24 pt of a faded end scrolls the row toward it, and passes the tabs it scrolls past. Dropped,
     /// it shows hovered, since the pointer is on it.
     @Test func aTabHeldAtAFadedEndScrollsTheRow() {
-        let (window, tabs) = Self.window(tabs: 12)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 12)
         let start = strip.frame(of: strip.slots[1])
         strip.pointerMoved(to: CGPoint(x: start.midX, y: start.midY))
         strip.press(strip.slots[1], at: CGPoint(x: start.midX, y: start.midY))
@@ -207,9 +196,7 @@ import Thrush
     /// A tab held into a faded end starts the strip's clock, which scrolls the row, even when nothing else is moving
     /// to keep it running, as with Reduce Motion, where the lift is a short fade and the tabs it passes jump.
     @Test func aTabHeldAtAFadedEndStartsTheClockWhenNothingElseMoves() throws {
-        let (window, tabs) = Self.window(tabs: 12)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 12)
         let end = strip.capsuleFrame.maxX - StripMotion.fade
         let index = try #require(strip.slots.lastIndex { strip.frame(of: $0).maxX < end - StripMotion.liftDistance })
         let start = strip.frame(of: strip.slots[index])
@@ -265,9 +252,7 @@ import Thrush
         strip.sync(width: 3000)
         #expect(strip.slots.map { strip.shortcut($0) } == [nil, 2, 3, 4, 5, 6, 7, 8, nil, nil, 9])
 
-        let (one, _) = Self.window(tabs: 1)
-        let alone = StripMotion(window: one)
-        alone.sync(width: 900)
+        let (_, _, alone) = Self.strip(tabs: 1)
         #expect(alone.shortcut(alone.slots[0]) == nil)
     }
 
@@ -313,9 +298,7 @@ import Thrush
     /// The view mounts the field before the strip follows the window, so a field that opens from closed keeps the
     /// identity it mounted with and the keyboard it took. Only one reopened while the last is closing is a new field.
     @Test func onlyAFieldReopenedWhileClosingIsANewField() {
-        let (window, _) = Self.window(tabs: 2)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, _, strip) = Self.strip(tabs: 2)
         let openings = strip.fieldOpenings
         window.isLocating = true
         strip.sync(width: 900)
@@ -330,10 +313,8 @@ import Thrush
     }
 
     @Test func aNewTabShowsOneSelectedTabInEveryFrame() {
-        let (window, _) = Self.window(tabs: 1)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
-        window.insert(Self.tab())
+        let (window, _, strip) = Self.strip(tabs: 1)
+        window.insert(Tab(.terminal()))
         strip.sync(width: 900)
         var frame = 0
         repeat {
@@ -345,9 +326,7 @@ import Thrush
     }
 
     @Test func aSelectionMovesInTheFrameThatChangesIt() throws {
-        let (window, tabs) = Self.window(tabs: 3)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 3)
         let from = strip.selectionX.value
         let target = window.selection == tabs[0].id ? tabs[2] : tabs[0]
         window.selection = target.id
@@ -398,9 +377,7 @@ import Thrush
     /// A tab dragged along its strip past the window's side leaves the strip, so it can go straight across into the
     /// strip of a window beside it.
     @Test func aTabDraggedPastTheWindowsSideLeavesTheStrip() {
-        let (window, tabs) = Self.window(tabs: 2)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, tabs, strip) = Self.strip(tabs: 2)
         let start = strip.frame(of: strip.slots[1])
         strip.press(strip.slots[1], at: CGPoint(x: start.midX, y: start.midY))
         strip.drag(to: CGPoint(x: 900 + StripMotion.tearDistance - 1, y: start.midY))
@@ -412,10 +389,8 @@ import Thrush
     /// A strip opens a gap for a tab in hand where its middle is, and a tab dropped there lands in that gap at once.
     /// A drag is a press, so the tab keeps its title card away while the pointer that let it go stays on it.
     @Test func aTabDroppedInAStripLandsInTheGapOpenedForIt() throws {
-        let (window, tabs) = Self.window(tabs: 2)
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
-        let tab = Self.tab()
+        let (window, tabs, strip) = Self.strip(tabs: 2)
+        let tab = Tab(.terminal())
         let between = strip.frame(of: strip.slots[0]).maxX
         strip.openGap(isPinned: false, at: between)
         strip.openGap(isPinned: false, at: between + 1)
@@ -423,9 +398,7 @@ import Thrush
         #expect(strip.gap?.index == 1)
         #expect(gap.minX > strip.frame(of: strip.slots[0]).maxX && gap.maxX < strip.frame(of: strip.slots[1]).minX)
 
-        Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
-                  file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
-            .move(tab, from: Window(tabs: [tab]), to: window, at: 1)
+        Workspace().move(tab, from: Window(tabs: [tab]), to: window, at: 1)
         strip.pointerMoved(to: CGPoint(x: gap.midX, y: gap.midY))
         strip.sync(width: 900, landing: tab.id)
         let landed = try #require(strip.slots.first { $0.id == tab.id })
@@ -436,18 +409,20 @@ import Thrush
         #expect(strip.hover == tab.id && strip.card.tab == nil)
     }
 
-    private static func tab() -> Tab {
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        return Tab(Split(id: id, content: .terminal(client)))
-    }
-
     private final class Flag: @unchecked Sendable {
         var isSet = false
     }
 
     private static func window(tabs count: Int) -> (Window, [Tab]) {
-        let tabs = (0..<count).map { _ in tab() }
+        let tabs = (0..<count).map { _ in Tab(.terminal()) }
         return (Window(tabs: tabs), tabs)
+    }
+
+    /// A window of tabs and its strip, laid out 900 pt wide.
+    private static func strip(tabs count: Int) -> (Window, [Tab], StripMotion) {
+        let (window, tabs) = window(tabs: count)
+        let strip = StripMotion(window: window)
+        strip.sync(width: 900)
+        return (window, tabs, strip)
     }
 }
