@@ -270,8 +270,8 @@ final class StripTests: AppTestCase {
     }
 
     /// A double-click on the selected tab's title turns it into a field with the title selected, so typing replaces
-    /// it and Return keeps it. Rename Tab in the tab's menu opens the same field, where Escape puts the title back. The
-    /// title outlives a relaunch, and clearing it brings back the automatic one.
+    /// it and Return keeps it. Rename Tab in the tab's menu opens the same field, where Escape puts the title back.
+    /// WorkspaceTests prove that a given title is saved and that clearing it brings back the automatic one.
     func testRenamingATab() throws {
         try launch()
         defer { app.terminate() }
@@ -301,17 +301,6 @@ final class StripTests: AppTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Escape should close the field.")
         XCTAssertEqual(window.title, "API server", "Escape should put the title back.")
-
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(window.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(wait { window.title == "API server" }, "The title should outlive a relaunch: \(window.title)")
-
-        tab.doubleClick()
-        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
-        app.typeKey(.delete, modifierFlags: [])
-        app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(wait { window.title == automatic }, "Clearing the title should bring back \(automatic).")
     }
 
     /// Resting on a tab hangs its title card under it, with the tab's title over its folder. While it shows, the card
