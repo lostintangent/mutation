@@ -159,7 +159,7 @@ private final class ButtonElement: NSAccessibilityElement {
     }
     override func accessibilityValue() -> Any? {
         guard kind == .sound else { return nil }
-        let state: String? = group.read(id) { $1.tab.soundState }
+        let state: String? = group.read(id) { $1.tab.isMuted ? "Muted" : "Playing sound" }
         return state
     }
     override func accessibilityFrame() -> NSRect {

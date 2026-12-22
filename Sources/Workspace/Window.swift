@@ -66,8 +66,6 @@ import Observation
     var isPlayingSound: Bool { splits.values.contains { !$0.isMuted && $0.page?.isPlayingSound == true } }
     /// Whether every split in the tab is muted, so it offers Unmute Tab rather than Mute Tab.
     var isMuted: Bool { splits.values.allSatisfy(\.isMuted) }
-    /// What VoiceOver hears of the tab's sound, while it shows a sound mark.
-    var soundState: String { isMuted ? "Muted" : "Playing sound" }
 
     /// Mutes or unmutes every split in the tab.
     func mute(_ muted: Bool) {
