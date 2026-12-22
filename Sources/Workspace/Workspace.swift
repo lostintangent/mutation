@@ -101,8 +101,8 @@ import Thrush
     }
 
     /// Brings a split in front of a person, as a click on its notification does: its window comes forward with Mutation
-    /// active, its tab is selected, a zoom that covers it ends and it takes the keyboard. The quick terminal's sheet
-    /// comes down instead.
+    /// active, its tab is selected, a maximized split over it is restored and it takes the keyboard. The quick
+    /// terminal's sheet comes down instead.
     func show(_ split: Split) {
         if split === quick { return QuickTerminal.shared.summon() }
         guard let (window, tab, _) = find({ $0 === split }) else { return }

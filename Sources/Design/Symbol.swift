@@ -33,14 +33,6 @@ enum Symbol {
     static let openLocation = "globe"
     static let previousTab = "rectangle.lefthalf.inset.filled.arrow.left"
     static let nextTab = "rectangle.righthalf.inset.filled.arrow.right"
-    static let focusLeft = "arrow.left.square"
-    static let focusRight = "arrow.right.square"
-    static let focusUp = "arrow.up.square"
-    static let focusDown = "arrow.down.square"
-    static let moveDividerLeft = "arrow.left.to.line"
-    static let moveDividerRight = "arrow.right.to.line"
-    static let moveDividerUp = "arrow.up.to.line"
-    static let moveDividerDown = "arrow.down.to.line"
     static let maximize = "arrow.up.left.and.arrow.down.right"
     static let restore = "arrow.down.right.and.arrow.up.left"
     static let pin = "pin"
@@ -56,6 +48,9 @@ enum Symbol {
     static let folder = "folder"
     static let page = "globe"
     static let terminal = "apple.terminal"
+
+    static func focus(_ direction: SplitTree.Direction) -> String { "arrow.\(direction.rawValue).square" }
+    static func moveDivider(_ direction: SplitTree.Direction) -> String { "arrow.\(direction.rawValue).to.line" }
 
     /// A favorite or recent location's icon: a folder, or a globe for a page.
     static func of(_ location: Location) -> String { location.isFolder ? folder : page }

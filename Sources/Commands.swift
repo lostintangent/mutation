@@ -172,30 +172,18 @@ struct WorkspaceCommands: Commands {
                     .disabled(shown.tabs < (number == 9 ? 1 : number))
             }
             Divider()
-            Button("Focus Split Left", symbol: Symbol.focusLeft) { focus(.left) }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
-                .disabled(!shown.neighbors.contains(.left))
-            Button("Focus Split Right", symbol: Symbol.focusRight) { focus(.right) }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
-                .disabled(!shown.neighbors.contains(.right))
-            Button("Focus Split Up", symbol: Symbol.focusUp) { focus(.up) }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                .disabled(!shown.neighbors.contains(.up))
-            Button("Focus Split Down", symbol: Symbol.focusDown) { focus(.down) }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-                .disabled(!shown.neighbors.contains(.down))
-            Button("Move Divider Left", symbol: Symbol.moveDividerLeft) { moveDivider(.left) }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .control])
-                .disabled(!shown.dividers.contains(.left))
-            Button("Move Divider Right", symbol: Symbol.moveDividerRight) { moveDivider(.right) }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .control])
-                .disabled(!shown.dividers.contains(.right))
-            Button("Move Divider Up", symbol: Symbol.moveDividerUp) { moveDivider(.up) }
-                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
-                .disabled(!shown.dividers.contains(.up))
-            Button("Move Divider Down", symbol: Symbol.moveDividerDown) { moveDivider(.down) }
-                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
-                .disabled(!shown.dividers.contains(.down))
+            ForEach(SplitTree.Direction.allCases, id: \.self) { direction in
+                Button("Focus Split \(direction.name)", symbol: Symbol.focus(direction)) { focus(direction) }
+                    .keyboardShortcut(direction.arrow, modifiers: [.command, .option])
+                    .disabled(!shown.neighbors.contains(direction))
+            }
+            ForEach(SplitTree.Direction.allCases, id: \.self) { direction in
+                Button("Move Divider \(direction.name)", symbol: Symbol.moveDivider(direction)) {
+                    moveDivider(direction)
+                }
+                    .keyboardShortcut(direction.arrow, modifiers: [.command, .control])
+                    .disabled(!shown.dividers.contains(direction))
+            }
             Button(shown.isMaximized ? "Restore Split" : "Maximize Split",
                    symbol: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
                 maximize()
@@ -278,7 +266,7 @@ struct WorkspaceCommands: Commands {
         if let tab = window?.selectedTab, let next = neighbor(direction) { tab.focus = next }
     }
 
-    /// The divider of the focused split that ⌃⌘ and an arrow move, which a zoomed split covers.
+    /// The divider of the focused split that ⌃⌘ and an arrow move, which a maximized split covers.
     private func divider(_ direction: SplitTree.Direction) -> SplitTree.Divider? {
         guard let tab = window?.selectedTab, !tab.isMaximized else { return nil }
         return tab.tree.divider(of: tab.focus, toward: direction)
@@ -289,6 +277,19 @@ struct WorkspaceCommands: Commands {
         guard let window, let divider = divider(direction) else { return }
         let tab = window.selectedTab
         workspace.controller(of: window)?.step(divider, of: tab, resizing: tab.focus, toward: direction)
+    }
+}
+
+private extension SplitTree.Direction {
+    var name: String { rawValue.capitalized }
+
+    var arrow: KeyEquivalent {
+        switch self {
+        case .left: .leftArrow
+        case .right: .rightArrow
+        case .up: .upArrow
+        case .down: .downArrow
+        }
     }
 }
 
@@ -413,7 +414,7 @@ struct MenuState: Equatable {
         tabs = window.tabs.count
         canRename = !tab.isPinned
         isMuted = tab.isMuted
-        let directions: [SplitTree.Direction] = [.left, .right, .up, .down]
+        let directions = SplitTree.Direction.allCases
         neighbors = Set(directions.filter { tab.tree.neighbor(of: tab.focus, toward: $0) != nil })
         if !tab.isMaximized { dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil }) }
         isMaximized = tab.isMaximized

@@ -17,7 +17,7 @@ package struct SplitTree: Equatable, Codable, Sendable {
     }
 
     /// Which way focus moves between splits, and which edge of a split another lands on.
-    package enum Direction: Sendable {
+    package enum Direction: String, CaseIterable, Sendable {
         case left, right, up, down
 
         var opposite: Direction {
