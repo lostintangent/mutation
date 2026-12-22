@@ -19,7 +19,7 @@ struct TerminalSettings: DynamicProperty {
     @AppStorage("asksBeforeClosing") var asksBeforeClosing = true
     @AppStorage("asksBeforePasting") var asksBeforePasting = true
     /// The quick terminal's hotkey, as `Hotkey` names it, or none.
-    @AppStorage(QuickTerminal.hotkeyKey) var hotkey: String?
+    @AppStorage(HotkeyListener.key) var hotkey: String?
     @AppStorage(QuickTerminal.menuBarItemKey) var showsMenuBarItem = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency

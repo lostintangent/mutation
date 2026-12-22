@@ -10,8 +10,7 @@ import Thrush
 @MainActor @Observable package final class QuickTerminal: NSObject, NSWindowDelegate {
     package static let shared = QuickTerminal()
 
-    /// The defaults Settings keeps the hotkey and the menu bar item in.
-    package nonisolated static let hotkeyKey = "quickTerminalHotkey"
+    /// The defaults key Settings keeps the menu bar item under.
     nonisolated static let menuBarItemKey = "showsMenuBarItem"
     /// The share of each screen's height the sheet takes there, by the screen's name.
     private static let sharesKey = "quickTerminalHeights"
@@ -33,14 +32,10 @@ import Thrush
         sheet?.isVisible == true ? sheet?.shown(at: time) : nil
     }
     @ObservationIgnored private var item: NSStatusItem?
-    @ObservationIgnored private var hotkey: Hotkey?
     /// Whether the sheet shows, or is on its way in, which the menus watch so their commands act on its terminal.
     private(set) var isShown = false
     /// Whether the sheet has slid away and shows nothing, so its terminal lets go of what it draws into.
     fileprivate private(set) var isAway = true
-    /// Whether Settings is recording a new hotkey, while the old one types into it rather than calling the sheet.
-    private(set) var isRecordingHotkey = false { didSet { applySettings() } }
-    @ObservationIgnored private var recorder: Any?
     /// Where the sheet rests.
     @ObservationIgnored private var rest = CGRect.zero
     /// Counts the sheet's moves, so a dismissal another move interrupts never orders it out.
@@ -70,7 +65,7 @@ import Thrush
     /// Starts the sheet's terminal and makes the sheet ahead of a summon, unless no hotkey or menu bar item can summon
     /// it and no terminal was kept from before.
     private func prepare() {
-        guard sheet == nil, hotkey != nil || item != nil || workspace.quick != nil else { return }
+        guard sheet == nil, HotkeyListener.shared.hotkey != nil || item != nil || workspace.quick != nil else { return }
         if workspace.quick?.hasEnded ?? true { startTerminal() }
         _ = makeSheet()
     }
@@ -247,46 +242,9 @@ import Thrush
 
     // MARK: Settings and the menu bar item
 
-    /// Records the next key typed in `window` with a modifier as the hotkey. Esc stops recording, and Delete clears the
-    /// hotkey. Every other key typed in the window goes to the recording until it stops. It watches AppKit's key events
-    /// because the system registers a hotkey by its key code, which SwiftUI's key presses don't carry.
-    func recordHotkey(in window: NSWindow?) {
-        guard let window, recorder == nil else { return }
-        isRecordingHotkey = true
-        recorder = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak window] event in
-            guard event.window === window else { return event }
-            MainActor.assumeIsolated { self?.record(event) }
-            return nil
-        }
-    }
-
-    func stopRecordingHotkey() {
-        guard let recorder else { return }
-        NSEvent.removeMonitor(recorder)
-        self.recorder = nil
-        isRecordingHotkey = false
-    }
-
-    private func record(_ key: NSEvent) {
-        let defaults = UserDefaults.standard
-        switch Int(key.keyCode) {
-        case kVK_Escape: break
-        case kVK_Delete, kVK_ForwardDelete: defaults.removeObject(forKey: Self.hotkeyKey)
-        default:
-            guard let hotkey = Hotkey(key) else { return NSSound.beep() }
-            defaults.set(hotkey.rawValue, forKey: Self.hotkeyKey)
-        }
-        stopRecordingHotkey()
-    }
-
     private func applySettings() {
-        let defaults = UserDefaults.standard
-        let hotkey = isRecordingHotkey ? nil : defaults.string(forKey: Self.hotkeyKey).flatMap(Hotkey.init(rawValue:))
-        if hotkey != self.hotkey {
-            self.hotkey = hotkey
-            Hotkey.listen(for: hotkey) { [weak self] in self?.toggle() }
-        }
-        let showsItem = defaults.object(forKey: Self.menuBarItemKey) as? Bool ?? true
+        HotkeyListener.shared.listen()
+        let showsItem = UserDefaults.standard.object(forKey: Self.menuBarItemKey) as? Bool ?? true
         if showsItem, item == nil {
             item = makeItem()
         } else if !showsItem, let item {

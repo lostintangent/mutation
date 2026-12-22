@@ -261,7 +261,7 @@ import Thrush
     }
 
     private func fadeOut() {
-        QuickTerminal.shared.stopRecordingHotkey()
+        HotkeyListener.shared.stopRecording()
         appearance.move(to: 0, on: Motion.fade(0.1))
         clock.start()
     }
@@ -499,11 +499,7 @@ extension Palette {
         var flags = item.keyEquivalentModifierMask
         // A capital letter stands for the letter with Shift.
         if key != key.lowercased() { flags.insert(.shift) }
-        var text = ""
-        for (flag, glyph) in [(NSEvent.ModifierFlags.function, "fn"), (.control, "⌃"), (.option, "⌥"),
-                              (.shift, "⇧"), (.command, "⌘")] where flags.contains(flag) {
-            text += glyph
-        }
+        var text = (flags.contains(.function) ? "fn" : "") + flags.symbols
         let names: [Int: String] = [
             0x0D: "↩", 0x03: "⌤", 0x09: "⇥", 0x1B: "⎋", 0x08: "⌫", 0x7F: "⌫", 0x20: "Space",
             NSUpArrowFunctionKey: "↑", NSDownArrowFunctionKey: "↓", NSLeftArrowFunctionKey: "←",

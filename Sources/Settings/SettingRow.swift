@@ -86,7 +86,7 @@ private struct HotkeyChip: View {
     let hotkey: Hotkey?
 
     var body: some View {
-        let isRecording = QuickTerminal.shared.isRecordingHotkey
+        let isRecording = HotkeyListener.shared.isRecording
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
         Text(isRecording ? "Type a hotkey" : hotkey?.description ?? "Record Hotkey")
             .font(.system(size: 12, weight: .medium))
@@ -102,7 +102,7 @@ private struct HotkeyChip: View {
                 }
             }
             // Recording ends with the row, so the hotkey works again once the list or the palette closes.
-            .onDisappear { QuickTerminal.shared.stopRecordingHotkey() }
+            .onDisappear { HotkeyListener.shared.stopRecording() }
     }
 }
 

@@ -31,7 +31,7 @@ import os
         }
         guard let output = value(after: "--motion-run") else { return }
         // A hotkey for the quick terminal, for this launch alone, of a key few keyboards have.
-        UserDefaults.standard.register(defaults: [QuickTerminal.hotkeyKey: Player.hotkey])
+        UserDefaults.standard.register(defaults: [HotkeyListener.key: Player.hotkey])
         let each = value(after: "--each").flatMap(Double.init) ?? 0
         let build = value(after: "--build").map { URL(filePath: $0, directoryHint: .isDirectory) }
         measure(writingTo: URL(filePath: output)) { await Player(each: each, build: build).play() }

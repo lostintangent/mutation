@@ -77,7 +77,7 @@ enum Setting: String, CaseIterable {
         case .optionAsMeta:
             return TerminalSettings.metaChoices.first { $0.name == settings.metaChoice }?.title ?? "Off"
         case .hotkey:
-            if QuickTerminal.shared.isRecordingHotkey { return "Type a hotkey" }
+            if HotkeyListener.shared.isRecording { return "Type a hotkey" }
             return settings.hotkey.flatMap(Hotkey.init(rawValue:))?.description ?? "Record Hotkey"
         case .shell: return settings.shell.isEmpty ? Self.loginShellTitle : settings.shell
         case .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting:
@@ -88,12 +88,12 @@ enum Setting: String, CaseIterable {
     /// What a click or Return on the row does: a choice shows its list with `show`, a switch flips, and the hotkey
     /// starts or stops recording what's typed in `window`. Any other row stops a recording.
     @MainActor func act(in window: NSWindow?, show: (Palette.List) -> Void) {
-        let quick = QuickTerminal.shared
-        if self != .hotkey { quick.stopRecordingHotkey() }
+        let listener = HotkeyListener.shared
+        if self != .hotkey { listener.stopRecording() }
         switch kind {
         case .choice: if let choices { show(choices) }
         case .toggle: flip()
-        case .hotkey: quick.isRecordingHotkey ? quick.stopRecordingHotkey() : quick.recordHotkey(in: window)
+        case .hotkey: listener.isRecording ? listener.stopRecording() : listener.record(in: window)
         case .size: break
         }
     }
