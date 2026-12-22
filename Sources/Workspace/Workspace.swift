@@ -184,9 +184,10 @@ import Thrush
     }
 
     /// Opens a terminal in each folder at the end of the window used last, as Finder's New Mutation Tab Here and
-    /// folders dropped on the Dock icon do, and brings the window forward with the last one selected. With no window,
-    /// one opens. Each folder becomes the latest recent.
+    /// folders dropped on the Dock icon do, and brings the window forward with the last one selected and Mutation
+    /// active. With no window, one opens. Each folder becomes the latest recent.
     func openTabs(in folders: [URL]) {
+        guard !folders.isEmpty else { return }
         var opened: Set<String> = []
         // Several files from one folder open it once.
         for folder in folders where opened.insert(Location(folder).url.path(percentEncoded: false)).inserted {
@@ -200,6 +201,7 @@ import Thrush
         }
         save()
         if let window = lastUsed { show(window) }
+        NSApp.activate()
     }
 
     /// Pins a tab after the pinned ones, or unpins it to the start of the rest.
@@ -600,7 +602,8 @@ import Thrush
         whenStill { [weak self] in self?.write() }
     }
 
-    /// Encodes what's waiting to be saved here, where it can't change underneath, and writes it on the writer's queue.
+    /// Takes what's waiting to be saved here, where it can't change underneath, and encodes and writes it on the
+    /// writer's queue.
     private func write() {
         guard isUnsaved else { return }
         isUnsaved = false
@@ -615,20 +618,15 @@ import Thrush
             }, selection: window.selection)
         }, front: front?.id, favorites: favorites, recents: recents, quick: quick.map(saved))
         let file = file
-        // The file reads as it's laid out and in the same order every time, for a person who opens it.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        do {
-            let data = try encoder.encode(saved)
-            writer.async {
-                do {
-                    try data.write(to: file, options: .atomic)
-                } catch {
-                    print("Mutation couldn't save its windows: \(error)")
-                }
+        writer.async {
+            // The file reads as it's laid out and in the same order every time, for a person who opens it.
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            do {
+                try encoder.encode(saved).write(to: file, options: .atomic)
+            } catch {
+                print("Mutation couldn't save its windows: \(error)")
             }
-        } catch {
-            print("Mutation couldn't save its windows: \(error)")
         }
     }
 

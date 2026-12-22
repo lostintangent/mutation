@@ -241,26 +241,17 @@ struct WorkspaceCommands: Commands {
         if window.tabs.indices.contains(index) { window.selection = window.tabs[index].id }
     }
 
-    /// The split beside the focused one in a direction, which ⌥⌘ and an arrow focus.
-    private func neighbor(_ direction: SplitTree.Direction) -> UUID? {
-        guard let tab = window?.selectedTab else { return nil }
-        return tab.tree.neighbor(of: tab.focus, toward: direction)
-    }
-
+    /// Focuses the split beside the focused one in a direction, as ⌥⌘ and an arrow do.
     private func focus(_ direction: SplitTree.Direction) {
-        if let tab = window?.selectedTab, let next = neighbor(direction) { tab.focus = next }
+        guard let tab = window?.selectedTab, let next = tab.tree.neighbor(of: tab.focus, toward: direction) else { return }
+        tab.focus = next
     }
 
-    /// The divider of the focused split that ⌃⌘ and an arrow move, which a maximized split covers.
-    private func divider(_ direction: SplitTree.Direction) -> SplitTree.Divider? {
-        guard let tab = window?.selectedTab, !tab.isMaximized else { return nil }
-        return tab.tree.divider(of: tab.focus, toward: direction)
-    }
-
-    /// Moves a divider of the focused split one of its columns or rows toward `direction`.
+    /// Moves a divider of the focused split one of its columns or rows toward `direction`, as ⌃⌘ and an arrow do,
+    /// unless a maximized split covers it.
     private func moveDivider(_ direction: SplitTree.Direction) {
-        guard let window, let divider = divider(direction) else { return }
-        let tab = window.selectedTab
+        guard let window, case let tab = window.selectedTab, !tab.isMaximized,
+              let divider = tab.tree.divider(of: tab.focus, toward: direction) else { return }
         workspace.controller(of: window)?.step(divider, of: tab, resizing: tab.focus, toward: direction)
     }
 }

@@ -136,11 +136,11 @@ import SwiftUI
         }
     }
 
-    /// Fades the chip out in 0.1 s, as a drop on an edge does.
-    func fade() {
+    /// Fades the chip out, in 0.1 s as a drop on an edge does.
+    func fade(over seconds: Double = 0.1) {
         guard isShown else { return }
         let current = pickUps
-        withAnimation(.easeOut(duration: 0.1)) {
+        withAnimation(.easeOut(duration: seconds)) {
             state.opacity = 0
             state.showsWindow = false
         } completion: { [weak self] in
@@ -159,13 +159,7 @@ import SwiftUI
         guard !Motion.reducesMotion else {
             finish()
             then(frame)
-            withAnimation(.easeOut(duration: 0.15)) {
-                state.opacity = 0
-                state.showsWindow = false
-            } completion: { [weak self] in
-                if self?.pickUps == current { self?.hide() }
-            }
-            return
+            return fade(over: 0.15)
         }
         self.then = { then(frame) }
         let chip = state.chip.size

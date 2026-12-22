@@ -26,8 +26,6 @@ import Thrush
     private(set) lazy var keyboard = Keyboard(of: self)
     /// The glass over the window, its title card and size badges.
     package private(set) lazy var overlay = Overlay(over: self)
-    /// The window's content, until it closes.
-    var content: ContentView? { window?.contentView as? ContentView }
     /// Where each tab's splits are and where they're going.
     private var motions: [UUID: SplitsMotion] = [:]
     /// When the app last took a key, click or scroll, in seconds of the system's uptime, which work that can wait keeps
@@ -229,11 +227,9 @@ import Thrush
     /// row moves the window, on its own. The palette floats over it all in a SwiftUI view of its own, so what it
     /// changes as someone types never lays out the window's splits.
     final class ContentView: NSView {
-        let hosting: HostingView
         let palette: PaletteHost
 
         init(_ hosting: HostingView, palette: PaletteHost) {
-            self.hosting = hosting
             self.palette = palette
             super.init(frame: .zero)
             hosting.sceneBridgingOptions = [.title]

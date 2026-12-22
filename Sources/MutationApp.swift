@@ -49,20 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Folders dropped on the Dock icon, or opened with Mutation, each open a tab. A file opens nothing, so nothing
     /// dropped is ever run.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let folders = urls.filter(Self.isFolder)
-        guard !folders.isEmpty else { return }
-        Workspace.shared.openTabs(in: folders)
-        NSApp.activate()
+        Workspace.shared.openTabs(in: urls.filter(Self.isFolder))
     }
 
     /// Finder's New Mutation Tab Here opens a tab in each folder, or in a file's folder.
     @MainActor @objc func newTabHere(_ pasteboard: NSPasteboard, userData: String?,
                                      error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        let folders = (urls ?? []).map { Self.isFolder($0) ? $0 : $0.deletingLastPathComponent() }
-        guard !folders.isEmpty else { return }
-        Workspace.shared.openTabs(in: folders)
-        NSApp.activate()
+        Workspace.shared.openTabs(in: (urls ?? []).map { Self.isFolder($0) ? $0 : $0.deletingLastPathComponent() })
     }
 
     /// Whether a URL is a folder a person opens, following a link to one, so a tab opens at the path as it was
