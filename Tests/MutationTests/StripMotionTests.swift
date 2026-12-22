@@ -73,10 +73,7 @@ import Testing
     /// A tab dragged in from another window opens its gap without scrolling the row under the pointer, even before a
     /// selected tab at the row's end.
     @Test func aGapForATabFromAnotherWindowLeavesTheRowWhereItIs() {
-        let (window, tabs) = Self.window(tabs: 12)
-        window.selection = tabs[11].id
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (_, _, strip) = Self.strip(tabs: 12, selected: 11)
         let scroll = strip.scroll.target
         #expect(scroll > 0)
         let place = strip.frame(of: strip.slots[10])
@@ -257,10 +254,7 @@ import Testing
     }
 
     @Test func theTabsMakeRoomForTheLocationFieldInEveryFrame() throws {
-        let (window, tabs) = Self.window(tabs: 4)
-        window.selection = tabs[3].id
-        let strip = StripMotion(window: window)
-        strip.sync(width: 900)
+        let (window, _, strip) = Self.strip(tabs: 4, selected: 3)
         let widths = strip.slots.map(\.width.target)
 
         func walk(_ step: String) {
@@ -345,10 +339,7 @@ import Testing
     /// would take the tab's place had it closed, or with its only tab nothing.
     @Test func aTabPulledOffTheStripLeavesItsWindowShowingWhatItShowedBefore() throws {
         func tear(_ index: Int, of count: Int, selected: Int) -> (Window, [Tab], StripMotion) {
-            let (window, tabs) = Self.window(tabs: count)
-            window.selection = tabs[selected].id
-            let strip = StripMotion(window: window)
-            strip.sync(width: 900)
+            let (window, tabs, strip) = Self.strip(tabs: count, selected: selected)
             let start = strip.frame(of: strip.slots[index])
             strip.press(strip.slots[index], at: CGPoint(x: start.midX, y: start.midY))
             strip.drag(to: CGPoint(x: start.midX, y: StripMotion.height + StripMotion.tearDistance - 1))
@@ -418,9 +409,10 @@ import Testing
         return (Window(tabs: tabs), tabs)
     }
 
-    /// A window of tabs and its strip, laid out 900 pt wide.
-    private static func strip(tabs count: Int) -> (Window, [Tab], StripMotion) {
+    /// A window of tabs, with the one at `selected` selected, and its strip, laid out 900 pt wide.
+    private static func strip(tabs count: Int, selected: Int = 0) -> (Window, [Tab], StripMotion) {
         let (window, tabs) = window(tabs: count)
+        window.selection = tabs[selected].id
         let strip = StripMotion(window: window)
         strip.sync(width: 900)
         return (window, tabs, strip)

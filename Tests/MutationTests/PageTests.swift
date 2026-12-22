@@ -32,13 +32,13 @@ import Testing
     @Test func reloadAfterAFailureTriesTheFailedAddressRatherThanThePageBeforeIt() async throws {
         let before = URL(string: "data:text/html,<title>Before</title>")!
         let page = Page(before)
-        try await settle(page) { page.title == "Before" }
+        #expect(await settles { page.title == "Before" })
         let failing = URL(string: "https://thrush-reload.invalid/")!
         page.load(failing)
-        try await settle(page) { page.problem != nil }
+        #expect(await settles { page.problem != nil })
         page.reload()
         try await Task.sleep(for: .seconds(1))
-        try await settle(page) { !page.isLoading }
+        #expect(await settles { !page.isLoading })
         #expect(page.address == failing, "Reload should try the address that failed, not reload the page before it.")
         #expect(page.problem != nil)
     }
@@ -49,10 +49,10 @@ import Testing
         // The same host on another port, as two dev servers on this Mac are.
         let second = try await Site(["/": Data("<title>Second</title>".utf8)])
         let page = Page(first.address)
-        try await settle(page) { page.icon != nil }
+        #expect(await settles { page.icon != nil })
         page.load(second.address)
         #expect(page.icon == nil, "Another site shouldn't show the last one's icon while it loads.")
-        try await settle(page) { page.title == "Second" && !page.isLoading }
+        #expect(await settles { page.title == "Second" && !page.isLoading })
         try await Task.sleep(for: .seconds(1))
         #expect(page.icon == nil, "A site whose icon is missing should show none.")
     }
@@ -60,14 +60,14 @@ import Testing
     @Test func aPageThatMovesItsOwnAddressKeepsItsAddress() async throws {
         let site = try await Site(["/": Data("<title>App</title><script>history.pushState({}, '', '/inbox')</script>".utf8)])
         let page = Page(site.address)
-        try await settle(page) { page.address.path() == "/inbox" }
-        #expect(page.address.path() == "/inbox", "A single-page app's own move should be the address the field and save show.")
+        #expect(await settles { page.address.path() == "/inbox" },
+                "A single-page app's own move should be the address the field and save show.")
     }
 
     @Test func sitesSeeSafari() async throws {
         let site = try await Site(["/": Data("<script>document.title = navigator.userAgent</script>".utf8)])
         let page = Page(site.address)
-        try await settle(page) { page.title.contains("Safari") }
+        #expect(await settles { page.title.contains("Safari") })
         #expect(page.title.hasPrefix("Mozilla/5.0 (Macintosh;") && page.title.contains(" Version/"),
                 "A page's user agent should read as Safari's: \(page.title)")
         #expect(page.title.hasSuffix(" Safari/605.1.15"))
@@ -82,9 +82,9 @@ import Testing
         let site = try await Site(["/notes": Data("first".utf8)], attachments: ["/notes"])
         let page = Page(site.address.appending(path: "notes"))
         let first = folder.appending(path: "notes.txt"), second = folder.appending(path: "notes 2.txt")
-        try await settle(page) { FileManager.default.fileExists(atPath: first.path(percentEncoded: false)) }
+        #expect(await settles { FileManager.default.fileExists(atPath: first.path(percentEncoded: false)) })
         page.load(site.address.appending(path: "notes"))
-        try await settle(page) { FileManager.default.fileExists(atPath: second.path(percentEncoded: false)) }
+        #expect(await settles { FileManager.default.fileExists(atPath: second.path(percentEncoded: false)) })
         #expect(try String(contentsOf: first, encoding: .utf8) == "first")
         #expect(page.problem == nil, "A download isn't a page that failed.")
         func quarantine() -> String? {
@@ -92,8 +92,7 @@ import Testing
             return properties?[kLSQuarantineTypeKey as String] as? String
         }
         // The file is there while it downloads, and the quarantine lands once it has finished.
-        try await settle(page) { quarantine() == kLSQuarantineTypeWebDownload as String }
-        #expect(quarantine() == kLSQuarantineTypeWebDownload as String,
+        #expect(await settles { quarantine() == kLSQuarantineTypeWebDownload as String },
                 "A download carries Gatekeeper's quarantine, as Safari's do: \(quarantine() ?? "none").")
     }
 
@@ -106,7 +105,7 @@ import Testing
         window.isReleasedWhenClosed = false
         window.contentView = page.view
         let tab = Tab(Split(id: UUID(), content: .page(page)))
-        try await settle(page) { page.isPlayingSound }
+        #expect(await settles { page.isPlayingSound })
         #expect(tab.isPlayingSound && !tab.isMuted)
         tab.mute(true)
         try await Task.sleep(for: .milliseconds(500))
@@ -115,11 +114,11 @@ import Testing
         #expect(page.view.value(forKey: "_mediaMutedState") as? UInt == 1, "WebKit should hold the page's sound muted.")
         // Another site's page loads in another process, which stays muted too.
         page.load(URL(string: site.address.absoluteString.replacingOccurrences(of: "127.0.0.1", with: "localhost"))!)
-        try await settle(page) { page.address.host() == "localhost" && !page.isLoading && page.isPlayingSound }
+        #expect(await settles { page.address.host() == "localhost" && !page.isLoading && page.isPlayingSound })
         #expect(page.view.value(forKey: "_mediaMutedState") as? UInt == 1, "A muted tab stays muted as it navigates.")
         tab.mute(false)
         _ = try await page.view.evaluateJavaScript("document.getElementById('a').muted = true")
-        try await settle(page) { !page.isPlayingSound }
+        #expect(await settles { !page.isPlayingSound })
     }
 
     /// A second of silence as a WAV, so a test plays sound no one hears.
@@ -169,8 +168,8 @@ import Testing
         for (path, color) in [("styled", (0x0E, 0x16, 0x20)), ("bare", (0xFF, 0xFF, 0xFF)), ("inner", (0x1F, 0x4D, 0x3A)),
                               ("themed", (0x6A, 0x1B, 0x9A))] {
             if path != "styled" { page.load(site.address.appending(path: path)) }
-            try await settle(page) { !page.isLoading && rgb(page.background) == color }
-            #expect(rgb(page.background) == color, "The row over \(path) should take its color.")
+            #expect(await settles { !page.isLoading && rgb(page.background) == color },
+                    "The row over \(path) should take its color.")
             // The app's one private call, which an update to macOS could take away.
             #expect((page.view.value(forKey: "_backgroundColor") as? NSColor).map { rgb($0) == color } ?? false,
                     "The web view should paint the page's color behind the page.")
@@ -235,24 +234,14 @@ import Testing
         }
         defer { Geolocation.locate = locate }
         let page = Page(allowed.address), other = Page(refused.address)
-        try await settle(page) { page.title == "1,2, 1 2 cleared" }
-        try await settle(other) { other.title == "error 1" }
+        #expect(await settles { page.title == "1,2, 1 2 cleared" })
+        #expect(await settles { other.title == "error 1" })
         #expect(waits == 1, "A watch asks again when nothing newer came.")
     }
 
     @Test func waitingTriesAgainSoonThenEveryTwoSeconds() {
         #expect((0..<6).map(Page.delay(afterTries:)) ==
                     [.milliseconds(250), .milliseconds(500), .seconds(1), .seconds(2), .seconds(2), .seconds(2)])
-    }
-
-    /// Waits for a page's navigations to bring it to a state.
-    private func settle(_ page: Page, _ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(15)
-        while !condition() {
-            #expect(ContinuousClock.now < deadline, "The page never settled.")
-            guard ContinuousClock.now < deadline else { return }
-            try await Task.sleep(for: .milliseconds(50))
-        }
     }
 }
 

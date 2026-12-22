@@ -12,10 +12,7 @@ import Testing
         tab.insert(.terminal(b), beside: a, on: .horizontal)
         hidden.insert(.terminal(d), beside: c, on: .horizontal)
         let window = Window(tabs: [tab, hidden])
-        window.selection = tab.id
-        let controller = WindowController(window: window)
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(window)
         let left = CGPoint(x: content.frame.width / 4, y: content.frame.height / 3)
         #expect(await settles { (nsWindow.firstResponder as? NSView).map { $0.convert($0.bounds, to: nil).minX } ?? 0 > left.x * 2 })
         let visible = try #require(keyboard(at: left, in: content))
@@ -50,7 +47,7 @@ import Testing
         #expect(tab.focus == a)
         try await Task.sleep(for: .milliseconds(100))
         #expect(nsWindow.firstResponder === visible)
-        nsWindow.close()
+        controller.close()
     }
 
     /// The palette keeps the keyboard when it opens before the window's first frame, while a new tab is on its way to
@@ -88,7 +85,7 @@ import Testing
         controller.keyboard.cancel()
         controller.keyboard.returnToSplit()
         #expect(await settles { controller.keyboard.holder == a && controller.window?.firstResponder is NSView })
-        controller.window?.close()
+        controller.close()
     }
 
     @Test func theSplitTakingAClosingSplitsSpaceTakesTheKeyboardAsTheyMove() async throws {
@@ -96,10 +93,7 @@ import Testing
         let tab = Tab(.terminal(a)), hidden = Tab(.terminal(c))
         tab.insert(.terminal(b), beside: a, on: .horizontal)
         let window = Window(tabs: [tab, hidden])
-        window.selection = tab.id
-        let controller = WindowController(window: window)
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(window)
         func keyboard(at x: CGFloat) -> NSView? { self.keyboard(at: CGPoint(x: x, y: content.frame.height / 3), in: content) }
         #expect(await settles { (nsWindow.firstResponder as? NSView).map { $0.convert($0.bounds, to: nil).minX } ?? 0 > 0 })
         let left = try #require(keyboard(at: content.frame.width / 4))
@@ -110,17 +104,13 @@ import Testing
         #expect(await settles { nsWindow.firstResponder === left })
         // The closing split's canvas stays until its neighbor has crossed it, unless motion is reduced.
         #expect(closing.window === nsWindow || Motion.reducesMotion)
-        nsWindow.close()
+        controller.close()
     }
 
     @Test func thePaletteKeepsTheKeyboardAsTheSplitItsOverCloses() async throws {
         let tab = Tab(.terminal(a))
         tab.insert(.terminal(b), beside: a, on: .horizontal)
-        let window = Window(tabs: [tab])
-        window.selection = tab.id
-        let controller = WindowController(window: window)
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(Window(tabs: [tab]))
         func keyboard(at x: CGFloat) -> NSView? { self.keyboard(at: CGPoint(x: x, y: content.frame.height / 3), in: content) }
         #expect(await settles { (nsWindow.firstResponder as? NSView).map { $0.convert($0.bounds, to: nil).minX } ?? 0 > 0 })
         let left = try #require(keyboard(at: content.frame.width / 4))
@@ -136,16 +126,13 @@ import Testing
         // Closing the palette gives the keyboard to the split left, not to the closing one on its way out.
         palette.cancel()
         #expect(await settles { nsWindow.firstResponder === left })
-        nsWindow.close()
+        controller.close()
     }
 
     @Test func theSelectedTabTakesTheKeyboardHoweverLateItsViewsArrive() async throws {
         let other = Tab(.terminal(a)), tab = Tab(.terminal(b))
-        let window = Window(tabs: [other, tab])
-        window.selection = tab.id
-        let controller = WindowController(window: window)
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let window = Window(tabs: [other, tab], selection: tab.id)
+        let (controller, nsWindow, content) = try Self.open(window)
         func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 4, y: content.frame.height / 3), in: content) }
         #expect(await settles { shown() != nil && nsWindow.firstResponder === shown() })
 
@@ -166,7 +153,7 @@ import Testing
         try await Task.sleep(for: .seconds(1.5))
         content.addSubview(hosting, positioned: .below, relativeTo: nil)
         #expect(await settles { nsWindow.firstResponder === shown() })
-        nsWindow.close()
+        controller.close()
     }
 
     @Test func aKeyTypedAsANewTabOpensReachesItsTerminal() async throws {
@@ -178,9 +165,7 @@ import Testing
         }
         defer { monitor.map(NSEvent.removeMonitor) }
         let window = Window(tabs: [Tab(.terminal(a))])
-        let controller = WindowController(window: window)
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(window)
         func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: content.frame.height / 3), in: content) }
         let old = try #require(await settles { shown() != nil && nsWindow.firstResponder === shown() } ? shown() : nil)
 
@@ -195,7 +180,7 @@ import Testing
         let new = try #require(await settles { content.layoutSubtreeIfNeeded(); return shown() !== old } ? shown() : nil)
         #expect(await settles { reached.last.flatMap { $0 } === new })
         #expect(reached.filter { $0 === new }.count == 1)
-        nsWindow.close()
+        controller.close()
     }
 
     @Test func aKeyTypedInASplitUnderAnotherReachesIt() async throws {
@@ -210,9 +195,7 @@ import Testing
         tab.insert(.terminal(b), beside: a, on: .vertical)
         tab.insert(.terminal(c), beside: b, on: .vertical)
         tab.focus = a
-        let controller = WindowController(window: Window(tabs: [tab]))
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(Window(tabs: [tab]))
         func shown(at y: CGFloat) -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: y), in: content) }
         let top = try #require(await settles { nsWindow.firstResponder === shown(at: content.frame.height * 0.8) }
             ? shown(at: content.frame.height * 0.8) : nil)
@@ -232,7 +215,7 @@ import Testing
                                                 charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13))
         NSApp.sendEvent(key)
         #expect(await settles { reached.last.flatMap { $0 } === view })
-        nsWindow.close()
+        controller.close()
     }
 
     /// A press lands in the split it's in, even before the window's next update moves the keyboard to another, and one
@@ -240,9 +223,7 @@ import Testing
     @Test func aPressLandsWhereItsMadeWhileTheKeyboardIsOnItsWay() async throws {
         let tab = Tab(.terminal(a))
         tab.insert(.terminal(b), beside: a, on: .horizontal)
-        let controller = WindowController(window: Window(tabs: [tab]))
-        let nsWindow = try #require(controller.window)
-        let content = try #require(nsWindow.contentView)
+        let (controller, nsWindow, content) = try Self.open(Window(tabs: [tab]))
         #expect(await settles { controller.keyboard.holder == b })
         let left = try #require(keyboard(at: CGPoint(x: content.frame.width / 4, y: content.frame.height / 3), in: content))
         func press(on view: NSView? = nil) async throws {
@@ -269,7 +250,14 @@ import Testing
         tab.insert(.terminal(d), beside: c, on: .vertical)
         try await press()
         #expect(await settles { tab.focus == d && controller.keyboard.holder == d })
-        nsWindow.close()
+        controller.close()
+    }
+
+    /// A window's controller, with its AppKit window and that window's content.
+    private static func open(_ window: Window) throws -> (WindowController, NSWindow, NSView) {
+        let controller = WindowController(window: window)
+        let nsWindow = try #require(controller.window)
+        return (controller, nsWindow, try #require(nsWindow.contentView))
     }
 
     /// The view on top at a point in the window that takes the keyboard.

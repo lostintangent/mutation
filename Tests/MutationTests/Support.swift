@@ -7,6 +7,14 @@ extension Workspace {
     convenience init(file: URL = .temporaryDirectory.appending(path: "\(UUID()).json")) {
         self.init(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
     }
+
+    /// A workspace that opens what `saved` holds, as a launch opens what the last one saved.
+    convenience init(opening saved: Saved) throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).json")
+        try JSONEncoder().encode(saved).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        self.init(file: file)
+    }
 }
 
 extension Split {
@@ -16,8 +24,9 @@ extension Split {
     }
 }
 
-/// Whether a condition holds within 3 seconds, checking every 10 ms.
+/// Whether a condition holds within 15 seconds, checking every 10 ms. A page's navigations can take that long on a
+/// hosted Mac.
 @MainActor func settles(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    for _ in 0..<1500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
     return condition()
 }

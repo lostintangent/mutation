@@ -74,8 +74,6 @@ import Testing
     /// Merge All Windows brings every window's tabs to the end of the front one, in order, and closes the rest, and
     /// the front window keeps showing its tab.
     @Test func mergingAllWindowsBringsEveryTabIntoTheFrontOne() throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
         let ids = (0..<5).map { _ in UUID() }
         func tab(_ id: UUID) -> Workspace.Saved.Tab {
             let split = UUID()
@@ -86,8 +84,7 @@ import Testing
             Workspace.Saved.Window(id: UUID(), tabs: [tab(ids[2])], selection: ids[2]),
             Workspace.Saved.Window(id: UUID(), tabs: [tab(ids[3]), tab(ids[4])], selection: ids[4]),
         ]
-        try JSONEncoder().encode(Workspace.Saved(windows: windows, front: windows[0].id)).write(to: file)
-        let workspace = Workspace(file: file)
+        let workspace = try Workspace(opening: Workspace.Saved(windows: windows, front: windows[0].id))
         let front = try #require(workspace.windows.first)
         let others = workspace.windows.dropFirst()
 
@@ -102,8 +99,6 @@ import Testing
     /// closes as its last tab leaves. A split dropped on another tab's edge leaves its own tab for that one, and one
     /// dropped on its own tab's edge moves there.
     @Test func aTabOrSplitDroppedOnAnotherTabsEdgeJoinsThatTab() throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
         let (a, b, c, d) = (UUID(), UUID(), UUID(), UUID())
         var row = SplitTree(b)
         row.insert(c, beside: b, on: .horizontal)
@@ -116,8 +111,7 @@ import Testing
             Workspace.Saved.Window(id: UUID(), tabs: [Workspace.Saved.Tab(id: tabs[2], focus: c, tree: row, splits: [])],
                                    selection: tabs[2]),
         ]
-        try JSONEncoder().encode(Workspace.Saved(windows: windows, front: windows[0].id)).write(to: file)
-        let workspace = Workspace(file: file)
+        let workspace = try Workspace(opening: Workspace.Saved(windows: windows, front: windows[0].id))
         let (front, other) = (workspace.windows[0], workspace.windows[1])
         let (target, beside, moved) = (front.tabs[0], front.tabs[1], other.tabs[0])
 
@@ -135,8 +129,7 @@ import Testing
     }
 
     @Test func choosingAnotherTabClosesTheLocationField() {
-        let workspace = Workspace()
-        let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
+        let window = Window(tabs: [Tab(.terminal()), Tab(.terminal())])
         (window.isLocating, window.isEditingAddress) = (true, true)
         window.selection = window.tabs[0].id
         #expect(window.isLocating && window.isEditingAddress)
@@ -150,8 +143,7 @@ import Testing
     /// Each tab knows whether it's selected, so its canvas follows its own selection, as a tab moves between windows
     /// too.
     @Test func onlyTheSelectedTabIsMarkedSelected() {
-        let workspace = Workspace()
-        let (a, b, c) = (Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()))
+        let (a, b, c) = (Tab(.terminal()), Tab(.terminal()), Tab(.terminal()))
         let window = Window(tabs: [a, b], selection: b.id)
         #expect(!a.isSelected && b.isSelected)
         window.selection = a.id
@@ -159,7 +151,7 @@ import Testing
         window.insert(c)
         #expect(!a.isSelected && c.isSelected)
         _ = window.remove(c)
-        let other = Window(tabs: [Tab(workspace.makeTerminal())])
+        let other = Window(tabs: [Tab(.terminal())])
         other.insert(c, at: 0)
         other.selection = other.tabs[1].id
         #expect(!c.isSelected && window.tabs.filter(\.isSelected).map(\.id) == [window.selection])
@@ -203,11 +195,8 @@ import Testing
 
     /// A recent's xmark forgets it, and the next recent comes in at the foot of the five opened last.
     @Test func forgettingARecentBringsTheNextOneInAndKeepsTheFavorites() throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
         let pages = (0..<7).map { Location(URL(string: "https://site\($0).example/")!) }
-        try JSONEncoder().encode(Workspace.Saved(windows: [], favorites: [pages[0]], recents: pages)).write(to: file)
-        let workspace = Workspace(file: file)
+        let workspace = try Workspace(opening: Workspace.Saved(windows: [], favorites: [pages[0]], recents: pages))
         #expect(workspace.lastOpened.map(\.url) == pages[1...5].map(\.url))
         workspace.forget(pages[2])
         #expect(workspace.lastOpened.map(\.url) == [1, 3, 4, 5, 6].map { pages[$0].url })
