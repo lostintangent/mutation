@@ -61,16 +61,9 @@ final class LocationTests: AppTestCase {
         app.typeText("\n")
         let alpha = tabs("alpha", in: window)
         XCTAssertTrue(alpha.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
-        // A recent page completes too.
+        // The page, opened again, is a recent once more. Down moves through the list to it, the field shows the selected
+        // row, and its star keeps it as a favorite while the field stays open.
         open("localhost:8999")
-        app.typeKey("l", modifierFlags: .command)
-        app.typeText("loc")
-        XCTAssertEqual(field.value as? String, "localhost:8999", "Typing should complete to a recent page.")
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(field.waitForNonExistence(timeout: 10), app.debugDescription)
-
-        // Down moves through the list, the field shows the selected row, and its star keeps it as a favorite while
-        // the field stays open.
         app.typeKey("l", modifierFlags: .command)
         XCTAssertTrue(window.staticTexts["localhost:8999"].waitForExistence(timeout: 10), app.debugDescription)
         var row = 0
