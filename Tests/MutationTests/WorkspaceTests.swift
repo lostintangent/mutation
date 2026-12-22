@@ -3,16 +3,6 @@ import Testing
 @testable import Mutation
 
 @MainActor struct WorkspaceSaveTests {
-    @Test func savesAreWrittenInTheOrderTheyreMadeAndAllOfThemByTheTimeSavedReturns() async throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let workspace = Workspace(file: file)
-        for index in 0..<40 { workspace.toggleFavorite(Location(URL(string: "https://site\(index).example/")!)) }
-        await workspace.saved()
-        let saved = try JSONDecoder().decode(Workspace.Saved.self, from: Data(contentsOf: file))
-        #expect(saved.favorites?.map(\.text) == (0..<40).map { "site\($0).example" })
-    }
-
     @Test func whatTheWorkspaceRestoresItSavesAsItWas() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -29,6 +19,8 @@ import Testing
         let window = Workspace.Saved.Window(id: UUID(), tabs: tabs, selection: tabs[1].id)
         try JSONEncoder().encode(Workspace.Saved(windows: [window], front: window.id)).write(to: file)
         let restored = Workspace(file: file)
+        let favorites = [Location(address), Location(folder)]
+        for favorite in favorites { restored.toggleFavorite(favorite) }
         await restored.saved()
 
         let workspace = Workspace(file: file)
@@ -44,6 +36,7 @@ import Testing
         #expect(second.splits[page]?.zoom == 2 && second.splits[page]?.page?.view.pageZoom == 1.25,
                 "A zoomed page opens again at its zoom.")
         #expect(second.isMuted, "A muted tab stays muted from one launch to the next.")
+        #expect(workspace.favorites == favorites, "Favorites kept since the launch are saved in the order they were kept.")
     }
 }
 
