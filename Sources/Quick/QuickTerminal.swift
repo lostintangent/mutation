@@ -244,7 +244,7 @@ import Thrush
     fileprivate func open(_ url: URL) -> OpenURLAction.Result {
         let inBrowser = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
         guard !inBrowser, ["http", "https"].contains(url.scheme?.lowercased()) else { return .systemAction }
-        let window = workspace.front ?? workspace.windows.last
+        let window = workspace.lastUsed
         NSApp.activate()
         workspace.open(Location(url), in: window)
         if let window { workspace.show(window) }

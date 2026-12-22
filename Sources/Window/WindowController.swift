@@ -661,7 +661,7 @@ import Thrush
     /// with no window it runs at once.
     static func afterFirstFrame(in window: NSWindow? = nil, _ action: @escaping @MainActor () -> Void) {
         let workspace = Workspace.shared
-        let window = window ?? (workspace.front ?? workspace.windows.last).flatMap { workspace.controller(of: $0)?.window }
+        let window = window ?? workspace.lastUsed.flatMap { workspace.controller(of: $0)?.window }
         let controller = window?.windowController as? WindowController
         var frames = 0
         var clock: FrameClock?

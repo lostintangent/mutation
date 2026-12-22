@@ -242,7 +242,7 @@ struct WorkspaceCommands: Commands {
     /// one first.
     private func toggleSettings() {
         if workspace.windows.isEmpty { workspace.newWindow() }
-        guard let window = window ?? workspace.windows.last, let controller = workspace.controller(of: window) else {
+        guard let window = workspace.lastUsed, let controller = workspace.controller(of: window) else {
             return
         }
         if window !== self.window { workspace.show(window) }

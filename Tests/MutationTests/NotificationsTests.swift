@@ -88,7 +88,7 @@ import Thrush
 
         program.onCommandEnd?(1)
         #expect(ending.mark == .failed)
-        workspace.close(ended: ending, in: window)
+        workspace.close(ended: ending)
         #expect(ending.mark == nil)
         await workspace.saved()
     }

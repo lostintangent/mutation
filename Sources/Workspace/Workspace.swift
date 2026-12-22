@@ -383,6 +383,8 @@ import Thrush
     package var front: Window? {
         didSet { front?.selectedTab.lastShown = .now }
     }
+    /// The window used last: the one in front, or the last one opened while none is.
+    package var lastUsed: Window? { front ?? windows.last }
     /// The quick terminal's split, from its first summon until its program ends.
     var quick: Split?
     /// What the menus show of the window in front, from launch. SwiftUI rebuilds the menu bar for each change, which
@@ -443,15 +445,15 @@ import Thrush
     }
 
     /// The tab a split is in, in any window.
-    func tab(of split: Split) -> Tab? {
-        windows.lazy.flatMap(\.tabs).first { $0.splits[split.id] === split }
-    }
+    func tab(of split: Split) -> Tab? { find { $0 === split }?.tab }
 
-    /// The split with an ID, in any window.
-    func split(_ id: UUID) -> Split? {
-        if quick?.id == id { return quick }
+    /// The split with an ID, in any window or the quick terminal.
+    func split(_ id: UUID) -> Split? { quick?.id == id ? quick : find { $0.id == id }?.split }
+
+    /// The split that fits, with its tab and window. The quick terminal's is in neither.
+    private func find(_ fits: (Split) -> Bool) -> (window: Window, tab: Tab, split: Split)? {
         for window in windows {
-            for tab in window.tabs { if let split = tab.splits[id] { return split } }
+            for tab in window.tabs { if let split = tab.splits.values.first(where: fits) { return (window, tab, split) } }
         }
         return nil
     }
@@ -461,18 +463,15 @@ import Thrush
     /// comes down instead.
     func show(_ split: Split) {
         if split === quick { return QuickTerminal.shared.summon() }
-        for window in windows {
-            guard let tab = window.tabs.first(where: { $0.splits[split.id] === split }) else { continue }
-            window.selection = tab.id
-            if tab.focus != split.id {
-                tab.isMaximized = false
-                tab.focus = split.id
-            }
-            show(window)
-            NSApp.activate()
-            controller(of: window)?.focus(split.id)
-            return
+        guard let (window, tab, _) = find({ $0 === split }) else { return }
+        window.selection = tab.id
+        if tab.focus != split.id {
+            tab.isMaximized = false
+            tab.focus = split.id
         }
+        show(window)
+        NSApp.activate()
+        controller(of: window)?.focus(split.id)
     }
 
     /// A split at a location: a terminal in a folder, or a page at any other address. With no location it's a
@@ -495,8 +494,7 @@ import Thrush
         NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) {
             _ in MainActor.assumeIsolated { _ = Workspace.shared.updateMenus() }
         }
-        if windows.isEmpty { return newWindow() }
-        let front = self.front ?? windows[windows.count - 1]
+        guard let front = lastUsed else { return newWindow() }
         for window in windows where window !== front { show(window) }
         show(front)
     }
@@ -561,14 +559,14 @@ import Thrush
         for folder in folders where opened.insert(Location(folder).url.path(percentEncoded: false)).inserted {
             recents = Location.remembering(Location(folder), in: recents)
             let tab = Tab(terminal(in: folder))
-            if let window = front ?? windows.last {
+            if let window = lastUsed {
                 window.insert(tab, at: window.tabs.count)
             } else {
                 windows.append(Window(tabs: [tab]))
             }
         }
         save()
-        if let window = front ?? windows.last { show(window) }
+        if let window = lastUsed { show(window) }
     }
 
     /// Pins a tab after the pinned ones, or unpins it to the start of the rest.
@@ -697,8 +695,8 @@ import Thrush
 
     /// Closes a terminal whose program ended, with its tab when it's the tab's last split, and its window with the
     /// window's last tab. Nothing is left for ⇧⌘T to bring back. Terminals that end as the app quits stay saved.
-    func close(ended split: Split, in window: Window) {
-        guard !isQuitting, let tab = window.tabs.first(where: { $0.splits[split.id] != nil }) else { return }
+    func close(ended split: Split) {
+        guard !isQuitting, let (window, tab, _) = find({ $0 === split }) else { return }
         split.isClosed = true
         if tab.remove(split.id) == nil { remove(tab, from: window) }
         save()
@@ -790,9 +788,7 @@ import Thrush
     /// Puts a tab whose window is gone in the current window, or in a window of its own.
     private func place(_ tab: Tab, in window: Window?) {
         if let window, self.window(window.id) != nil { return window.insert(tab) }
-        let window = Window(tabs: [tab])
-        windows.append(window)
-        show(window)
+        newWindow(with: tab)
     }
 
     private func bury(_ item: Closed.Item) {
@@ -878,12 +874,7 @@ import Thrush
     /// opens in a window of its own. It becomes the latest recent.
     func open(_ location: Location, in window: Window?, inSplit: Bool = false, inPlace: Bool = false) {
         recents = Location.remembering(location, in: recents)
-        guard let window else {
-            let window = Window(tabs: [Tab(split(at: location))])
-            windows.append(window)
-            save()
-            return show(window)
-        }
+        guard let window else { return newWindow(with: Tab(split(at: location))) }
         if !inSplit, inPlace, !location.isFolder, let page = window.selectedTab.focused.page {
             page.load(location.url)
             save()
@@ -907,13 +898,12 @@ import Thrush
 
     /// Opens a page another page opened as a window, in a tab right after the opener's, as Safari does.
     func open(_ page: Page, besideTabOf opener: Page) {
-        for window in windows {
-            guard let index = window.tabs.firstIndex(where: { $0.splits.values.contains { $0.page === opener } }) else { continue }
-            let tab = Tab(Split(id: UUID(), content: .page(page)))
-            tab.color = window.tabs[index].shownColor
-            window.insert(tab, at: index + 1)
-            return save()
-        }
+        guard let (window, beside, _) = find({ $0.page === opener }),
+              let index = window.tabs.firstIndex(where: { $0 === beside }) else { return }
+        let tab = Tab(Split(id: UUID(), content: .page(page)))
+        tab.color = beside.shownColor
+        window.insert(tab, at: index + 1)
+        save()
     }
 
     /// Whether a page is in the tab its window shows, and no maximized split covers it.
@@ -923,11 +913,7 @@ import Thrush
 
     /// Closes the split a page is in, as its own script closing its window does.
     func close(_ page: Page) {
-        for window in windows {
-            if let split = window.tabs.lazy.flatMap({ $0.splits.values }).first(where: { $0.page === page }) {
-                return close(ended: split, in: window)
-            }
-        }
+        if let split = find({ $0.page === page })?.split { close(ended: split) }
     }
 
     // MARK: Links

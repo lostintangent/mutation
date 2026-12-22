@@ -19,7 +19,7 @@ struct SplitView: View {
             .onChange(of: split.hasEnded, initial: true) { _, ended in
                 guard ended else { return }
                 // It closes as ⌘W would, with the splits around it settling into its room.
-                Workspace.shared.close(ended: split, in: window)
+                Workspace.shared.close(ended: split)
             }
     }
 

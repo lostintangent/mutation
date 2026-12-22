@@ -412,7 +412,7 @@ private struct LocationField: View {
         if tab.orderedSplits.count == 1 {
             Workspace.shared.close(tab, in: window)
         } else {
-            Workspace.shared.close(ended: tab.focused, in: window)
+            Workspace.shared.close(ended: tab.focused)
         }
     }
 
