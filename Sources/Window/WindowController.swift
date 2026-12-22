@@ -96,6 +96,7 @@ import Thrush
         window.backgroundColor = .clear
         window.minSize = CGSize(width: 420, height: 200)
         super.init(window: window)
+        keyboard.attach(to: window)
         window.contentView = ContentView(HostingView(rootView: WindowContent(controller: self)),
                                          palette: PaletteHost(palette))
         window.delegate = self
@@ -124,7 +125,6 @@ import Thrush
                 // A keystroke or a scroll hides a split's handle with the pointer, and a press anywhere but on it hides
                 // it for the selection, divider or click it starts.
                 let pressing = event.type != .keyDown && event.type != .scrollWheel
-                if pressing { self.keyboard.pressed() }
                 self.motion(of: self.model.selectedTab).handles.hide(pressing: pressing)
                 guard event.type == .keyDown else { return false }
                 // 53 is Esc.
@@ -189,7 +189,7 @@ import Thrush
     package func windowWillClose(_ notification: Notification) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
-        keyboard.cancel()
+        keyboard.attach(to: nil)
         palette.cancel()
         palette.attach(to: nil)
         closeList(refocus: false)
