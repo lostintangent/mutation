@@ -429,7 +429,7 @@ import Thrush
 
     /// A new terminal, started in `folder` when there is one, that types `command` at its shell's first prompt. Its
     /// shell is the one Settings names as it's made, which the server starts only for a shell it doesn't already run.
-    func terminal(id: UUID = UUID(), in folder: URL? = nil, command: String? = nil) -> Split {
+    func makeTerminal(id: UUID = UUID(), in folder: URL? = nil, command: String? = nil) -> Split {
         var url = URLComponents(url: server, resolvingAgainstBaseURL: false)!
         if let folder {
             url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "directory", value: folder.path(percentEncoded: false))]
@@ -475,8 +475,8 @@ import Thrush
 
     /// A split at a location: a terminal in a folder, or a page at any other address. With no location it's a
     /// terminal in the home folder.
-    func split(id: UUID = UUID(), at location: Location?) -> Split {
-        guard let location, !location.isFolder else { return terminal(id: id, in: location?.url) }
+    func makeSplit(id: UUID = UUID(), at location: Location?) -> Split {
+        guard let location, !location.isFolder else { return makeTerminal(id: id, in: location?.url) }
         return Split(id: id, content: .page(Page(location.url)))
     }
 
@@ -515,7 +515,7 @@ import Thrush
 
     /// Opens a window with one terminal, in `folder` when there is one.
     func newWindow(in folder: URL? = nil) {
-        newWindow(with: Tab(terminal(in: folder)))
+        newWindow(with: Tab(makeTerminal(in: folder)))
     }
 
     /// Opens a window holding `tab`, which fills `frame` on the screen when there is one.
@@ -530,7 +530,7 @@ import Thrush
     /// its menu's New Tab After does.
     package func newTab(in window: Window, after tab: Tab? = nil) {
         let index = tab.flatMap { tab in window.tabs.firstIndex { $0.id == tab.id } }
-        window.insert(Tab(terminal(in: (tab ?? window.selectedTab).focused.folder)),
+        window.insert(Tab(makeTerminal(in: (tab ?? window.selectedTab).focused.folder)),
                       at: index.map { $0 + 1 } ?? window.tabs.count)
         save()
     }
@@ -557,7 +557,7 @@ import Thrush
         // Several files from one folder open it once.
         for folder in folders where opened.insert(Location(folder).url.path(percentEncoded: false)).inserted {
             recents = Location.remembering(Location(folder), in: recents)
-            let tab = Tab(terminal(in: folder))
+            let tab = Tab(makeTerminal(in: folder))
             if let window = lastUsed {
                 window.insert(tab, at: window.tabs.count)
             } else {
@@ -706,7 +706,7 @@ import Thrush
     package func split(_ window: Window, on axis: SplitTree.Axis, otherKind: Bool = false) {
         let focused = window.selectedTab.focused
         if (focused.page != nil) != otherKind { return newPage(in: window, splitting: axis) }
-        let new = terminal(in: focused.folder)
+        let new = makeTerminal(in: focused.folder)
         if focused.page == nil { new.zoom = focused.zoom }
         open(new, in: window, inSplit: true, on: axis)
     }
@@ -873,12 +873,12 @@ import Thrush
     /// opens in a window of its own. It becomes the latest recent.
     func open(_ location: Location, in window: Window?, inSplit: Bool = false, inPlace: Bool = false) {
         recents = Location.remembering(location, in: recents)
-        guard let window else { return newWindow(with: Tab(split(at: location))) }
+        guard let window else { return newWindow(with: Tab(makeSplit(at: location))) }
         if !inSplit, inPlace, !location.isFolder, let page = window.selectedTab.focused.page {
             page.load(location.url)
             save()
         } else {
-            open(split(at: location), in: window, inSplit: inSplit)
+            open(makeSplit(at: location), in: window, inSplit: inSplit)
         }
     }
 
@@ -1011,7 +1011,7 @@ import Thrush
             let tabs = window.tabs.map { saved in
                 let tab = Tab(id: saved.id, tree: saved.tree, splits: saved.tree.splits.map { id in
                     let savedSplit = saved.splits.first { $0.id == id }
-                    let split = split(id: id, at: savedSplit?.location.map { Location($0) })
+                    let split = makeSplit(id: id, at: savedSplit?.location.map { Location($0) })
                     split.zoom = savedSplit?.zoom ?? 0
                     if savedSplit?.muted == true { split.isMuted = true }
                     return split
@@ -1027,7 +1027,7 @@ import Thrush
         favorites = saved.favorites ?? []
         recents = saved.recents ?? []
         quick = saved.quick.map { saved in
-            let split = terminal(id: saved.id, in: saved.location)
+            let split = makeTerminal(id: saved.id, in: saved.location)
             split.zoom = saved.zoom ?? 0
             return split
         }

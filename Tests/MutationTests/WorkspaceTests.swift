@@ -54,8 +54,8 @@ import Testing
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
         // Before its shell reports a folder, a new terminal is named for the one it opens in.
-        #expect(workspace.terminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)).title == "site")
-        #expect(workspace.terminal().title == "~")
+        #expect(workspace.makeTerminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)).title == "site")
+        #expect(workspace.makeTerminal().title == "~")
 
         let thrush = URL(filePath: "/Users/someone/thrush/", directoryHint: .isDirectory)
         #expect(Split.title("", program: "btop", folder: .homeDirectory) == "btop")
@@ -67,7 +67,7 @@ import Testing
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
-        let tab = Tab(workspace.terminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)))
+        let tab = Tab(workspace.makeTerminal(in: URL(filePath: "/tmp/site/", directoryHint: .isDirectory)))
         workspace.rename(tab, " API server ")
         #expect(tab.title == "API server" && tab.shownTitle == "API server")
         workspace.rename(tab, "  ")
@@ -144,7 +144,7 @@ import Testing
     @Test func choosingAnotherTabClosesTheLocationField() {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
-        let window = Window(tabs: [Tab(workspace.terminal()), Tab(workspace.terminal())])
+        let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
         (window.isLocating, window.isEditingAddress) = (true, true)
         window.selection = window.tabs[0].id
         #expect(window.isLocating && window.isEditingAddress)
@@ -160,7 +160,7 @@ import Testing
     @Test func onlyTheSelectedTabIsMarkedSelected() {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
-        let (a, b, c) = (Tab(workspace.terminal()), Tab(workspace.terminal()), Tab(workspace.terminal()))
+        let (a, b, c) = (Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal()))
         let window = Window(tabs: [a, b], selection: b.id)
         #expect(!a.isSelected && b.isSelected)
         window.selection = a.id
@@ -168,7 +168,7 @@ import Testing
         window.insert(c)
         #expect(!a.isSelected && c.isSelected)
         _ = window.remove(c)
-        let other = Window(tabs: [Tab(workspace.terminal())])
+        let other = Window(tabs: [Tab(workspace.makeTerminal())])
         other.insert(c, at: 0)
         other.selection = other.tabs[1].id
         #expect(!c.isSelected && window.tabs.filter(\.isSelected).map(\.id) == [window.selection])
@@ -178,7 +178,7 @@ import Testing
     @Test func aNewWebTabOpensTheFieldOnABlankPageAtTheEnd() throws {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
-        let window = Window(tabs: [Tab(workspace.terminal()), Tab(workspace.terminal())])
+        let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
         window.selection = window.tabs[0].id
         workspace.newPage(in: window)
         #expect(window.tabs.count == 3)
@@ -193,7 +193,7 @@ import Testing
     @Test func aSplitOpensMoreOfItsKindOrTheOther() throws {
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!,
                                   file: FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json"))
-        let terminal = workspace.terminal()
+        let terminal = workspace.makeTerminal()
         let window = Window(tabs: [Tab(terminal)])
         let tab = window.selectedTab
         workspace.split(window, on: .horizontal, otherKind: true)

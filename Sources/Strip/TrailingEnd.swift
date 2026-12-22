@@ -392,7 +392,7 @@ private struct LocationField: View {
             case nil: break
             case .location(let location): open(location, inSplit: inSplit)
             case .command(let command):
-                let terminal = workspace.terminal(in: window.selectedTab.focused.folder, command: command)
+                let terminal = workspace.makeTerminal(in: window.selectedTab.focused.folder, command: command)
                 workspace.open(terminal, in: window, inSplit: inSplit)
             }
         }

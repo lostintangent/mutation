@@ -155,7 +155,7 @@ import Thrush
     /// the sheet is away, so the next summon finds its prompt already there.
     private func startTerminal() {
         workspace.quick?.isClosed = true
-        workspace.quick = workspace.terminal()
+        workspace.quick = workspace.makeTerminal()
         workspace.save()
     }
 
