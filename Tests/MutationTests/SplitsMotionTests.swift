@@ -228,96 +228,96 @@ struct SplitsMotionTests {
     }
 
     @Test func aHandleShowsAfterAMomentInItsReachAndNeverAppearsUnderThePointer() async throws {
-        let motion = SplitsMotion(), split = UUID(), other = UUID()
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(motion.hovered == nil, "A pointer passing through a split shouldn't show its handle.")
-        try await Task.sleep(for: .seconds(SplitsMotion.handleDwell / 2))
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(await settles { motion.hovered == split }, "A pointer that stays in the reach should show the handle.")
+        let handles = Handles(), split = UUID(), other = UUID()
+        handles.pointer(reaching: split, onHandle: false)
+        #expect(handles.hovered == nil, "A pointer passing through a split shouldn't show its handle.")
+        try await Task.sleep(for: .seconds(Handles.dwell / 2))
+        handles.pointer(reaching: split, onHandle: false)
+        #expect(await settles { handles.hovered == split }, "A pointer that stays in the reach should show the handle.")
         try await Task.sleep(for: .seconds(2))
-        #expect(motion.hovered == split, "The handle should stay while the pointer is in its reach.")
-        motion.pointer(reaching: other, onHandle: false)
-        #expect(motion.hovered == nil, "Moving into another split should hide the first one's handle.")
-        motion.pointer(reaching: nil, onHandle: false)
-        try await Task.sleep(for: .seconds(SplitsMotion.handleDwell * 2))
-        #expect(motion.hovered == nil, "Leaving every reach should leave no handle.")
+        #expect(handles.hovered == split, "The handle should stay while the pointer is in its reach.")
+        handles.pointer(reaching: other, onHandle: false)
+        #expect(handles.hovered == nil, "Moving into another split should hide the first one's handle.")
+        handles.pointer(reaching: nil, onHandle: false)
+        try await Task.sleep(for: .seconds(Handles.dwell * 2))
+        #expect(handles.hovered == nil, "Leaving every reach should leave no handle.")
 
-        motion.pointer(reaching: split, onHandle: true)
-        #expect(motion.hovered == nil, "A pointer that comes right onto the handle shouldn't show it at once.")
-        #expect(await settles { motion.hovered == split }, "A pointer that rests on the handle's place should show it.")
-        motion.hideHandle(pressing: true)
-        #expect(motion.hovered == split, "A press on the handle is a click on it, so it stays.")
-        motion.hideHandle(pressing: false)
-        #expect(motion.hovered == nil, "A keystroke or a scroll should hide the handle.")
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(motion.hovered == nil)
-        #expect(await settles { motion.hovered == split }, "The handle should come back once the pointer moves.")
-        motion.hideHandle(pressing: true)
-        #expect(motion.hovered == nil, "A press off the handle should hide it.")
+        handles.pointer(reaching: split, onHandle: true)
+        #expect(handles.hovered == nil, "A pointer that comes right onto the handle shouldn't show it at once.")
+        #expect(await settles { handles.hovered == split }, "A pointer that rests on the handle's place should show it.")
+        handles.hide(pressing: true)
+        #expect(handles.hovered == split, "A press on the handle is a click on it, so it stays.")
+        handles.hide(pressing: false)
+        #expect(handles.hovered == nil, "A keystroke or a scroll should hide the handle.")
+        handles.pointer(reaching: split, onHandle: false)
+        #expect(handles.hovered == nil)
+        #expect(await settles { handles.hovered == split }, "The handle should come back once the pointer moves.")
+        handles.hide(pressing: true)
+        #expect(handles.hovered == nil, "A press off the handle should hide it.")
     }
 
     /// A handle stays open under its menu of both kinds wherever the pointer goes, and goes with the menu unless the
     /// pointer is back on it with nothing picked, since the pointer may not move again to let it go.
     @Test func aHandleStaysUnderItsMenuOfBothKindsAndGoesWithIt() async throws {
-        let motion = SplitsMotion(), split = UUID()
+        let handles = Handles(), split = UUID()
         func open() async -> Bool {
-            motion.pointer(reaching: split, onHandle: true)
-            guard await settles({ motion.hovered == split }) else { return false }
-            motion.pointer(reaching: split, onHandle: true)
-            motion.isShowingKinds = true
-            return motion.opened == split
+            handles.pointer(reaching: split, onHandle: true)
+            guard await settles({ handles.hovered == split }) else { return false }
+            handles.pointer(reaching: split, onHandle: true)
+            handles.isShowingKinds = true
+            return handles.opened == split
         }
         #expect(await open())
-        motion.pointer(reaching: nil, onHandle: false)
-        motion.hideHandle(pressing: false)
-        #expect(motion.opened == split, "The handle should stay open while its menu is.")
-        motion.kindsClosed(picked: false, onHandle: true)
-        #expect(motion.opened == split, "A menu closed with nothing picked and the pointer on the handle should keep it.")
+        handles.pointer(reaching: nil, onHandle: false)
+        handles.hide(pressing: false)
+        #expect(handles.opened == split, "The handle should stay open while its menu is.")
+        handles.kindsClosed(picked: false, onHandle: true)
+        #expect(handles.opened == split, "A menu closed with nothing picked and the pointer on the handle should keep it.")
 
-        motion.isShowingKinds = true
-        motion.kindsClosed(picked: true, onHandle: true)
-        #expect(motion.hovered == nil, "Picking a kind should let the handle go.")
+        handles.isShowingKinds = true
+        handles.kindsClosed(picked: true, onHandle: true)
+        #expect(handles.hovered == nil, "Picking a kind should let the handle go.")
         #expect(await open())
-        motion.kindsClosed(picked: false, onHandle: false)
-        #expect(motion.hovered == nil, "A menu closed away from the handle should let it go.")
+        handles.kindsClosed(picked: false, onHandle: false)
+        #expect(handles.hovered == nil, "A menu closed away from the handle should let it go.")
     }
 
     @Test func theFocusedSplitsHandleGoesOnceThePointerRestsOffIt() async throws {
-        let motion = SplitsMotion(), split = UUID()
+        let handles = Handles(), split = UUID()
         // Moves the pointer in the split every 0.1 s, well inside the rest that hides its handle, until `condition`.
         func moves(until condition: () -> Bool) async -> Bool {
             for _ in 0..<50 where !condition() {
-                motion.pointer(reaching: split, onHandle: false, isFocused: true)
-                try? await Task.sleep(for: .seconds(SplitsMotion.handleIdle / 5))
+                handles.pointer(reaching: split, onHandle: false, isFocused: true)
+                try? await Task.sleep(for: .seconds(Handles.idle / 5))
             }
             return condition()
         }
-        #expect(await moves { motion.hovered == split }, "A pointer moving in the focused split should show its handle.")
+        #expect(await moves { handles.hovered == split }, "A pointer moving in the focused split should show its handle.")
         for _ in 0..<10 {
-            motion.pointer(reaching: split, onHandle: false, isFocused: true)
-            try await Task.sleep(for: .seconds(SplitsMotion.handleIdle / 5))
+            handles.pointer(reaching: split, onHandle: false, isFocused: true)
+            try await Task.sleep(for: .seconds(Handles.idle / 5))
         }
-        #expect(motion.hovered == split, "The handle should stay while the pointer keeps moving.")
-        #expect(await settles { motion.hovered == nil }, "The handle should go once the pointer rests.")
-        #expect(await moves { motion.hovered == split }, "The handle should come back once the pointer moves.")
+        #expect(handles.hovered == split, "The handle should stay while the pointer keeps moving.")
+        #expect(await settles { handles.hovered == nil }, "The handle should go once the pointer rests.")
+        #expect(await moves { handles.hovered == split }, "The handle should come back once the pointer moves.")
 
-        motion.pointer(reaching: split, onHandle: true, isFocused: true)
-        try await Task.sleep(for: .seconds(SplitsMotion.handleIdle * 2))
-        #expect(motion.hovered == split, "A pointer resting on the handle should keep it.")
+        handles.pointer(reaching: split, onHandle: true, isFocused: true)
+        try await Task.sleep(for: .seconds(Handles.idle * 2))
+        #expect(handles.hovered == split, "A pointer resting on the handle should keep it.")
     }
 
     @Test func theGripGrowsAsThePointerReachesItAndShrinksAsItLeaves() async throws {
-        let motion = SplitsMotion(), split = UUID()
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(await settles { motion.hovered == split }, "The grip should show as the pointer moves in the split.")
-        motion.pointer(reaching: split, onHandle: true)
-        #expect(motion.opened == split, "The pointer reaching the grip should grow it at once.")
-        motion.pointer(reaching: split, onHandle: false)
-        #expect(motion.opened == nil, "Leaving the handle should shrink it back into the grip at once.")
-        #expect(motion.hovered == split, "The grip should stay while the pointer is in the split.")
-        motion.open(split)
-        motion.hideHandle(pressing: false)
-        #expect(motion.opened == nil, "A hidden handle should come back as the grip.")
+        let handles = Handles(), split = UUID()
+        handles.pointer(reaching: split, onHandle: false)
+        #expect(await settles { handles.hovered == split }, "The grip should show as the pointer moves in the split.")
+        handles.pointer(reaching: split, onHandle: true)
+        #expect(handles.opened == split, "The pointer reaching the grip should grow it at once.")
+        handles.pointer(reaching: split, onHandle: false)
+        #expect(handles.opened == nil, "Leaving the handle should shrink it back into the grip at once.")
+        #expect(handles.hovered == split, "The grip should stay while the pointer is in the split.")
+        handles.open(split)
+        handles.hide(pressing: false)
+        #expect(handles.opened == nil, "A hidden handle should come back as the grip.")
     }
 
     private func settles(_ condition: () -> Bool) async -> Bool {

@@ -45,6 +45,7 @@ package struct SplitsView: View {
     /// Where the splits and dividers are and where they're going. The window keeps it, since a view that made its own
     /// would differ from the last one each time the window builds its tabs, and every hidden tab would run its body.
     private var motion: SplitsMotion { controller.motion(of: tab) }
+    private var handles: Handles { motion.handles }
 
     package var body: some View {
         GeometryReader { proxy in
@@ -145,11 +146,11 @@ package struct SplitsView: View {
                 // Only a shown handle is in the stack, so a hidden one costs nothing, and one in hand stays so its
                 // drag goes on.
                 ForEach(motion.canvases.filter { canvas in
-                    !canvas.isClosing && [motion.hovered, motion.flashed, motion.held].contains(canvas.id)
+                    !canvas.isClosing && [handles.hovered, handles.flashed, handles.held].contains(canvas.id)
                 }) { canvas in
                     if let split = canvas.split {
                         let frame = Self.belowStrip(canvas.frame.value)
-                        let isGrip = motion.opened != split.id
+                        let isGrip = handles.opened != split.id
                         let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: !isGrip)
                         SplitHandle(tab: tab, split: split, controller: controller, isGrip: isGrip)
                             .gesture(handling(split))
@@ -161,7 +162,7 @@ package struct SplitsView: View {
                                     .offset(x: frame.minX, y: frame.minY)
                             }
                             // One in hand is the chip.
-                            .opacity(motion.held == split.id ? 0 : 1)
+                            .opacity(handles.held == split.id ? 0 : 1)
                             .zIndex(2.5)
                             .transition(.opacity)
                             // With Reduce Motion the grip and the handle are two views, so one fades into the other
@@ -179,16 +180,16 @@ package struct SplitsView: View {
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard !isResizing else { return }
                 guard case .active(let point) = phase, controller.move == nil else {
-                    motion.pointer(reaching: nil, onHandle: false)
+                    handles.pointer(reaching: nil, onHandle: false)
                     return light([])
                 }
                 let reach = handle(near: point)
-                if reach?.isOn == true, motion.hovered == reach?.split {
-                    motion.pointer(reaching: reach?.split, onHandle: true)
+                if reach?.isOn == true, handles.hovered == reach?.split {
+                    handles.pointer(reaching: reach?.split, onHandle: true)
                     return light([])
                 }
                 let lit = many && !tab.isMaximized ? Self.dividers(at: point, in: frames) : []
-                motion.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false,
+                handles.pointer(reaching: lit.isEmpty ? reach?.split : nil, onHandle: reach?.isOn ?? false,
                                isFocused: reach?.split == tab.focus)
                 light(lit)
             }
@@ -225,7 +226,7 @@ package struct SplitsView: View {
         motion.canvases.lazy.compactMap { canvas -> (split: UUID, isOn: Bool)? in
             guard !canvas.isClosing, canvas.split != nil, !tab.isMaximized || canvas.id == tab.focus,
                   Self.belowStrip(canvas.frame.value).contains(point) else { return nil }
-            let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: motion.opened == canvas.id)
+            let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: handles.opened == canvas.id)
             return (canvas.id, handle.contains(point))
         }.first
     }
@@ -334,7 +335,7 @@ package struct SplitsView: View {
             }
             .onChanged { drag in
                 if tab.focus != split.id { tab.focus = split.id }
-                if holding == nil, controller.move == nil, motion.opened == split.id {
+                if holding == nil, controller.move == nil, handles.opened == split.id {
                     let actions = Split.Action.offered(in: tab)
                     if let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                        actions[index].axis != nil {
@@ -354,7 +355,7 @@ package struct SplitsView: View {
                 guard Self.travels(drag) else {
                     // A click on the grip grows it, and the buttons wait for a fresh click, so a double click on the
                     // grip never lands on one.
-                    guard motion.opened == split.id else { return motion.open(split.id) }
+                    guard handles.opened == split.id else { return handles.open(split.id) }
                     guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
                     let actions = Split.Action.offered(in: tab)
                     guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
@@ -382,7 +383,7 @@ package struct SplitsView: View {
         holding = nil
         // A press can end, or lose its handle as you type, scroll or change tabs, without its gesture hearing of it, so
         // the menu opens only for a press still down and still, on the open handle of a split on screen.
-        guard NSEvent.pressedMouseButtons & 1 == 1, controller.move == nil, tab.isSelected, motion.opened == split.id,
+        guard NSEvent.pressedMouseButtons & 1 == 1, controller.move == nil, tab.isSelected, handles.opened == split.id,
               let canvas = motion.canvases.first(where: { $0.id == split.id }), !canvas.isClosing,
               let view = controller.window?.contentView else { return }
         let menu = NSMenu()
@@ -392,11 +393,11 @@ package struct SplitsView: View {
             })
         }
         let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, in: tab, isOpen: true))
-        motion.isShowingKinds = true
+        handles.isShowingKinds = true
         // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
         let picked = menu.popUp(positioning: nil, at: CGPoint(x: frame.minX, y: frame.maxY + 8), in: view)
         let pointer = handle(near: view.convert(view.window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
-        motion.kindsClosed(picked: picked, onHandle: pointer?.split == split.id && pointer?.isOn == true)
+        handles.kindsClosed(picked: picked, onHandle: pointer?.split == split.id && pointer?.isOn == true)
         menusShown += 1
     }
 
@@ -619,7 +620,7 @@ private struct SplitHandle: View {
             guard case .active(let point) = phase else { return hovered = nil }
             // The handle takes the pointer from the splits under it, so it tells their motion the pointer's on it,
             // which keeps it and grows the grip.
-            if controller.move == nil { controller.motion(of: tab).pointer(reaching: split.id, onHandle: true) }
+            if controller.move == nil { controller.motion(of: tab).handles.pointer(reaching: split.id, onHandle: true) }
             guard !isGrip else { return }
             let index = Self.button(at: point, of: actions.count)
             if index != hovered { hovered = index }

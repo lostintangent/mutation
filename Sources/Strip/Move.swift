@@ -72,7 +72,7 @@ import SwiftUI
     package convenience init(_ split: Split, of tab: Tab, from source: WindowController) {
         self.init(tab, split: split, from: source)
         chip.pickUp(tab, split: split, at: NSEvent.mouseLocation)
-        withAnimation(Motion.animation(Motion.lift)) { source.motion(of: tab).held = split.id }
+        withAnimation(Motion.animation(Motion.lift)) { source.motion(of: tab).handles.held = split.id }
     }
 
     /// Carries the chip to a point on the screen, and shows what a drop there would do: a gap in the strip under it, a
@@ -126,7 +126,7 @@ import SwiftUI
             let (tab, split, source) = (tab, split, source)
             chip.settle(into: Self.screen(gap, in: window), sliding: true) {
                 if let split {
-                    source.motion(of: tab).held = nil
+                    source.motion(of: tab).handles.held = nil
                     Workspace.shared.moveToNewTab(split.id, from: tab, in: target.model, at: index)
                 } else {
                     Workspace.shared.move(tab, from: source.model, to: target.model, at: index)
@@ -145,7 +145,7 @@ import SwiftUI
             if let split {
                 // The handle is the chip until now, so letting it go shows nothing new. SwiftUI updates the window
                 // once for each animation a change brings, so with none of its own it goes in the move's update.
-                source.motion(of: tab).held = nil
+                source.motion(of: tab).handles.held = nil
                 Workspace.shared.move(split.id, from: tab, beside: group, at: edge, in: over)
             } else {
                 Workspace.shared.move(tab, from: source.model, beside: group, at: edge, in: over)
@@ -157,7 +157,7 @@ import SwiftUI
             let (tab, split, source) = (tab, split, source)
             chip.open(split == nil ? window.frame.size : splitSize) { frame in
                 if let split {
-                    source.motion(of: tab).held = nil
+                    source.motion(of: tab).handles.held = nil
                     Workspace.shared.moveToNewWindow(split.id, from: tab, frame: frame)
                     Self.fadeIn(Self.window(holding: split.id))
                 } else if source.model.tabs.count > 1 {
@@ -184,10 +184,10 @@ import SwiftUI
         isDone = true
         leave(for: nil)
         guard let split else { return putBack(at: nil) }
-        let motion = source.motion(of: tab)
-        withAnimation(Motion.reducesMotion ? .easeOut(duration: 0.15) : .spring(Motion.settle)) { motion.held = nil }
+        let handles = source.motion(of: tab).handles
+        withAnimation(Motion.reducesMotion ? .easeOut(duration: 0.15) : .spring(Motion.settle)) { handles.held = nil }
         // The handle the chip flies back into shows a moment, as focus moving to it would.
-        motion.flash(split.id)
+        handles.flash(split.id)
         guard let handle, let window = source.window else { return chip.hide() }
         chip.settle(into: Self.screen(handle, in: window), sliding: false) {}
     }

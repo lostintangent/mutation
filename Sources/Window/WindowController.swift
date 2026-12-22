@@ -125,7 +125,7 @@ import Thrush
                 // A keystroke or a scroll hides a split's handle with the pointer, and a press anywhere but on it hides
                 // it for the selection, divider or click it starts.
                 let pressing = event.type != .keyDown && event.type != .scrollWheel
-                self.motion(of: self.model.selectedTab).hideHandle(pressing: pressing)
+                self.motion(of: self.model.selectedTab).handles.hide(pressing: pressing)
                 guard event.type == .keyDown else { return false }
                 // 53 is Esc.
                 if event.keyCode == 53, let move = self.move, !move.isDone {
