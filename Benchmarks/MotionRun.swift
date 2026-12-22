@@ -998,8 +998,7 @@ import os
             await follow(over: duration) { progress in
                 tab.resize(dividers, from: start,
                            by: CGSize(width: translation.width * progress, height: translation.height * progress),
-                           in: bounds, spacing: SplitsView.spacing, minimum: SplitsView.minimum,
-                           covered: StripMotion.height, snap: SplitsView.snap)
+                           in: bounds, snap: SplitsView.snap)
             }
         }
 

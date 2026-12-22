@@ -94,8 +94,7 @@ import Thrush
         guard let distance = SplitsView.step(divider, toward: direction, resizing: split, cell: cell, in: tab.tree,
                                              bounds: bounds) else { return }
         tab.isResizing = true
-        tab.resize([divider], from: tab.tree, by: CGSize(width: distance, height: distance), in: bounds,
-                   spacing: SplitsView.spacing, minimum: SplitsView.minimum, covered: StripMotion.height, snap: 0)
+        tab.resize([divider], from: tab.tree, by: CGSize(width: distance, height: distance), in: bounds)
         stepping?.cancel()
         stepping = Task { [weak tab] in
             try? await Task.sleep(for: .seconds(0.5))

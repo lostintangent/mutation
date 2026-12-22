@@ -380,9 +380,8 @@ extension SplitTree.Node {
             guard length > 0 else { return self }
             let pair = parts[next - 1].share + parts[next].share
             func least(_ index: Int) -> Double {
-                let covered = Self.covered(covered, part: index, of: axis)
-                return min(parts[index].node.minimumLength(on: axis, minimum, spacing, covered: covered) / length,
-                           pair / 2)
+                let covered = axis == .vertical && index == 0 ? covered : 0
+                return min((parts[index].node.minimumLength(on: axis, minimum, spacing) + covered) / length, pair / 2)
             }
             var leading = min(max(parts[next - 1].share + distance / length, least(next - 1)), pair - least(next))
             if abs(leading - pair / 2) * length <= snap { leading = pair / 2 }
@@ -392,7 +391,8 @@ extension SplitTree.Node {
         }
         let rects = SplitTree.rects(of: parts, on: axis, in: rect, spacing: spacing)
         return .stack(axis, parts.indices.map { index in
-            let covered = Self.covered(covered, part: index, of: axis)
+            // Only the first of a column's parts lies along its top.
+            let covered = axis == .vertical && index > 0 ? 0 : covered
             let node = parts[index].node.moving(divider, by: distance, in: rects[index], spacing: spacing,
                                                 minimum: minimum, covered: covered, snap: snap)
             return SplitTree.Part(node: node, share: parts[index].share)
@@ -425,26 +425,14 @@ extension SplitTree.Node {
         return .stack(axis, parts.map { SplitTree.Part(node: $0.node.evening(divider), share: $0.share) })
     }
 
-    /// The least length this tree can take on `axis` with each split at least `minimum` long, and those along a top
-    /// covered `covered` points taller still.
-    private func minimumLength(on axis: SplitTree.Axis, _ minimum: CGFloat, _ spacing: CGFloat,
-                               covered: CGFloat) -> CGFloat {
+    /// The least length this tree can take on `axis` with each split at least `minimum` long.
+    private func minimumLength(on axis: SplitTree.Axis, _ minimum: CGFloat, _ spacing: CGFloat) -> CGFloat {
         switch self {
-        case .split: minimum + (axis == .vertical ? covered : 0)
-        case .stack(let own, let parts) where own == axis:
-            parts.indices.reduce(spacing * CGFloat(parts.count - 1)) {
-                $0 + parts[$1].node.minimumLength(on: axis, minimum, spacing,
-                                                  covered: Self.covered(covered, part: $1, of: own))
-            }
-        case .stack(_, let parts):
-            parts.map { $0.node.minimumLength(on: axis, minimum, spacing, covered: covered) }.max() ?? minimum
+        case .split: return minimum
+        case .stack(let own, let parts):
+            let lengths = parts.map { $0.node.minimumLength(on: axis, minimum, spacing) }
+            return own == axis ? lengths.reduce(spacing * CGFloat(parts.count - 1), +) : lengths.max() ?? minimum
         }
-    }
-
-    /// How far the top of a stack's part is covered when the top of the stack is covered `covered` points. Only the
-    /// first of a column's parts lies along its top.
-    private static func covered(_ covered: CGFloat, part index: Int, of axis: SplitTree.Axis) -> CGFloat {
-        axis == .vertical && index > 0 ? 0 : covered
     }
 
     fileprivate func place(in rect: CGRect, spacing: CGFloat, into frames: inout SplitTree.Frames) {

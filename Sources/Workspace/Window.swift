@@ -134,12 +134,13 @@ import Observation
         isMaximized = false
     }
 
-    /// Moves dividers from where a drag found them, each by the drag along its own axis.
-    package func resize(_ dividers: [SplitTree.Divider], from start: SplitTree, by translation: CGSize, in bounds: CGRect,
-                spacing: CGFloat, minimum: (SplitTree.Axis) -> CGFloat, covered: CGFloat, snap: CGFloat) {
+    /// Moves dividers from where a drag found them, each by the drag along its own axis and no further than leaves each
+    /// split its least size below the strip.
+    package func resize(_ dividers: [SplitTree.Divider], from start: SplitTree, by translation: CGSize,
+                        in bounds: CGRect, snap: CGFloat = 0) {
         var tree = start
-        tree.move(dividers, by: translation, in: bounds, spacing: spacing, minimum: minimum, covered: covered,
-                  snap: snap)
+        tree.move(dividers, by: translation, in: bounds, spacing: SplitsView.spacing, minimum: SplitsView.minimum,
+                  covered: StripMotion.height, snap: snap)
         if tree != self.tree { self.tree = tree }
     }
 

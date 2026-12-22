@@ -151,8 +151,7 @@ struct SplitsMotionTests {
         let stack = try #require(tab.tree.frames(in: bounds, spacing: SplitsView.spacing).dividers.keys.first {
             $0.axis == .vertical
         })
-        tab.resize([stack], from: tab.tree, by: CGSize(width: 0, height: -150), in: bounds, spacing: SplitsView.spacing,
-                   minimum: { _ in 0 }, covered: 0, snap: 0)
+        tab.resize([stack], from: tab.tree, by: CGSize(width: 0, height: -150), in: bounds)
         let motion = SplitsMotion()
         motion.attach(to: window.contentView)
         motion.follow(tab, in: bounds, animated: true)

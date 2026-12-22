@@ -271,8 +271,7 @@ package struct SplitsView: View {
                 var held = resize ?? Resize(dividers: dividers, start: tab.tree)
                 tab.isResizing = true
                 let snap = NSEvent.modifierFlags.contains(.command) ? 0 : Self.snap
-                tab.resize(held.dividers, from: held.start, by: drag.translation, in: bounds, spacing: Self.spacing,
-                           minimum: Self.minimum, covered: StripMotion.height, snap: snap)
+                tab.resize(held.dividers, from: held.start, by: drag.translation, in: bounds, snap: snap)
                 let snapped = snap > 0 ? Set(held.dividers.filter(tab.tree.halves)) : []
                 if !snapped.isSubset(of: held.snapped) {
                     NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
