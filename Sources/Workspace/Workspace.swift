@@ -140,6 +140,15 @@ import Thrush
         controller.showWindow(nil)
     }
 
+    /// Opens Settings in the window in front with its first row selected, or closes it. With no window open, it opens
+    /// one first.
+    func toggleSettings() {
+        if windows.isEmpty { newWindow() }
+        guard let window = lastUsed, let controller = controller(of: window) else { return }
+        if window !== front { show(window) }
+        controller.toggleSettings(selectingFirst: true)
+    }
+
     /// Opens a window with one terminal, in `folder` when there is one.
     func newWindow(in folder: URL? = nil) {
         newWindow(with: Tab(makeTerminal(in: folder)))
@@ -325,6 +334,15 @@ import Thrush
         guard !isQuitting, let (window, tab, _) = find({ $0 === split }) else { return }
         split.isClosed = true
         if tab.remove(split.id) == nil { remove(tab, from: window) }
+        save()
+    }
+
+    /// Zooms a split by `step`, a point for a terminal or one of Safari's levels for a page, or back to its own size
+    /// without one.
+    func zoom(_ split: Split, by step: Double?) {
+        split.zoom = step.map {
+            split.page == nil ? TerminalSettings().zoom(split.zoom, steppedBy: $0) : Page.zoom(split.zoom, steppedBy: $0)
+        } ?? 0
         save()
     }
 
@@ -544,9 +562,11 @@ import Thrush
 
     // MARK: Links
 
-    /// Opens a web link a terminal printed in a web tab beside the current one, unless it goes to the default browser.
-    /// Returns false for the system to open it, as it does every other kind of link.
-    func open(_ url: URL, from window: Window, inBrowser: Bool) -> Bool {
+    /// Opens a web link a terminal printed in a web tab beside the current one. Thrush opens a link on a ⌘-click, and
+    /// ⇧⌘-click sends it to the default browser. Returns false for the system to open it, as it does every other kind of
+    /// link.
+    func open(_ url: URL, from window: Window?) -> Bool {
+        let inBrowser = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
         guard !inBrowser, ["http", "https"].contains(url.scheme?.lowercased()) else { return false }
         open(Location(url), in: window)
         return true

@@ -156,9 +156,7 @@ extension SplitView {
                     withAnimation(looksFocused == nil ? nil : .easeInOut(duration: 0.15)) { looksFocused = focused }
                 }
                 .environment(\.openURL, OpenURLAction { [window = controller.model] url in
-                    // A Thrush view opens a link on ⌘-click, and ⇧⌘-click sends it to the default browser.
-                    let inBrowser = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
-                    return Workspace.shared.open(url, from: window, inBrowser: inBrowser) ? .handled : .systemAction
+                    Workspace.shared.open(url, from: window) ? .handled : .systemAction
                 })
                 .overlay {
                     // The client keeps trying, so the terminal starts as soon as another one closes.

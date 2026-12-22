@@ -20,7 +20,7 @@ struct WorkspaceCommands: Commands {
             }
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…", symbol: Symbol.settings, action: toggleSettings)
+            Button("Settings…", symbol: Symbol.settings, action: workspace.toggleSettings)
                 .keyboardShortcut(",")
             Toggle("Secure Keyboard Entry", symbol: Symbol.secureKeyboardEntry,
                    isOn: Bindable(SecureKeyboardEntry.shared).isOn)
@@ -205,14 +205,10 @@ struct WorkspaceCommands: Commands {
         NSApp.sendAction(#selector(NSResponder.performTextFinderAction(_:)), to: nil, from: item)
     }
 
-    /// Zooms the split the keyboard is in, the quick terminal's while its sheet shows or else the focused split, by
-    /// `step`: a point for a terminal or one of Safari's levels for a page, or back to its own size without one.
+    /// Zooms the split the keyboard is in, the quick terminal's while its sheet shows or else the focused split.
     private func zoom(by step: Double?) {
         guard let split = quickTerminal.isShown ? workspace.quick : window?.selectedTab.focused else { return }
-        split.zoom = step.map {
-            split.page == nil ? settings.zoom(split.zoom, steppedBy: $0) : Page.zoom(split.zoom, steppedBy: $0)
-        } ?? 0
-        workspace.save()
+        workspace.zoom(split, by: step)
     }
 
     private func canZoom(by step: Double) -> Bool {
@@ -224,17 +220,6 @@ struct WorkspaceCommands: Commands {
 
     private func newWindow() {
         workspace.newWindow(in: window?.selectedTab.focused.folder)
-    }
-
-    /// Opens Settings in the window in front with its first row selected, or closes it. With no window open, it opens
-    /// one first.
-    private func toggleSettings() {
-        if workspace.windows.isEmpty { workspace.newWindow() }
-        guard let window = workspace.lastUsed, let controller = workspace.controller(of: window) else {
-            return
-        }
-        if window !== self.window { workspace.show(window) }
-        controller.toggleSettings(selectingFirst: true)
     }
 
     private func split(_ axis: SplitTree.Axis, opening kind: Split.Kind? = nil) {

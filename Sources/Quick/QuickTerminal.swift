@@ -229,12 +229,8 @@ import Thrush
         return true
     }
 
-    /// Zooms the terminal in or out by `step` points, or back to the Settings size without one.
     private func zoom(by step: Double?) {
-        guard let split = workspace.quick else { return }
-        let settings = TerminalSettings()
-        split.zoom = step.map { settings.zoom(split.zoom, steppedBy: $0) } ?? 0
-        workspace.save()
+        if let split = workspace.quick { workspace.zoom(split, by: step) }
     }
 
     // MARK: Links
@@ -242,11 +238,9 @@ import Thrush
     /// Opens a web link the terminal printed in a web tab of the window used last, and brings Mutation forward, unless
     /// it goes to the default browser.
     fileprivate func open(_ url: URL) -> OpenURLAction.Result {
-        let inBrowser = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
-        guard !inBrowser, ["http", "https"].contains(url.scheme?.lowercased()) else { return .systemAction }
         let window = workspace.lastUsed
+        guard workspace.open(url, from: window) else { return .systemAction }
         NSApp.activate()
-        workspace.open(Location(url), in: window)
         if let window { workspace.show(window) }
         return .handled
     }
@@ -336,9 +330,7 @@ import Thrush
     /// Brings Mutation forward with Settings open, as the app menu's Settings does.
     @objc private func openSettings() {
         NSApp.activate()
-        guard let menu = NSApp.mainMenu?.items.first?.submenu,
-              let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
-        menu.performActionForItem(at: index)
+        workspace.toggleSettings()
     }
 }
 
