@@ -113,7 +113,7 @@ struct WindowContent: View {
             let tab = controller.model.selectedTab
             Color.clear
                 .navigationTitle(tab.shownTitle)
-                .onChange(of: FocusTarget(tab: tab.id, split: tab.focus), initial: true) { old, target in
+                .onChange(of: FocusTarget(tab: tab.id, split: tab.focus)) { old, target in
                     if old.tab != target.tab {
                         leaving = joined.contains(target.tab) ? nil : joined.contains(old.tab) ? old.tab : leaving
                     }

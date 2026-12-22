@@ -32,8 +32,10 @@ import Thrush
         let behind = try #require(hiddenKeyboard())
 
         nsWindow.makeFirstResponder(behind)
+        content.layoutSubtreeIfNeeded()
         #expect(tab.focus == b)
         nsWindow.makeFirstResponder(visible)
+        content.layoutSubtreeIfNeeded()
         #expect(tab.focus == a)
         #expect(hidden.focus == d)
 
@@ -41,12 +43,45 @@ import Thrush
         tab.focus = b
         controller.keyboard.focus(b)
         nsWindow.makeFirstResponder(visible)
+        content.layoutSubtreeIfNeeded()
         #expect(tab.focus == b)
-        controller.keyboard.follow(onClick: true)
+        controller.keyboard.pressed()
+        nsWindow.makeFirstResponder(visible)
+        content.layoutSubtreeIfNeeded()
         #expect(tab.focus == a)
         try await Task.sleep(for: .milliseconds(100))
         #expect(nsWindow.firstResponder === visible)
         nsWindow.close()
+    }
+
+    /// The palette keeps the keyboard when it opens before the window's first frame, while a new tab is on its way to
+    /// taking it, or as another tab is selected, and gives it to the tab in front as it closes.
+    @Test func thePaletteKeepsTheKeyboardUntilItCloses() async throws {
+        let model = Window(tabs: [Tab(terminal(a))])
+        let controller = WindowController(window: model)
+        let palette = controller.palette
+        palette.toggle()
+        #expect(await settles { palette.hasKeyboard })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(palette.hasKeyboard)
+        palette.cancel()
+        #expect(await settles { controller.keyboard.holder == a })
+
+        model.insert(Tab(terminal(b)), at: 1)
+        try await Task.sleep(for: .milliseconds(1))
+        palette.toggle()
+        #expect(await settles { palette.hasKeyboard })
+        palette.cancel()
+        #expect(await settles { controller.keyboard.holder == b })
+
+        // It opens before the window's next update, which selects another tab.
+        model.selection = model.tabs[0].id
+        palette.toggle()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(palette.hasKeyboard)
+        palette.cancel()
+        #expect(await settles { controller.keyboard.holder == a })
+        controller.window?.close()
     }
 
     @Test func theSplitTakingAClosingSplitsSpaceTakesTheKeyboardAsTheyMove() async throws {
@@ -159,9 +194,10 @@ import Thrush
     }
 
     @Test func aKeyTypedInASplitUnderAnotherReachesIt() async throws {
+        // Its key is its own, since the tests run at once and each hears every key.
         var reached: [NSResponder?] = []
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated { if event.characters == "q" { reached.append(event.window?.firstResponder) } }
+            MainActor.assumeIsolated { if event.characters == "w" { reached.append(event.window?.firstResponder) } }
             return event
         }
         defer { monitor.map(NSEvent.removeMonitor) }
@@ -180,16 +216,54 @@ import Thrush
         #expect(view !== top)
 
         // A click gives the middle split's terminal the keyboard, and the tab's focus follows it there.
+        controller.keyboard.pressed()
         nsWindow.makeFirstResponder(view)
-        controller.keyboard.follow(onClick: true)
+        content.layoutSubtreeIfNeeded()
         #expect(tab.focus == b)
         try await Task.sleep(for: .milliseconds(100))
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                                                 timestamp: ProcessInfo.processInfo.systemUptime,
-                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "q",
-                                                charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
+                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "w",
+                                                charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13))
         NSApp.sendEvent(key)
         #expect(await settles { reached.last.flatMap { $0 } === view })
+        nsWindow.close()
+    }
+
+    /// A press lands in the split it's in, even before the window's next update moves the keyboard to another, and one
+    /// that lands on nothing that takes the keyboard leaves it on its way.
+    @Test func aPressLandsWhereItsMadeWhileTheKeyboardIsOnItsWay() async throws {
+        let tab = Tab(terminal(a))
+        tab.insert(terminal(b), beside: a, on: .horizontal)
+        let controller = WindowController(window: Window(tabs: [tab]))
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        #expect(await settles { controller.keyboard.holder == b })
+        let left = try #require(keyboard(at: CGPoint(x: content.frame.width / 4, y: content.frame.height / 3), in: content))
+        func press(on view: NSView? = nil) async throws {
+            controller.keyboard.pressed()
+            if let view { nsWindow.makeFirstResponder(view) }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        controller.keyboard.focus(b)
+        try await press(on: left)
+        #expect(tab.focus == a && controller.keyboard.holder == a)
+        tab.focus = b
+        controller.keyboard.focus(b)
+        try await press(on: left)
+        #expect(tab.focus == a && controller.keyboard.holder == a)
+
+        // The press comes as a new split's views are on their way to the window.
+        tab.focus = b
+        #expect(await settles { controller.keyboard.holder == b })
+        tab.insert(terminal(c), beside: b, on: .vertical)
+        await Task.yield()
+        try await press(on: left)
+        #expect(tab.focus == a && controller.keyboard.holder == a)
+        tab.insert(terminal(d), beside: c, on: .vertical)
+        try await press()
+        #expect(await settles { tab.focus == d && controller.keyboard.holder == d })
         nsWindow.close()
     }
 
