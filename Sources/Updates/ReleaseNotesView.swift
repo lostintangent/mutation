@@ -36,7 +36,7 @@ private struct Content: View {
     let notes: ReleaseNotes
     @State private var position = ScrollPosition(edge: .top)
     /// Where the notes have scrolled to, how tall they are, and the room that shows them.
-    @State private var scroll = (offset: CGFloat(0), height: CGFloat(0), room: CGFloat(0))
+    @State private var scroll: ScrollGeometry?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -49,11 +49,7 @@ private struct Content: View {
                         .padding(.vertical, 4)
                 }
                 .scrollPosition($position)
-                .onScrollGeometryChange(for: [CGFloat].self) {
-                    [$0.contentOffset.y, $0.contentSize.height, $0.containerSize.height]
-                } action: { _, sizes in
-                    scroll = (sizes[0], sizes[1], sizes[2])
-                }
+                .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { scroll = $1 }
                 .scrollEdgeEffectStyle(.soft, for: .vertical)
                 .scrollIndicatorsFlash(onAppear: true)
                 // A SwiftUI scroll view with the keyboard doesn't scroll for its keys, as an AppKit one does, so the
@@ -106,15 +102,17 @@ private struct Content: View {
 
     /// Scrolls the notes by a line for an arrow, by the room less a line for Space and Page Up and Down, or to an end.
     private func scroll(for press: KeyPress) {
-        let line: CGFloat = 40, page = max(scroll.room - line, line), bottom = max(scroll.height - scroll.room, 0)
+        guard let scroll else { return }
+        let offset = scroll.contentOffset.y, room = scroll.containerSize.height, line: CGFloat = 40
+        let page = max(room - line, line), bottom = max(scroll.contentSize.height - room, 0)
         let target: CGFloat = switch press.key {
-        case .upArrow: scroll.offset - line
-        case .downArrow: scroll.offset + line
-        case .pageUp: scroll.offset - page
-        case .space: scroll.offset + (press.modifiers.contains(.shift) ? -page : page)
+        case .upArrow: offset - line
+        case .downArrow: offset + line
+        case .pageUp: offset - page
+        case .space: offset + (press.modifiers.contains(.shift) ? -page : page)
         case .home: 0
         case .end: bottom
-        default: scroll.offset + page
+        default: offset + page
         }
         withAnimation(.easeOut(duration: 0.15)) { position.scrollTo(y: min(max(target, 0), bottom)) }
     }
