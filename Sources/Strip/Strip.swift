@@ -18,9 +18,7 @@ struct Strip: View {
         ZStack(alignment: .topLeading) {
             Group {
                 TabsCapsule(motion: motion)
-                // StripControl gives VoiceOver the tabs, so what draws them stays out of its way, but for the title field
-                // of a tab being renamed, which takes the keys.
-                TabsLayer(motion: motion).accessibilityHidden(window.renaming == nil)
+                TabsLayer(motion: motion)
                 LiftedTab(motion: motion).accessibilityHidden(true)
             }
             .appearance(scheme(in: row) { $0.restingCapsuleFrame.midX })
@@ -253,6 +251,9 @@ private struct TabSlot: View {
             .overlay {
                 if isRenaming { Capsule().strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 3) }
             }
+            // StripControl gives VoiceOver the tabs, so what draws them stays out of its way, but for the title field of a
+            // tab being renamed, which takes the keys.
+            .accessibilityHidden(!isRenaming)
             .opacity(slot.ink.value * (motion.lifted == slot.id ? 0 : 1))
             .offset(x: slot.x.value)
             // The row lines its tabs up by their leading and top edges, which are always at 0. Saying so keeps SwiftUI
@@ -344,7 +345,7 @@ struct TabLabel: View {
     var body: some View {
         let showsSound = tab.isPlayingSound || tab.isMuted || lingers
         HStack(spacing: 6) {
-            icon(showsSound: isPinned && showsSound)
+            icon(showsSound: isPinned && showsSound).accessibilityHidden(true)
             if isRenaming {
                 TitleField(tab: tab)
             } else if !isPinned {
@@ -360,21 +361,14 @@ struct TabLabel: View {
                         .background {
                             if circlesSound { Circle().fill(.primary.opacity(0.12)).frame(width: 22, height: 22) }
                         }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(tab.isMuted ? "Unmute Tab" : "Mute Tab")
-                        .accessibilityValue(tab.soundState)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { Workspace.shared.toggleMute(tab) }
                         .transition(.opacity)
                 }
                 if let shortcut {
-                    // The menu bar reads it, so VoiceOver hears it there.
                     Text(verbatim: "⌘\(shortcut)")
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
                         .fixedSize()
-                        .accessibilityHidden(true)
                         .transition(.opacity)
                 }
             }
@@ -400,8 +394,6 @@ struct TabLabel: View {
             .font(.system(size: 13, weight: isSelected ? .medium : .regular))
             .lineLimit(1)
             .foregroundStyle(isSelected ? Self.selectedTitle : Self.title)
-            // What the title card says under the title is the tab's help.
-            .accessibilityHint(Text(verbatim: TitleCard.place(of: tab.focused.location) ?? ""))
     }
 
     private static let selectedTitle = AnyShapeStyle(.primary)
@@ -444,9 +436,6 @@ struct TabIcon: View {
                     ActivityDot(tint: tab.shownColor?.color(scheme) ?? .accentColor)
                 } else if showsSound {
                     SoundMark(tab: tab, isEmphasized: isEmphasized)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(tab.soundState)
-                        .accessibilityAddTraits(.isImage)
                 } else {
                     SplitIcon(split: tab.focused, tint: tab.shownColor)
                 }
@@ -486,7 +475,6 @@ private struct MarkIcon: View {
                 CubicKeyframe(0, duration: 0.08)
             }
             .frame(width: 16, height: 16)
-            .accessibilityLabel(mark.name)
             .transition(reducesMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
             .onAppear { if mark == .bell, !reducesMotion { swings += 1 } }
     }
@@ -556,8 +544,6 @@ private struct ActivityDot: View {
             .fill(tint)
             .frame(width: 7, height: 7)
             .frame(width: 16, height: 16)
-            .accessibilityLabel("Activity")
-            .accessibilityAddTraits(.isImage)
             .transition(reducesMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
     }
 }
