@@ -99,47 +99,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let workspace = Workspace.shared
         let menu = NSMenu()
-        for (title, symbol, action) in [("New Window", Symbol.newWindow, #selector(newWindow)),
-                                        ("New Tab", Symbol.newTab, #selector(newTab))] {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.image = Symbol.image(symbol)
-            menu.addItem(item)
-        }
+        menu.addItem(MenuItem("New Window", Symbol.newWindow) {
+            workspace.newWindow()
+            NSApp.activate()
+        })
+        menu.addItem(MenuItem("New Tab", Symbol.newTab) {
+            if let window = workspace.lastUsed {
+                workspace.newTab(in: window)
+                workspace.show(window)
+            } else {
+                workspace.newWindow()
+            }
+            NSApp.activate()
+        })
         for locations in [workspace.favorites, workspace.lastOpened] where !locations.isEmpty {
             menu.addItem(.separator())
             for location in locations {
-                let item = NSMenuItem(title: location.text, action: #selector(open(_:)), keyEquivalent: "")
-                item.image = Symbol.image(Symbol.of(location))
-                item.representedObject = location
-                menu.addItem(item)
+                menu.addItem(MenuItem(location.text, Symbol.of(location)) {
+                    let window = workspace.lastUsed
+                    workspace.open(location, in: window)
+                    if let window { workspace.show(window) }
+                    NSApp.activate()
+                })
             }
         }
-        for item in menu.items { item.target = self }
         return menu
-    }
-
-    @MainActor @objc private func newWindow() {
-        Workspace.shared.newWindow()
-        NSApp.activate()
-    }
-
-    @MainActor @objc private func newTab() {
-        let workspace = Workspace.shared
-        if let window = workspace.lastUsed {
-            workspace.newTab(in: window)
-            workspace.show(window)
-        } else {
-            workspace.newWindow()
-        }
-        NSApp.activate()
-    }
-
-    @MainActor @objc private func open(_ item: NSMenuItem) {
-        guard let location = item.representedObject as? Location else { return }
-        let workspace = Workspace.shared
-        let window = workspace.lastUsed
-        workspace.open(location, in: window)
-        if let window { workspace.show(window) }
-        NSApp.activate()
     }
 }
