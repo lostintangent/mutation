@@ -183,9 +183,9 @@ struct SplitTreeTests {
             // The window's glass, the canvas that fills the point between canvases, and the hairline over them.
             Color(white: 0.1)
             Color(white: 0.6)
-                .mask(DividerHandle.strength(along: 0...length, of: length, isColumn: true, joins: joins, inverted: true))
+                .mask(DividerView.strength(along: 0...length, of: length, isColumn: true, joins: joins, inverted: true))
             Color(white: 1, opacity: 0.5)
-                .mask(DividerHandle.strength(along: 0...length, of: length, isColumn: true, joins: joins))
+                .mask(DividerView.strength(along: 0...length, of: length, isColumn: true, joins: joins))
         }
         .frame(width: 1, height: length)
         let renderer = ImageRenderer(content: view)

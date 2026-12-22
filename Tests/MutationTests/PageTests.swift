@@ -179,16 +179,16 @@ import Testing
         #expect(Page.isTransparent("rgba(0, 0, 0, 0)") && Page.color("color(srgb 1 0 0)") == nil)
     }
 
-    @Test func aPageUnderAZoomedSplitIsntShowing() {
+    @Test func aPageUnderAMaximizedSplitIsntShowing() {
         let behind = Split(id: UUID(), content: .page(Page(URL(string: "about:blank")!)))
-        let zoomed = Split(id: UUID(), content: .page(Page(URL(string: "about:blank")!)))
+        let covering = Split(id: UUID(), content: .page(Page(URL(string: "about:blank")!)))
         let tab = Tab(behind)
-        tab.insert(zoomed, beside: behind.id, on: .horizontal)
-        tab.focus = zoomed.id
-        #expect(tab.shows(behind.page!) && tab.shows(zoomed.page!))
+        tab.insert(covering, beside: behind.id, on: .horizontal)
+        tab.focus = covering.id
+        #expect(tab.shows(behind.page!) && tab.shows(covering.page!))
         tab.isMaximized = true
-        #expect(!tab.shows(behind.page!), "A page a zoomed split covers shouldn't put its dialogs over that split.")
-        #expect(tab.shows(zoomed.page!))
+        #expect(!tab.shows(behind.page!), "A page a maximized split covers shouldn't put its dialogs over that split.")
+        #expect(tab.shows(covering.page!))
     }
 
     @Test func closingASignInSheetAnswersTheAlertOnIt() {

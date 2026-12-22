@@ -127,7 +127,7 @@ struct SplitsMotionTests {
         #expect(motion.canvases.map(\.id) == [top.id, bottom.id])
     }
 
-    @Test func closingAZoomedSplitShowsOnlyWhatItsNeighborHasntCrossed() {
+    @Test func closingAMaximizedSplitShowsOnlyWhatItsNeighborHasntCrossed() {
         let first = Self.split(), second = Self.split()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: .horizontal)

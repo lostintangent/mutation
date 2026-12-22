@@ -96,7 +96,7 @@ package struct SplitsView: View {
                     let line = rect.value, joins = frames.joins(divider)
                     let sides = (before: frames.split(beside: divider, toward: divider.axis.leading),
                                  after: frames.split(beside: divider, toward: divider.axis.trailing))
-                    DividerHandle(divider: divider, line: line, joins: joins,
+                    DividerView(divider: divider, line: line, joins: joins,
                                   isLit: motion.lit.contains(divider) || resize?.dividers.contains(divider) == true,
                                   isSnapped: resize?.snapped.contains(divider) == true,
                                   sides: isActive ? (sides.before.flatMap { tab.splits[$0] },
@@ -117,7 +117,7 @@ package struct SplitsView: View {
                         let fill = fills[index]
                         EmptyCanvas(isFocused: fill.split == tab.focus, covers: false)
                             .frame(width: fill.frame.width, height: fill.frame.height)
-                            .mask(DividerHandle.strength(along: fill.along, of: divider.isColumn ? line.height : line.width,
+                            .mask(DividerView.strength(along: fill.along, of: divider.isColumn ? line.height : line.width,
                                                          isColumn: divider.isColumn, joins: joins, inverted: true))
                             .position(x: fill.frame.midX, y: fill.frame.midY)
                             .allowsHitTesting(false)
@@ -126,7 +126,7 @@ package struct SplitsView: View {
                 // A closing split's divider rides the edge of the neighbor taking its room, as Split's line travels in.
                 ForEach(motion.closingDividers, id: \.divider) { closing in
                     let line = motion.frame(of: closing)
-                    DividerHandle(divider: closing.divider, line: line, joins: closing.joins, tab: tab,
+                    DividerView(divider: closing.divider, line: line, joins: closing.joins, tab: tab,
                                   controller: controller)
                         .opacity(motion.strength(of: closing))
                         .position(x: line.midX, y: line.midY)
@@ -136,7 +136,7 @@ package struct SplitsView: View {
                 }
                 ForEach(frames.corners.sorted { $0.value.x + $0.value.y < $1.value.x + $1.value.y }, id: \.key.id) {
                     corner, point in
-                    CornerHandle()
+                    CornerView()
                         .onTapGesture(count: 2) { even(corner.dividers) }
                         .gesture(resizing(corner.dividers, in: bounds))
                         .position(point)
@@ -236,7 +236,7 @@ package struct SplitsView: View {
     /// The dividers a pointer lights: every divider that meets at the square it's on, since a drag there moves them
     /// all, or the one whose reach it's in.
     static func dividers(at point: CGPoint, in frames: SplitTree.Frames) -> Set<SplitTree.Divider> {
-        let square = CornerHandle.size / 2, reach = DividerHandle.reach / 2
+        let square = CornerView.size / 2, reach = DividerView.reach / 2
         if let corner = frames.corners.first(where: { abs($0.value.x - point.x) <= square
             && abs($0.value.y - point.y) <= square }) {
             return Set(corner.key.dividers)

@@ -155,7 +155,7 @@ A page that mutes itself, as a video that plays on its own does, isn't playing s
 | Add to Favorites, or Remove from Favorites | `star`, or `star.slash` |
 | Close Tab and Close Other Tabs | `xmark` on Close Tab, which stands for both |
 
-A divider follows Move Tab to New Window, Split Down (Web) or Split Down (Terminal), and the favorite.
+A separator follows Move Tab to New Window, Split Down (Web) or Split Down (Terminal), and the favorite.
 
 ![A tab's menu in Dark and Light, with its thirteen items in four groups: New Tab After and Move Tab to New Window, the four splits, the tab's own settings with a chevron beside Tab Color, then Close Tab and Close Other Tabs. It shows no symbol and no shortcut.](menus.png)
 
@@ -187,7 +187,7 @@ Four springs carry every tab motion and a split's grip, given as SwiftUI's durat
 | Spring | Duration | Bounce | Carries |
 | --- | --- | --- | --- |
 | Slide | 0.35 s | 0.15 | Tabs making room, closing a gap and settling after a drop |
-| Glide | 0.25 s | 0.10 | The selection moving between tabs, and a drop's wash moving between edges |
+| Glide | 0.25 s | 0.10 | The selection moving between tabs, and a drop's slab moving between edges |
 | Lift | 0.20 s | 0.30 | A tab or split leaving its place under the pointer |
 | Grow | 0.20 s | 0.10 | A split's grip growing into its handle and shrinking back |
 
@@ -499,7 +499,7 @@ The quick terminal is one terminal that's a keystroke away from any app. It's a 
 | The field | 48 pt tall, with `magnifyingglass` and 17 pt text. The placeholder reads "Actions, tabs and folders". |
 | A row | 32 pt tall, with a 16 pt icon, a 13 pt title and a trailing detail in the secondary text. A symbol draws at 13 pt and medium weight in the secondary label color, so it holds its own beside the title. The detail is an action's shortcut, a tab's window when there are several, or a folder's path. An action that's a toggle, such as Secure Keyboard Entry, shows `checkmark` at 13 pt and medium weight in its shortcut's place while it's on, as its menu does. A tab's icon is the one its tab shows, in its tint with its mark. |
 | The list | Up to 9 rows under a hairline, then it scrolls. Tabs, Actions, Settings and Folders each sit under a header 28 pt tall, in 11 pt semibold in the secondary text. |
-| The secondary text | The headers, a row's detail and “No matches” are the label color at 72% in Dark and 85% in Light, since the secondary label color reads under 4.5:1 on glass, and a list's frosting draws the label color lighter in Light. On a fill, the selected row's or the hotkey's chip, they're the whole label color. Every glass list's secondary text is drawn this way, and a symbol keeps the secondary label color, since the title beside it names it. |
+| The secondary text | The headers, a row's detail and “No matches” are the label color at 72% in Dark and 85% in Light, since the secondary label color reads under 4.5:1 on glass, and a list's frosting draws the label color lighter in Light. On a fill, the selected row's or the hotkey's field, they're the whole label color. Every glass list's secondary text is drawn this way, and a symbol keeps the secondary label color, since the title beside it names it. |
 | The selected row | A fill of the label color at 14% in Dark and 10% in Light, in a 7 pt rounded rectangle inset 6 pt from the panel's edges. The row's title and icon keep their colors, so a tab's tint and mark still read on it. It starts on the first row. |
 
 ![The palette over a tab of three splits. In Dark nothing is typed, so it lists the other tabs, each with its tab's icon, and then actions with their shortcuts, with a quiet fill behind the first row. In Light "sp" is typed, and it lists three actions and two folders with their paths, with the matched letters in bold. The first tab shows the Finished mark in the strip and in its row, and the palette's button holds its fill.](palette.png)
@@ -610,7 +610,7 @@ The tab arrives as any new tab does, at the end of the capsule. The Dock icon's 
 
 Settings is a list in the window, with no window of its own. `gearshape` in [the corner's capsule](#the-strip) opens it, and so do ⌘,, Settings in the Mutation menu, Settings in the menu bar item's menu and Settings in the palette. It's the app's glass list, the one New Tab's chevron opens, at the strip's other end. It hangs 6 pt under the capsule with their trailing edges together, 340 pt wide, and stays 8 pt inside the window, scrolling when the window is shorter than it. It sits in the window's corner so the terminals it changes stay in view beside it.
 
-![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Eleven rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey on a chip, and four switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its chip reads “Type a hotkey” inside an accent ring.](settings.png)
+![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Eleven rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey in a field, and four switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its field reads “Type a hotkey” inside an accent ring.](settings.png)
 
 Each of its eleven rows shows its value, and a hairline divides them into three groups.
 
@@ -621,7 +621,7 @@ Each of its eleven rows shows its value, and a hairline divides them into three 
 | Font Size | `textformat.size` | The size between `minus` and `plus` | Each button steps it a point, and so do − and + on the keyboard while its row is selected |
 | Cursor | `character.cursor.ibeam` | Block, Underline or Bar | Opens those three |
 | Option as Meta | `option` | Off, Left Option Key, Right Option Key or Both Option Keys | Opens those four |
-| Quick Terminal Hotkey | `keyboard` | The keys on a chip, or “Record Hotkey” | Records. The chip reads “Type a hotkey” inside an accent ring, and the next keys typed with a modifier are the hotkey. Esc stops, and Delete clears it. The row's tooltip reads “Works from any app. ⌃\` is the usual choice.” |
+| Quick Terminal Hotkey | `keyboard` | The keys in a field, or “Record Hotkey” | Records. The field reads “Type a hotkey” inside an accent ring, and the next keys typed with a modifier are the hotkey. Esc stops, and Delete clears it. The row's tooltip reads “Works from any app. ⌃\` is the usual choice.” |
 | Shell | `terminal` | The shell new terminals start | Opens your login shell, which is the default, the other shells in `/etc/shells`, and Other, which closes the list and picks one in the system's open panel |
 | Show Quick Terminal in Menu Bar | `menubar.rectangle` | A switch | Flips it |
 | Show size while resizing | `ruler` | A switch | Flips it, so a resize shows [the size badge](#creating-resizing-and-closing) or doesn't |

@@ -211,7 +211,7 @@ import SwiftUI
         let now = neighbor.value.edge(closing.edge), end = neighbor.target.edge(closing.edge)
         let side = bounds.edge(closing.edge)
         guard abs(end - side) < 0.5 else { return min(abs(end - now), 1) }
-        return min(max((abs(side - now) - DividerHandle.short) / DividerHandle.fade, 0), 1)
+        return min(max((abs(side - now) - DividerView.short) / DividerView.fade, 0), 1)
     }
 
     /// Where a new divider starts: against the canvas after it, so the two travel together.

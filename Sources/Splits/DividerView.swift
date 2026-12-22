@@ -6,7 +6,7 @@ import Thrush
 /// 2 pt line lights over the hairline in the label color, and while a drag holds it at an even division it takes the
 /// accent color. VoiceOver reads it as a stepper with the size of the terminals beside it, and steps it a column or row
 /// of the split before it at a time.
-struct DividerHandle: View {
+struct DividerView: View {
     let divider: SplitTree.Divider
     /// Where its line lies in the tab. A column's runs on up under the strip with the canvases beside it, while the
     /// strip keeps the pointer.
@@ -22,7 +22,7 @@ struct DividerHandle: View {
     let tab: Tab
     let controller: WindowController
 
-    /// How wide the handle takes the pointer, centered on the line.
+    /// How wide the divider takes the pointer, centered on the line.
     static let reach: CGFloat = 9
     /// How far short of the window's edge the line stops, which is the margin the text keeps, and how long it takes to
     /// fade in from there.
@@ -46,7 +46,7 @@ struct DividerHandle: View {
 
     private var length: CGFloat { divider.isColumn ? line.height : line.width }
 
-    /// Where the handle takes the pointer in its own frame, which for a column is its length below the strip.
+    /// Where the divider takes the pointer in its own frame, which for a column is its length below the strip.
     private var reach: CGRect {
         guard divider.isColumn else { return CGRect(x: 0, y: 0, width: length, height: Self.reach) }
         let below = SplitsView.belowStrip(line)
@@ -115,7 +115,7 @@ struct DividerHandle: View {
 
 /// The square where a row's divider ends at a column's, which takes both: a drag moves every divider that meets there
 /// and a double-click evens them.
-struct CornerHandle: View {
+struct CornerView: View {
     static let size: CGFloat = 15
 
     var body: some View {

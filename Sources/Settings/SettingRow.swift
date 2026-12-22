@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A setting's row, in the list under the gear and in the palette: its symbol, its name and its value. A choice shows
 /// the one in use and a chevron, a switch shows the system's mini switch, Font Size sits between − and +, and the
-/// hotkey shows a chip that records the next hotkey typed. In the palette the symbol is medium and the name regular,
+/// hotkey shows a field that records the next hotkey typed. In the palette the symbol is medium and the name regular,
 /// as the palette's other rows are.
 struct SettingRow: View {
     let setting: Setting
@@ -66,7 +66,7 @@ struct SettingRow: View {
                 step("plus", by: 1)
             }
         case .hotkey:
-            HotkeyChip(text: setting.value(in: settings))
+            HotkeyField(text: setting.value(in: settings))
         }
     }
 
@@ -81,8 +81,8 @@ struct SettingRow: View {
     }
 }
 
-/// The hotkey's value on a chip, in an accent ring while it records.
-private struct HotkeyChip: View {
+/// The hotkey's value in a field, in an accent ring while it records.
+private struct HotkeyField: View {
     let text: String
 
     var body: some View {
