@@ -7,19 +7,13 @@ import SwiftUI
 /// as the palette's other rows are.
 struct SettingRow: View {
     let setting: Setting
-    var title: AttributedString
+    /// The name, which the palette draws with the letters typed in bold.
+    var title: AttributedString?
     var inPalette = false
     /// Whether the row is the list's selected row, whose fill its value reads on.
     var isSelected = false
     // The row reads its value in these, so a change to it, from this row or anywhere else, draws the row again.
-    private var settings = TerminalSettings()
-
-    init(setting: Setting, title: AttributedString? = nil, inPalette: Bool = false, isSelected: Bool = false) {
-        self.setting = setting
-        self.title = title ?? AttributedString(setting.title)
-        self.inPalette = inPalette
-        self.isSelected = isSelected
-    }
+    var settings = TerminalSettings()
 
     var body: some View {
         HStack(spacing: 8) {
@@ -27,7 +21,7 @@ struct SettingRow: View {
                 .font(.system(size: 13, weight: inPalette ? .medium : .regular))
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.secondary)
-            Text(title)
+            Text(title ?? AttributedString(setting.title))
                 .font(.system(size: 13, weight: inPalette ? .regular : .medium))
                 .lineLimit(1)
                 .layoutPriority(1)
@@ -117,9 +111,7 @@ extension View {
 private struct SettingAccessibility: ViewModifier {
     let setting: Setting
     // VoiceOver reads the value in these, so it hears a change as the row draws it.
-    private var settings = TerminalSettings()
-
-    init(setting: Setting) { self.setting = setting }
+    var settings = TerminalSettings()
 
     func body(content: Content) -> some View {
         let element = content

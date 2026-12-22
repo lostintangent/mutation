@@ -30,7 +30,7 @@ struct SettingsList: View {
 
     var body: some View {
         let room = room
-        let shown = page.map { height(of: $0, room: room) } ?? min(Self.rowsHeight, room)
+        let shown = page.map { fixedHeight(of: $0) + choicesHeight(of: $0, room: room) } ?? min(Self.rowsHeight, room)
         ZStack(alignment: .top) {
             if let page {
                 pageView(page, room: room)
@@ -122,7 +122,7 @@ struct SettingsList: View {
 
     /// Return or Space: keeps the selected choice on a page, and acts on the selected row otherwise.
     private func activate() {
-        if page != nil { back(keeping: selectedChoice) } else { act(selection) }
+        if let page { back(keeping: page.rows.first { $0.id == page.selection }) } else { act(selection) }
     }
 
     /// Steps Font Size with a key such as `+`, acts with Space, and selects a row by its name otherwise.
@@ -259,11 +259,6 @@ struct SettingsList: View {
         self.page = nil
     }
 
-    /// The selected choice, which Return keeps.
-    private var selectedChoice: Palette.Row? {
-        page.flatMap { page in page.rows.first { $0.id == page.selection } }
-    }
-
     /// Shows a choice on every terminal, as Theme's and Font's pages do.
     private func preview(_ id: Palette.Row.ID?) {
         guard let page, let row = page.rows.first(where: { $0.id == id }) else { return }
@@ -283,10 +278,6 @@ struct SettingsList: View {
     private func cancelPage() {
         rest?.cancel()
         page?.list.cancel?()
-    }
-
-    private func height(of page: Page, room: CGFloat) -> CGFloat {
-        fixedHeight(of: page) + choicesHeight(of: page, room: room)
     }
 
     /// The page's header and note.
