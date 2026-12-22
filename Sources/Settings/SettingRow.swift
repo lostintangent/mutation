@@ -59,14 +59,14 @@ struct SettingRow: View {
         case .size:
             HStack(spacing: 6) {
                 step("minus", by: -1)
-                Text(settings.size.formatted())
+                Text(setting.value(in: settings))
                     .monospacedDigit()
                     .foregroundStyle(.glassSecondary(onFill: isSelected))
                     .frame(minWidth: 18)
                 step("plus", by: 1)
             }
         case .hotkey:
-            HotkeyChip(hotkey: settings.hotkey.flatMap(Hotkey.init(rawValue:)))
+            HotkeyChip(text: setting.value(in: settings))
         }
     }
 
@@ -81,14 +81,14 @@ struct SettingRow: View {
     }
 }
 
-/// The hotkey, or Record Hotkey when there's none, which reads Type a hotkey in an accent ring while it records.
+/// The hotkey's value on a chip, in an accent ring while it records.
 private struct HotkeyChip: View {
-    let hotkey: Hotkey?
+    let text: String
 
     var body: some View {
         let isRecording = HotkeyListener.shared.isRecording
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-        Text(isRecording ? "Type a hotkey" : hotkey?.description ?? "Record Hotkey")
+        Text(text)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(isRecording ? AnyShapeStyle(.primary) : AnyShapeStyle(.glassSecondary(onFill: true)))
             .padding(.horizontal, 7)

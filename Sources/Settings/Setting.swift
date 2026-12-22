@@ -100,26 +100,21 @@ enum Setting: String, CaseIterable {
 
     // MARK: Switches
 
-    /// Whether a switch is on in `settings`. Each is on until it's turned off.
-    func isOn(in settings: TerminalSettings) -> Bool {
+    /// Where a switch is saved. Each is on until it's turned off.
+    private var saved: ReferenceWritableKeyPath<TerminalSettings, Bool>? {
         switch self {
-        case .menuBarItem: settings.showsMenuBarItem
-        case .showsSize: settings.showsSizeWhileResizing
-        case .asksBeforeClosing: settings.asksBeforeClosing
-        case .asksBeforePasting: settings.asksBeforePasting
-        default: false
+        case .menuBarItem: \.showsMenuBarItem
+        case .showsSize: \.showsSizeWhileResizing
+        case .asksBeforeClosing: \.asksBeforeClosing
+        case .asksBeforePasting: \.asksBeforePasting
+        case .theme, .font, .fontSize, .cursor, .optionAsMeta, .hotkey, .shell: nil
         }
     }
 
+    func isOn(in settings: TerminalSettings) -> Bool { saved.map { settings[keyPath: $0] } ?? false }
+
     func flip() {
-        let settings = TerminalSettings()
-        switch self {
-        case .menuBarItem: settings.showsMenuBarItem.toggle()
-        case .showsSize: settings.showsSizeWhileResizing.toggle()
-        case .asksBeforeClosing: settings.asksBeforeClosing.toggle()
-        case .asksBeforePasting: settings.asksBeforePasting.toggle()
-        default: break
-        }
+        if let saved { TerminalSettings()[keyPath: saved].toggle() }
     }
 
     // MARK: Font Size
@@ -135,72 +130,63 @@ enum Setting: String, CaseIterable {
 
     // MARK: Choices
 
-    /// A choice's list, which starts on the one in use. Theme's, Font's and Cursor's show the selected choice on every
-    /// terminal as the selection moves, and put back the one in use if the list closes without choosing.
+    /// A choice's list. Theme's, Font's and Cursor's show the selected choice on every terminal as the selection moves.
     @MainActor var choices: Palette.List? {
+        let settings = TerminalSettings()
         switch self {
         case .theme: return Gallery.shared.list
-        case .font: return Self.fonts
-        case .cursor: return Self.cursorShapes
-        case .optionAsMeta:
-            let rows = TerminalSettings.metaChoices.map { choice in
-                Palette.Row(id: choice.name, title: choice.title) { _ in TerminalSettings().metaChoice = choice.name }
+        case .font:
+            // SF Mono, then the other monospaced families this Mac has, each drawn in its own face.
+            let families = [""] + TerminalSettings.monospacedFamilies()
+            return list(families.map { ($0, Self.title(ofFamily: $0), .sample(family: $0)) },
+                        inUse: settings.fontFamily, previews: true) { settings.fontFamily = $0 }
+        case .cursor:
+            return list(TerminalSettings.cursorShapes.map { ($0.shape.rawValue, $0.title, .cursor($0.shape)) },
+                        inUse: settings.cursorShape.rawValue, previews: true) {
+                settings.cursorShape = .init(rawValue: $0) ?? .block
             }
-            return Self.list(title, rows, chosen: TerminalSettings().metaChoice)
-        case .shell: return Self.shells
+        case .optionAsMeta:
+            return list(TerminalSettings.metaChoices.map { ($0.name, $0.title, nil) }, inUse: settings.metaChoice) {
+                settings.metaChoice = $0
+            }
+        case .shell:
+            // The login shell, which is the default, then the others `/etc/shells` lists, the one in use if it's none
+            // of those, and Other, which picks one in the system's open panel.
+            var shells = TerminalSettings.listedShells().filter { $0 != TerminalSettings.loginShell }
+            if !settings.shell.isEmpty, !shells.contains(settings.shell) { shells.append(settings.shell) }
+            let other = "Other…"
+            let choices: [Choice] = [("", Self.loginShellTitle, nil)] + (shells + [other]).map { ($0, $0, nil) }
+            return list(choices, inUse: settings.shell) {
+                if $0 == other { Self.chooseShell() } else { settings.shell = $0 }
+            }
         case .fontSize, .hotkey, .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting: return nil
         }
     }
 
-    private static func list(_ placeholder: String, _ rows: [Palette.Row], chosen: Palette.Row.ID?,
-                             preview: (@MainActor (Palette.Row) -> Void)? = nil,
-                             cancel: (@MainActor () -> Void)? = nil) -> Palette.List {
-        Palette.List(placeholder: placeholder, sections: { Palette.rank([.init(title: nil, rows: rows)], for: $0) },
-                     chosen: chosen, preview: preview, cancel: cancel)
-    }
+    private typealias Choice = (id: String, title: String, detail: Palette.Row.Detail?)
 
-    /// SF Mono, then the other monospaced families this Mac has, each drawn in its own face.
-    @MainActor private static var fonts: Palette.List {
-        let original = TerminalSettings().fontFamily
-        let families = [""] + TerminalSettings.monospacedFamilies()
-        let rows = families.map { family in
-            Palette.Row(id: family, title: title(ofFamily: family), detail: .sample(family: family)) { _ in
-                TerminalSettings().fontFamily = family
-            }
+    /// A list that starts on the choice in use and saves the one chosen. One that `previews` saves each choice as the
+    /// selection moves to it, and puts back the one in use if the list closes without choosing.
+    private func list(_ choices: [Choice], inUse: String, previews: Bool = false,
+                      save: @escaping @MainActor (String) -> Void) -> Palette.List {
+        let rows = choices.map { choice in
+            Palette.Row(id: choice.id, title: choice.title, detail: choice.detail) { _ in save(choice.id) }
         }
-        return list(Setting.font.title, rows, chosen: families.contains(original) ? original : "",
-                    preview: { TerminalSettings().fontFamily = $0.id },
-                    cancel: { TerminalSettings().fontFamily = original })
-    }
-
-    /// Block, Underline and Bar, each with its shape.
-    @MainActor private static var cursorShapes: Palette.List {
-        let original = TerminalSettings().cursorShape
-        let rows = TerminalSettings.cursorShapes.map { choice in
-            Palette.Row(id: choice.shape.rawValue, title: choice.title, detail: .cursor(choice.shape)) { _ in
-                TerminalSettings().cursorShape = choice.shape
-            }
+        // A font that's no longer installed draws as the first choice does.
+        let chosen = rows.first { $0.id == inUse } ?? rows.first
+        var list = Palette.List(placeholder: title,
+                                sections: { Palette.rank([.init(title: nil, rows: rows)], for: $0) },
+                                chosen: chosen?.id)
+        if previews {
+            list.preview = { save($0.id) }
+            list.cancel = { save(inUse) }
         }
-        return list(Setting.cursor.title, rows, chosen: original.rawValue,
-                    preview: { TerminalSettings().cursorShape = .init(rawValue: $0.id) ?? original },
-                    cancel: { TerminalSettings().cursorShape = original })
+        return list
     }
 
     /// The name of a family as the list shows it, with SF Mono for the system's font or one no longer installed.
     @MainActor private static func title(ofFamily family: String) -> String {
         family.isEmpty || NSFontManager.shared.availableMembers(ofFontFamily: family) == nil ? "SF Mono" : family
-    }
-
-    /// The login shell first, which is the default, then the others `/etc/shells` lists, the one chosen before if it's
-    /// none of those, and Other, which picks one in the system's open panel.
-    @MainActor private static var shells: Palette.List {
-        let chosen = TerminalSettings().shell
-        var shells = TerminalSettings.listedShells().filter { $0 != TerminalSettings.loginShell }
-        if !chosen.isEmpty, !shells.contains(chosen) { shells.append(chosen) }
-        let rows = [Palette.Row(id: "", title: loginShellTitle) { _ in TerminalSettings().shell = "" }]
-            + shells.map { shell in Palette.Row(id: shell, title: shell) { _ in TerminalSettings().shell = shell } }
-            + [Palette.Row(id: "other", title: "Other…") { _ in chooseShell() }]
-        return list(Setting.shell.title, rows, chosen: chosen)
     }
 
     private static var loginShellTitle: String {
