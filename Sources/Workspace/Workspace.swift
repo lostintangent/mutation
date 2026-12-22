@@ -47,10 +47,8 @@ import Thrush
     var isMuted = false {
         didSet {
             guard isMuted != oldValue else { return }
-            switch content {
-            case .terminal(let client): client.hasUnseenOutput = false
-            case .page(let page): page.mute(isMuted)
-            }
+            client?.hasUnseenOutput = false
+            page?.mute(isMuted)
             if isMuted { clearMark() }
         }
     }
@@ -65,6 +63,16 @@ import Thrush
         self.content = content
         openedIn = folder
         if case .terminal = content { keepCommandTitle() }
+    }
+
+    /// The client of a terminal's shell, or nil for a page.
+    package var client: TerminalClient? {
+        if case .terminal(let client) = content { client } else { nil }
+    }
+
+    /// The page a web split shows, or nil for a terminal.
+    var page: Page? {
+        if case .page(let page) = content { page } else { nil }
     }
 
     private func clearMark() {
@@ -112,22 +120,16 @@ import Thrush
 
     /// The folder a terminal is in, so a tab opened from it starts there too.
     var folder: URL? {
-        guard case .terminal(let client) = content else { return nil }
+        guard let client else { return nil }
         guard let url = client.workingDirectory, url.isFileURL else { return openedIn }
         return URL(filePath: url.path(percentEncoded: false), directoryHint: .isDirectory)
     }
 
     /// The program a terminal is running, such as vim, or nil at its prompt and for a page.
-    var program: String? {
-        guard case .terminal(let client) = content else { return nil }
-        return client.program
-    }
+    var program: String? { client?.program }
 
     /// Whether a terminal's program has ended, however it ended.
-    var hasEnded: Bool {
-        guard case .terminal(let client) = content else { return false }
-        return client.status == .closed
-    }
+    var hasEnded: Bool { client?.status == .closed }
 }
 
 /// A window's tab: one split, or several arranged by a tree.
@@ -203,12 +205,7 @@ import Thrush
     }
 
     /// Whether a program in the tab wrote while nobody could see it, in a split that isn't muted.
-    var hasUnseenOutput: Bool {
-        splits.values.contains { split in
-            guard !split.isMuted, case .terminal(let client) = split.content else { return false }
-            return client.hasUnseenOutput
-        }
-    }
+    var hasUnseenOutput: Bool { splits.values.contains { !$0.isMuted && $0.client?.hasUnseenOutput == true } }
 
     /// Opens a split beside another and focuses it. A split opened in a muted tab starts muted.
     func insert(_ split: Split, beside target: UUID, on axis: SplitTree.Axis, after: Bool = true) {
@@ -685,7 +682,7 @@ import Thrush
     /// A tab for a split that leaves another, where a page keeps the hue it had, since it has no project of its own.
     private static func tab(holding split: Split, from tab: Tab) -> Tab {
         let new = Tab(split)
-        if case .page = split.content { new.color = tab.shownColor }
+        if split.page != nil { new.color = tab.shownColor }
         return new
     }
 
@@ -816,9 +813,7 @@ import Thrush
     }
 
     private static func closeTerminals(of entry: Closed) async {
-        for split in entry.splits {
-            if case .terminal(let client) = split.content { await client.close() }
-        }
+        for split in entry.splits { await split.client?.close() }
     }
 
     /// Saves where everything is and closes the terminals closed a moment ago, since nothing can bring them back, or
@@ -889,7 +884,7 @@ import Thrush
             save()
             return show(window)
         }
-        if !inSplit, inPlace, !location.isFolder, case .page(let page) = window.selectedTab.focused.content {
+        if !inSplit, inPlace, !location.isFolder, let page = window.selectedTab.focused.page {
             page.load(location.url)
             save()
         } else {
@@ -904,7 +899,7 @@ import Thrush
             tab.insert(split, beside: tab.focus, on: axis)
         } else {
             let new = Tab(split)
-            if case .page = split.content { new.color = tab.shownColor }
+            if split.page != nil { new.color = tab.shownColor }
             window.insert(new)
         }
         save()

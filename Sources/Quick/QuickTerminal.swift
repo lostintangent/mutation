@@ -646,7 +646,7 @@ private struct SheetContent: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             WindowMaterial()
-            if let split = workspace.quick, case .terminal(let client) = split.content {
+            if let split = workspace.quick, let client = split.client {
                 TerminalView(client, isActive: !QuickTerminal.shared.isAway, settings: settings, zoom: split.zoom) {
                     QuickTerminal.shared.sheet
                 }

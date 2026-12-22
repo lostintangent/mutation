@@ -562,7 +562,7 @@ import Thrush
     /// drags.
     private func watchSize(of id: UUID) {
         guard !watched.contains(id), let split = model.tabs.lazy.compactMap({ $0.splits[id] }).first,
-              case .terminal(let client) = split.content else { return }
+              let client = split.client else { return }
         watched.insert(id)
         withObservationTracking { _ = client.size } onChange: { [weak self] in
             // The size is about to change, so the badge reads it a turn later.

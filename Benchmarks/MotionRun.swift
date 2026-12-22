@@ -76,13 +76,11 @@ import os
         @MainActor static func measure() async -> Launch {
             let workspace = Workspace.shared
             let tabs = workspace.windows.flatMap { $0.tabs }
-            let clients = tabs.flatMap { $0.splits.values }.compactMap { split -> TerminalClient? in
-                if case .terminal(let client) = split.content { client } else { nil }
-            }
+            let clients = tabs.flatMap { $0.splits.values }.compactMap(\.client)
             var launch = Launch(tabs: tabs.count)
             guard let window = workspace.front ?? workspace.windows.first,
                   let nsWindow = workspace.controller(of: window)?.window,
-                  case .terminal(let selected) = window.selectedTab.focused.content else { return launch }
+                  let selected = window.selectedTab.focused.client else { return launch }
             let started = processStart()
             let stopwatch = Stopwatch()
             stopwatch.start(on: nsWindow)
@@ -630,7 +628,7 @@ import os
             let (steadyWork, steadyWakes) = await measureRest()
 
             let streaming = window.tabs[0]
-            guard case .terminal(let client) = streaming.focused.content,
+            guard let client = streaming.focused.client,
                   await type("python3 '\(path("stream.py"))' '\(path("build.log"))'", in: streaming) else {
                 return fail("The first tab didn't take the stream's command")
             }
@@ -652,7 +650,7 @@ import os
 
         /// Sizes the window so its terminals are `columns` wide, from the width of a column it measures.
         private func fit(columns: Int) async -> Bool {
-            guard case .terminal(let client) = window.selectedTab.focused.content else { return false }
+            guard let client = window.selectedTab.focused.client else { return false }
             func measure(at width: CGFloat) async -> Int? {
                 var frame = nsWindow.frame
                 frame.size.width = width
@@ -705,7 +703,7 @@ import os
 
         /// Shows a tab, and returns its terminal once that has the keyboard and is attached.
         private func keyboard(of tab: Tab) async -> (NSResponder & NSTextInputClient)? {
-            guard case .terminal(let client) = tab.focused.content else { return nil }
+            guard let client = tab.focused.client else { return nil }
             let previous = window.selection == tab.id ? nil : nsWindow.firstResponder
             window.selection = tab.id
             for _ in 0..<100 {

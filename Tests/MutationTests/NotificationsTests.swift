@@ -73,10 +73,7 @@ import Thrush
         let workspace = Workspace(server: URL(string: "ws://127.0.0.1:9/")!, file: file)
         let window = try #require(workspace.windows.first)
         let (closing, ending) = (window.tabs[1].focused, window.tabs[2].focused)
-        guard case .terminal(let client) = closing.content, case .terminal(let program) = ending.content else {
-            Issue.record("Both splits should be terminals.")
-            return
-        }
+        let (client, program) = (try #require(closing.client), try #require(ending.client))
 
         client.onBell?()
         #expect(closing.mark == .bell)

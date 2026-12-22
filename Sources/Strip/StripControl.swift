@@ -423,7 +423,7 @@ struct StripControl: NSViewRepresentable {
         /// A tab's title, then what its icon shows and whether a split fills it, as VoiceOver reads them.
         private static func label(of tab: Tab) -> String {
             var words = [tab.shownTitle]
-            if case .terminal(let client) = tab.focused.content, let progress = client.progress {
+            if let progress = tab.focused.client?.progress {
                 switch progress.state {
                 case .normal: words.append("\(progress.percent)%")
                 case .error: words += ["\(progress.percent)%", "Failed"]

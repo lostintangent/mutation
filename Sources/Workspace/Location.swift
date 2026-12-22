@@ -160,10 +160,7 @@ extension Workspace {
 
 extension Split {
     /// The local addresses a terminal's programs printed, newest first.
-    var localAddresses: [URL] {
-        guard case .terminal(let client) = content else { return [] }
-        return client.localAddresses
-    }
+    var localAddresses: [URL] { client?.localAddresses ?? [] }
 
     /// Where a split is: a terminal's folder, or a page's address with the title it shows there.
     var location: Location? {

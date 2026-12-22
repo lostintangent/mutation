@@ -433,7 +433,7 @@ struct TabIcon: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if case .terminal(let client) = tab.focused.content, let progress = client.progress {
+        if let progress = tab.focused.client?.progress {
             ProgressRing(progress: progress, tint: tab.shownColor?.color(scheme) ?? .accentColor)
         } else {
             let unseen = tab.hasUnseenOutput

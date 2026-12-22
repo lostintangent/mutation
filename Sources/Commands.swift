@@ -375,7 +375,7 @@ struct MenuState: Equatable {
         let focused = tab?.focused
         let split = isQuickShown ? workspace.quick : focused
         zoom = split?.zoom ?? 0
-        if let split, case .terminal = split.content { hasTerminal = true }
+        hasTerminal = split?.client != nil
         guard let window = workspace.front, let tab, let focused else { return }
         hasWindow = true
         hasOtherWindows = workspace.windows.count > 1

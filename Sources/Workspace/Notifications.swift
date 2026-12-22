@@ -40,7 +40,7 @@ import UserNotifications
 
     /// Hears a terminal's bell, its program's notifications and its commands.
     func listen(to split: Split) {
-        guard case .terminal(let client) = split.content else { return }
+        guard let client = split.client else { return }
         client.onBell = { [weak split] in if let split { self.ring(in: split) } }
         client.onNotification = { [weak split] notification in if let split { self.post(notification, from: split) } }
         client.onCommandStart = { [weak split] in if let split { split.command = (.now, split.title) } }

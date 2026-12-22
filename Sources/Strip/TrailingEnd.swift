@@ -19,7 +19,7 @@ struct TrailingEnd: View {
         // A local address shows in full only beside the row's least gap.
         let shown = showsAddress ? room + StripMotion.spacing - StripMotion.leastGap : room
         ZStack(alignment: .trailing) {
-            if case .page(let page) = split.content, !window.isLocating {
+            if let page = split.page, !window.isLocating {
                 PageControls(page: page, room: room) {
                     (window.isLocating, window.isEditingAddress) = (true, true)
                 }
@@ -377,7 +377,7 @@ private struct LocationField: View {
 
     /// What the field starts with, the address it edits or nothing.
     private var address: String {
-        guard window.isEditingAddress, case .page(let page) = window.selectedTab.focused.content,
+        guard window.isEditingAddress, let page = window.selectedTab.focused.page,
               page.address != Page.blank else { return "" }
         return page.address.absoluteString
     }
@@ -408,7 +408,7 @@ private struct LocationField: View {
     private func cancel() {
         let tab = window.selectedTab
         close()
-        guard case .page(let page) = tab.focused.content, page.address == Page.blank else { return }
+        guard tab.focused.page?.address == Page.blank else { return }
         if tab.orderedSplits.count == 1 {
             Workspace.shared.close(tab, in: window)
         } else {

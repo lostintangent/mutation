@@ -453,7 +453,7 @@ package struct SplitsView: View {
         let isColumn = divider.axis == .horizontal
         return motion.canvases.compactMap { canvas in
             let frame = canvas.frame.value
-            guard !canvas.isClosing, case .terminal = tab.splits[canvas.id]?.content,
+            guard !canvas.isClosing, tab.splits[canvas.id]?.client != nil,
                   abs((isColumn ? frame.maxX : frame.maxY) - (isColumn ? rect.minX : rect.minY)) < 0.5 else { return nil }
             let start = max(isColumn ? rect.minY : rect.minX, isColumn ? frame.minY : frame.minX)
             let end = min(isColumn ? rect.maxY : rect.maxX, isColumn ? frame.maxY : frame.maxX)
@@ -826,7 +826,7 @@ struct DividerHandle: View {
 
         private var reading: String {
             func size(_ split: Split?, _ side: String) -> String? {
-                guard case .terminal(let client) = split?.content, let size = client.size else { return nil }
+                guard let size = split?.client?.size else { return nil }
                 return isColumn ? "\(size.columns) columns \(side)" : "\(size.rows) rows \(side)"
             }
             return [size(sides.before, isColumn ? "left" : "above"), size(sides.after, isColumn ? "right" : "below")]

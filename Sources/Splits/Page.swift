@@ -558,13 +558,6 @@ extension Page {
     }
 }
 
-extension Split {
-    /// The page a web split shows.
-    var page: Page? {
-        if case .page(let page) = content { page } else { nil }
-    }
-}
-
 /// A page with the swipe back and forward and the find bar, and over it the glass canvas until its first page shows,
 /// which then fades out, or while its local server isn't up yet, which tries again until it answers, or after another
 /// failure, with its reason and Try Again.
