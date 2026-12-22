@@ -96,8 +96,7 @@ struct SplitHandle: View {
                     Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
-                let other = flipsKind ? split.kind.other : nil
-                let item = other?.splits.first { $0.axis == action.axis }
+                let item = flipsKind ? split.kind.splits.first { $0.opening != nil && $0.axis == action.axis } : nil
                 let title = item?.title ?? action.title(in: tab)
                 glyph(action, badge: item?.symbol)
                     .frame(width: Self.button, height: Self.height)
@@ -112,7 +111,7 @@ struct SplitHandle: View {
                     .accessibilityLabel(title)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction {
-                        action.perform(on: split, in: tab, controller: controller, opening: other)
+                        action.perform(on: split, in: tab, controller: controller, opening: item?.opening)
                     }
             }
         }

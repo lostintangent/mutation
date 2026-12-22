@@ -98,34 +98,27 @@ extension Split {
 }
 
 extension SplitView {
-    /// What a right-click in the split and VoiceOver offer after its own items, in three groups: the split commands,
-    /// with the other kind's after Split Down, then Maximize Split or Restore Split with Mute Split or Unmute Split,
-    /// which the handle leaves out, then Close Split. A tab of one split has nothing to maximize, so its Maximize Split
-    /// shows disabled, as the menu bar's does, and VoiceOver leaves it out.
+    /// What a right-click in the split and VoiceOver offer after its own items, in three groups: the split's split
+    /// items, then Maximize Split or Restore Split with Mute Split or Unmute Split, which the handle leaves out, then
+    /// Close Split. A tab of one split has nothing to maximize, so its Maximize Split shows disabled, as the menu bar's
+    /// does, and VoiceOver leaves it out.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
+        let splits = split.kind.splits.map { item in
+            MenuItem(item.title, item.symbol) {
+                tab.focus = split.id
+                Workspace.shared.split(controller.model, on: item.axis, opening: item.opening)
+            }
+        }
+        let maximize = MenuItem(Split.Action.maximize.title(in: tab), Split.Action.maximize.symbol(in: tab)) {
+            Split.Action.maximize.perform(on: split, in: tab, controller: controller)
+        }
+        maximize.isEnabled = Split.Action.offered(in: tab).contains(.maximize)
         let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
             split.isMuted.toggle()
         }
-        let other = split.kind.other
-        let others = other.splits.map { item in
-            MenuItem(item.title, item.symbol) {
-                tab.focus = split.id
-                Workspace.shared.split(controller.model, on: item.axis, opening: other)
-            }
-        }
-        let offered = Split.Action.offered(in: tab)
-        return Split.Action.allCases.flatMap { action -> [NSMenuItem] in
-            let item = MenuItem(action.title(in: tab), action.symbol(in: tab)) {
-                action.perform(on: split, in: tab, controller: controller)
-            }
-            item.isEnabled = offered.contains(action)
-            switch action {
-            case .splitRight, .close: return [item]
-            case .splitDown: return [item] + others + [.separator()]
-            case .maximize: return [item, mute, .separator()]
-            }
-        }
+        let close = MenuItem("Close Split", Symbol.close) { controller.close(split) }
+        return splits + [.separator(), maximize, mute, .separator(), close]
     }
 
     /// A split's terminal, drawn and typed as Settings say. It reads the settings itself, since a view holding them

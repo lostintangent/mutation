@@ -228,19 +228,10 @@ struct StripControl: NSViewRepresentable {
             move.isEnabled = model.tabs.count > 1
             menu.addItem(move)
             menu.addItem(.separator())
-            menu.addItem(MenuItem("Split Right", Symbol.splitRight) {
-                model.selection = tab.id
-                workspace.split(model, on: .horizontal)
-            })
-            menu.addItem(MenuItem("Split Down", Symbol.splitDown) {
-                model.selection = tab.id
-                workspace.split(model, on: .vertical)
-            })
-            let other = tab.focused.kind.other
-            for item in other.splits {
+            for item in tab.focused.kind.splits {
                 menu.addItem(MenuItem(item.title, item.symbol) {
                     model.selection = tab.id
-                    workspace.split(model, on: item.axis, opening: other)
+                    workspace.split(model, on: item.axis, opening: item.opening)
                 })
             }
             menu.addItem(.separator())

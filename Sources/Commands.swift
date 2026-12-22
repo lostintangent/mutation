@@ -53,8 +53,8 @@ struct WorkspaceCommands: Commands {
             Button("Split Down", symbol: Symbol.splitDown) { split(.vertical) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
-            ForEach(shown.kind.other.splits, id: \.title) { item in
-                Button(item.title, symbol: item.symbol) { split(item.axis, opening: shown.kind.other) }
+            ForEach(shown.kind.splits.filter { $0.opening != nil }, id: \.title) { item in
+                Button(item.title, symbol: item.symbol) { split(item.axis, opening: item.opening) }
                     .disabled(!shown.hasWindow)
             }
         }

@@ -18,10 +18,12 @@ import Thrush
         var symbol: String { self == .terminal ? Symbol.terminal : Symbol.page }
         var other: Kind { self == .terminal ? .web : .terminal }
 
-        /// The menus' items that split one of the other kind with this one, such as Split Right (Web) and Split Down
-        /// (Web) for a terminal, which come after Split Down.
-        var splits: [(title: String, symbol: String, axis: SplitTree.Axis)] {
-            [("Split Right (\(title))", symbol, .horizontal), ("Split Down (\(title))", symbol, .vertical)]
+        /// The menus' items that split a split of this kind: Split Right and Split Down, which open more of its kind,
+        /// then each again opening the other kind, such as Split Right (Web) beside a terminal.
+        var splits: [(title: String, symbol: String, axis: SplitTree.Axis, opening: Kind?)] {
+            [("Split Right", Symbol.splitRight, .horizontal, nil), ("Split Down", Symbol.splitDown, .vertical, nil),
+             ("Split Right (\(other.title))", other.symbol, .horizontal, other),
+             ("Split Down (\(other.title))", other.symbol, .vertical, other)]
         }
     }
 
