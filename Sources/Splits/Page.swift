@@ -18,17 +18,12 @@ import WebKit
     }
 
     /// The web view, which every page's tab shares sign-ins and storage with.
-    let view: WKWebView
-
-    /// What a right-click on the page offers after WebKit's own items, which its split sets.
-    var menuItems: (@MainActor () -> [NSMenuItem])? {
-        get { (view as? WebView)?.menuItems }
-        set { (view as? WebView)?.menuItems = newValue }
-    }
+    let view: WebView
 
     /// A web view whose menu and VoiceOver's actions end with the split's items, as a terminal's do, and which says when
     /// its page plays sound.
     final class WebView: WKWebView {
+        /// What a right-click on the page offers after WebKit's own items, which its split sets.
         var menuItems: (@MainActor () -> [NSMenuItem])?
         /// The page the view shows, which a script's message names only by its view.
         weak var page: Page?
@@ -79,7 +74,7 @@ import WebKit
     /// Whether the page plays sound someone could hear, or would if it weren't muted.
     private(set) var isPlayingSound = false
     /// Silences the page's sound or lets it out again, as Safari does for a muted tab, while its media plays on.
-    func mute(_ muted: Bool) { (view as? WebView)?.mute(muted) }
+    func mute(_ muted: Bool) { view.mute(muted) }
 
     /// Zooms the page `zoom` of Safari's levels from 100%, as ⌘+ and ⌘− do in Safari.
     func zoom(_ zoom: Double) { view.pageZoom = Self.zoomLevels[Self.level(zoom)] }
@@ -141,35 +136,31 @@ import WebKit
         finder.isIncrementalSearchingEnabled = true
         finder.incrementalSearchingShouldDimContentView = true
         observations = [
-            view.observe(\.title) { [weak self] view, _ in MainActor.assumeIsolated { self?.title = view.title ?? "" } },
-            view.observe(\.isLoading) { [weak self] view, _ in MainActor.assumeIsolated { self?.isLoading = view.isLoading } },
-            view.observe(\.estimatedProgress) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.progress = view.estimatedProgress }
-            },
-            view.observe(\.canGoBack) { [weak self] view, _ in MainActor.assumeIsolated { self?.canGoBack = view.canGoBack } },
-            view.observe(\.canGoForward) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.canGoForward = view.canGoForward }
-            },
-            view.observe(\.isPlayingSound) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.isPlayingSound = view.isPlayingSound }
-            },
+            onChange(of: \.title) { $0.title = $0.view.title ?? "" },
+            onChange(of: \.isLoading) { $0.isLoading = $0.view.isLoading },
+            onChange(of: \.estimatedProgress) { $0.progress = $0.view.estimatedProgress },
+            onChange(of: \.canGoBack) { $0.canGoBack = $0.view.canGoBack },
+            onChange(of: \.canGoForward) { $0.canGoForward = $0.view.canGoForward },
+            onChange(of: \.isPlayingSound) { $0.isPlayingSound = $0.view.isPlayingSound },
             // A page's own scripts move its address without a navigation, as a single-page app's links do.
-            view.observe(\.url) { [weak self] view, _ in
-                MainActor.assumeIsolated {
-                    guard let self, self.problem == nil, let url = view.url else { return }
-                    if !Self.isSameSite(url, self.address) { self.icon = nil }
-                    self.address = url
-                    if !view.isLoading { self.matchUnderPage() }
-                }
+            onChange(of: \.url) { page in
+                guard page.problem == nil, let url = page.view.url else { return }
+                if !Self.isSameSite(url, page.address) { page.icon = nil }
+                page.address = url
+                if !page.view.isLoading { page.matchUnderPage() }
             },
             // The page painted a background of its own, so the row takes it at once rather than show the last page's.
-            view.observe(\.underPageBackgroundColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.repaint() } },
+            onChange(of: \.underPageBackgroundColor) { $0.repaint() },
             // A page can follow the Mac between Dark and Light with a background for each.
-            view.observe(\.effectiveAppearance) { [weak self] _, _ in MainActor.assumeIsolated { self?.repaint() } },
-            view.observe(\.themeColor) { [weak self] view, _ in
-                MainActor.assumeIsolated { if !view.isLoading { self?.matchUnderPage() } }
-            },
+            onChange(of: \.effectiveAppearance) { $0.repaint() },
+            onChange(of: \.themeColor) { if !$0.view.isLoading { $0.matchUnderPage() } },
         ]
+    }
+
+    /// Runs `change` each time the web view changes a property, which it does on the main thread.
+    private func onChange<Value>(of property: KeyPath<WebView, Value>,
+                                 _ change: @escaping @MainActor (Page) -> Void) -> NSKeyValueObservation {
+        view.observe(property) { [weak self] _, _ in MainActor.assumeIsolated { if let self { change(self) } } }
     }
 
     isolated deinit {
@@ -246,13 +237,13 @@ import WebKit
         return error.domain == NSURLErrorDomain && refused.contains(error.code) && Location(address).isLocal
     }
 
-    /// Whether two addresses are on one site, which shares its icon. Two servers on this Mac differ by their ports.
     /// The page's site as the strip names it: its host, and its port when the address has one, since two local
     /// servers differ only by port.
     var site: String {
         (address.host(percentEncoded: false) ?? "") + (address.port.map { ":\($0)" } ?? "")
     }
 
+    /// Whether two addresses are on one site, which shares its icon. Two servers on this Mac differ by their ports.
     static func isSameSite(_ one: URL, _ other: URL) -> Bool {
         one.host() == other.host() && one.port == other.port
     }

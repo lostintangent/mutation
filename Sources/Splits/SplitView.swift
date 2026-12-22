@@ -35,7 +35,7 @@ struct SplitView: View {
                      isFocused: tab.focus == split.id, zoom: split.zoom, menuItems: menuItems)
         case .page(let page):
             PageView(page: page)
-                .onAppear { page.menuItems = menuItems }
+                .onAppear { page.view.menuItems = menuItems }
         }
     }
 }
