@@ -97,7 +97,7 @@ import Thrush
         window.minSize = CGSize(width: 420, height: 200)
         super.init(window: window)
         keyboard.attach(to: window)
-        window.contentView = ContentView(HostingView(rootView: WindowContent(window: model, controller: self)),
+        window.contentView = ContentView(HostingView(rootView: WindowContent(controller: self)),
                                          palette: PaletteHost(palette))
         window.delegate = self
         palette.attach(to: window.contentView)

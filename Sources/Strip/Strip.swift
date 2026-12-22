@@ -8,10 +8,10 @@ import WebKit
 /// ``StripMotion`` says where everything is, and an AppKit view over the row takes the pointer, so a press lands where
 /// tabs are going rather than where they're drawn.
 struct Strip: View {
-    let window: Window
-    let motion: StripMotion
     let controller: WindowController
     @Environment(\.colorScheme) private var scheme
+    private var window: Window { controller.model }
+    private var motion: StripMotion { controller.strip }
 
     var body: some View {
         let row = row
@@ -24,11 +24,11 @@ struct Strip: View {
                 LiftedTab(motion: motion).accessibilityHidden(true)
             }
             .appearance(scheme(in: row) { $0.restingCapsuleFrame.midX })
-            NewTabButton(window: window, motion: motion)
+            NewTabButton(controller: controller)
                 .appearance(scheme(in: row) { StripMotion.newTab(after: $0.restingCapsuleFrame).midX })
-            CornerButton(motion: motion, controller: controller).appearance(scheme(in: row) { $0.cornerFrame.midX })
-            StripControl(window: window, motion: motion)
-            TrailingEnd(window: window, motion: motion, controller: controller)
+            CornerButton(controller: controller).appearance(scheme(in: row) { $0.cornerFrame.midX })
+            StripControl(controller: controller)
+            TrailingEnd(controller: controller)
                 .appearance(scheme(in: row) { $0.trailingFrame.midX })
         }
         // New Tab's list and Settings hang below the row, so they're overlays, which leave the row's height as it is.
@@ -36,10 +36,10 @@ struct Strip: View {
             Group {
                 switch motion.list {
                 case .newTab:
-                    NewTabList(window: window, motion: motion, controller: controller)
+                    NewTabList(controller: controller)
                         .padding(.leading, NewTabList.x(in: motion))
                 case .settings:
-                    SettingsList(motion: motion, controller: controller)
+                    SettingsList(controller: controller)
                         .padding(.leading, SettingsList.x(in: motion))
                 case nil:
                     EmptyView()
@@ -751,10 +751,10 @@ private struct ProgressRing: View {
 /// because any control in the strip has the window rebuild its key view loop on every frame of a resize. The strip's
 /// control takes their clicks, and their actions do what a button's would.
 private struct NewTabButton: View {
-    let window: Window
-    let motion: StripMotion
+    let controller: WindowController
 
     var body: some View {
+        let motion = controller.strip
         let hovered = motion.hoveredButton
         HStack(spacing: 0) {
             Image(systemName: "plus")
@@ -781,7 +781,7 @@ private struct NewTabButton: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("New Tab")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { Workspace.shared.newTab(in: window) }
+        .accessibilityAction { Workspace.shared.newTab(in: controller.model) }
         .accessibilityAction(.showMenu) { motion.list = .newTab }
         .offset(x: motion.newTabX, y: StripMotion.capsuleY)
     }
@@ -792,10 +792,10 @@ private struct NewTabButton: View {
 /// Each half holds a selected tab's fill while what it opens is open. The strip's control takes their clicks, as New
 /// Tab's.
 private struct CornerButton: View {
-    let motion: StripMotion
     let controller: WindowController
 
     var body: some View {
+        let motion = controller.strip
         let hovered = motion.hoveredButton
         let palette = controller.palette
         HStack(spacing: 0) {

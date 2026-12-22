@@ -4,12 +4,12 @@ import SwiftUI
 /// What the selected tab offers at the strip's trailing end, beside the corner's capsule: the location field while
 /// it's open, a page's controls, or a local address a terminal in the tab printed.
 struct TrailingEnd: View {
-    let window: Window
-    let motion: StripMotion
     let controller: WindowController
     /// The local address the strip offers, the first of the tab's that's up and isn't open in the window.
     @State private var offered: URL?
     @Environment(\.controlActiveState) private var windowState
+    private var window: Window { controller.model }
+    private var motion: StripMotion { controller.strip }
 
     var body: some View {
         let split = window.selectedTab.focused
@@ -33,7 +33,7 @@ struct TrailingEnd: View {
             }
             // The field stays while it closes, and goes once it's back in the trailing end and faded.
             if window.isLocating || motion.field.isMoving {
-                LocationField(window: window, motion: motion, controller: controller)
+                LocationField(controller: controller)
                     .id(motion.fieldOpenings)
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
@@ -213,14 +213,14 @@ struct PageControls: View {
 /// place. A command runs in a new terminal in the focused one's folder. Under the field hangs the list of favorites and
 /// recents that match what's typed, which Up and Down move through and the field completes inline.
 private struct LocationField: View {
-    let window: Window
-    let motion: StripMotion
     let controller: WindowController
     /// What's been typed, which the list filters by. A page's address the field starts with isn't typed.
     @State private var typed = ""
     @State private var rows: [Location] = []
     /// The row Up and Down moved to, or the one the field completed to.
     @State private var selection: Int?
+    private var window: Window { controller.model }
+    private var motion: StripMotion { controller.strip }
 
     var body: some View {
         HStack(spacing: 6) {

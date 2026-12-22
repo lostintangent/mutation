@@ -7,7 +7,6 @@ import Thrush
 /// a restored tab's after the window's first frame, the selected tab ahead of the rest. Until the selected tab's
 /// canvas joins, the window keeps showing the tab it showed, so no frame shows a blank canvas.
 struct WindowContent: View {
-    let window: Window
     let controller: WindowController
     /// The tabs whose canvases are in the hierarchy. A window opens with its selected tab's alone.
     @State private var joined: Set<UUID>
@@ -15,11 +14,11 @@ struct WindowContent: View {
     @State private var leaving: UUID?
     /// Joins the waiting tabs, one on each frame of the window's display.
     @State private var clock: FrameClock?
+    private var window: Window { controller.model }
 
-    init(window: Window, controller: WindowController) {
-        self.window = window
+    init(controller: WindowController) {
         self.controller = controller
-        _joined = State(initialValue: [window.selection])
+        _joined = State(initialValue: [controller.model.selection])
     }
 
     var body: some View {
@@ -29,16 +28,16 @@ struct WindowContent: View {
             TabLayout {
                 // The body reads no tab's selection, so a switch reruns only the two canvases it changes.
                 ForEach(window.tabs.filter { joined.contains($0.id) }) { tab in
-                    TabCanvas(window: window, tab: tab, controller: controller, isLeaving: tab.id == leaving)
+                    TabCanvas(tab: tab, controller: controller, isLeaving: tab.id == leaving)
                         .transition(.identity)
                 }
                 // A window whose only tab is in hand shows nothing.
                 if let torn = controller.strip.torn, torn == window.selection { EmptyCanvas(covers: false) }
             }
-            Strip(window: window, motion: controller.strip, controller: controller)
+            Strip(controller: controller)
         }
         .ignoresSafeArea()
-        .background { SelectedTab(window: window, controller: controller, joined: joined, leaving: $leaving) }
+        .background { SelectedTab(controller: controller, joined: joined, leaving: $leaving) }
         // The tabs a window restores start joining once its first frame has drawn.
         .task { afterFirstFrame(in: controller.window) { startJoining() } }
         .onDisappear { clock?.attach(to: nil) }
@@ -78,7 +77,6 @@ struct WindowContent: View {
     /// last laid out at, or the shown tab's as it joins, so resizing the window lays out only the tab that shows, and
     /// it catches up as it shows.
     private struct TabCanvas: View {
-        let window: Window
         let tab: Tab
         let controller: WindowController
         /// Whether the selection left this tab for one that waits to join, which this one stands in for until then.
@@ -87,8 +85,8 @@ struct WindowContent: View {
         var body: some View {
             let isShown = (tab.isSelected || isLeaving) && tab.id != controller.strip.torn
             let held = isShown ? nil
-                : controller.motion(of: tab).size ?? controller.motion(of: window.selectedTab).size
-            SplitsView(window: window, tab: tab, isActive: isShown, controller: controller)
+                : controller.motion(of: tab).size ?? controller.motion(of: controller.model.selectedTab).size
+            SplitsView(tab: tab, isActive: isShown, controller: controller)
                 .frame(width: held?.width, height: held?.height)
                 // A tab draws as one group, so its views keep a container of their own as it hides and shows. Without
                 // one, each change of opacity moves them into or out of a container, and every move lays out the
@@ -107,13 +105,12 @@ struct WindowContent: View {
     /// keyboard, which its focused split takes as its canvas joins. A selection that moves to a tab still waiting to
     /// join leaves the tab it left showing until then.
     private struct SelectedTab: View {
-        let window: Window
         let controller: WindowController
         let joined: Set<UUID>
         @Binding var leaving: UUID?
 
         var body: some View {
-            let tab = window.selectedTab
+            let tab = controller.model.selectedTab
             Color.clear
                 .navigationTitle(tab.shownTitle)
                 .onChange(of: FocusTarget(tab: tab.id, split: tab.focus), initial: true) { old, target in
@@ -121,7 +118,7 @@ struct WindowContent: View {
                         leaving = joined.contains(target.tab) ? nil : joined.contains(old.tab) ? old.tab : leaving
                     }
                     // A tab being renamed keeps the keyboard in its title's field.
-                    if window.renaming != target.tab { controller.keyboard.focus(target.split, after: old.split) }
+                    if controller.model.renaming != target.tab { controller.keyboard.focus(target.split, after: old.split) }
                 }
         }
 

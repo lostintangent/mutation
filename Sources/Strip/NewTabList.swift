@@ -6,10 +6,9 @@ import SwiftUI
 /// the xmark that forgets it. The row under the pointer is the selected row, as in a menu, and the list holds the
 /// keyboard while it's open, so a terminal's cursor goes hollow.
 struct NewTabList: View {
-    let window: Window
-    let motion: StripMotion
     let controller: WindowController
     @State private var selection: Row?
+    private var window: Window { controller.model }
 
     enum Row: Hashable {
         case terminal, page, location(URL), clearRecents

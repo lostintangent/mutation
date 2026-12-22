@@ -6,15 +6,15 @@ import SwiftUI
 /// window from the empty row. A tab's tooltip is its title card. What the selected tab offers at the trailing end takes
 /// its own clicks.
 struct StripControl: NSViewRepresentable {
-    let window: Window
-    let motion: StripMotion
+    let controller: WindowController
 
-    func makeNSView(context: Context) -> Control { Control(window: window, motion: motion) }
+    func makeNSView(context: Context) -> Control { Control(controller) }
     func updateNSView(_ view: Control, context: Context) {}
 
     final class Control: NSView, NSViewToolTipOwner {
-        let model: Window
-        let motion: StripMotion
+        private let controller: WindowController
+        fileprivate var model: Window { controller.model }
+        fileprivate var motion: StripMotion { controller.strip }
         /// What the press under way is on.
         private var press: Press?
         /// The tooltips by where they are: one on each of the strip's buttons, and one where each tab's sound button
@@ -37,9 +37,8 @@ struct StripControl: NSViewRepresentable {
             case row(mouse: CGPoint, origin: CGPoint, isOffered: Bool)
         }
 
-        init(window: Window, motion: StripMotion) {
-            model = window
-            self.motion = motion
+        init(_ controller: WindowController) {
+            self.controller = controller
             super.init(frame: .zero)
             motion.onLayout = { [weak self] in self?.updateToolTips() }
             // AppKit keeps a visible-rect area sized with the view, and keeps each tooltip as an area of its own, so
@@ -93,7 +92,7 @@ struct StripControl: NSViewRepresentable {
                 return
             }
             // A click away from a tab being renamed keeps its title, and gives the keyboard back to the split.
-            if model.renaming != nil { Workspace.shared.controller(of: model)?.keyboard.returnToSplit() }
+            if model.renaming != nil { controller.keyboard.returnToSplit() }
             if let slot = motion.slot(at: point) {
                 // A click on a tab's close button or its sound button doesn't select the tab first.
                 if motion.hover == slot.id, motion.canClose(slot), motion.closeFrame(of: slot).contains(point) {
@@ -150,7 +149,6 @@ struct StripControl: NSViewRepresentable {
 
         /// Moves the pressed tab along the strip, or once it has left, over every window.
         private func dragTab(_ event: NSEvent) {
-            guard let controller = Workspace.shared.controller(of: model) else { return }
             if controller.move == nil {
                 controller.move = motion.drag(to: location(event)).flatMap { Move($0, from: controller) }
             }
@@ -179,14 +177,13 @@ struct StripControl: NSViewRepresentable {
         override func mouseUp(with event: NSEvent) {
             defer { press = nil }
             let point = location(event)
-            let controller = Workspace.shared.controller(of: model)
             switch press {
             case .button(let button):
                 guard motion.button(at: point) == button else { return }
                 switch button {
                 case .newTab, .newTabList: Workspace.shared.newTab(in: model)
-                case .palette: controller?.palette.toggle()
-                case .settings: controller?.toggleSettings(selectingFirst: false)
+                case .palette: controller.palette.toggle()
+                case .settings: controller.toggleSettings(selectingFirst: false)
                 }
             case .close(let id):
                 guard let slot = motion.slot(id), motion.closeFrame(of: slot).contains(point) else { return }
@@ -197,8 +194,8 @@ struct StripControl: NSViewRepresentable {
                       motion.soundFrame(of: slot).contains(point) else { return }
                 Workspace.shared.toggleMute(slot.tab)
             case .tab:
-                if let move = controller?.move {
-                    controller?.move = nil
+                if let move = controller.move {
+                    controller.move = nil
                     move.end()
                 } else if motion.endPress() {
                     Workspace.shared.save()
@@ -224,7 +221,7 @@ struct StripControl: NSViewRepresentable {
 
         private func menu(for tab: Tab) -> NSMenu {
             let workspace = Workspace.shared
-            let model = model
+            let model = model, controller = controller
             let menu = NSMenu()
             menu.addItem(Item("New Tab After", Symbol.newTab) { workspace.newTab(in: model, after: tab) })
             let move = Item("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(tab, from: model) }
@@ -291,7 +288,7 @@ struct StripControl: NSViewRepresentable {
             // Close Tab's symbol stands for both.
             let others = Item("Close Other Tabs") {
                 let title = closing.count == 1 ? WindowController.closing(closing[0].shownTitle) : "Close \(closing.count) tabs?"
-                workspace.controller(of: model)?.close(closing.flatMap(\.orderedSplits), titled: title) {
+                controller.close(closing.flatMap(\.orderedSplits), titled: title) {
                     // The tab may have closed on its own while the sheet asked.
                     if model.tabs.contains(where: { $0 === tab }) { workspace.closeOthers(tab, in: model) }
                 }
@@ -303,9 +300,8 @@ struct StripControl: NSViewRepresentable {
 
         /// Closes a tab, once its window has asked when a program in it is running.
         private func close(_ tab: Tab) {
-            let workspace = Workspace.shared
-            workspace.controller(of: model)?.close(tab.orderedSplits, titled: WindowController.closing(tab.shownTitle)) {
-                workspace.close(tab, in: self.model)
+            controller.close(tab.orderedSplits, titled: WindowController.closing(tab.shownTitle)) { [model] in
+                Workspace.shared.close(tab, in: model)
             }
         }
 

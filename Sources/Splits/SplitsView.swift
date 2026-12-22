@@ -6,7 +6,6 @@ import WebKit
 /// A tab's splits in one flat stack keyed by split, each placed where its motion has it, so any change to the tree
 /// moves splits and none of them leaves the hierarchy as it moves.
 package struct SplitsView: View {
-    let window: Window
     let tab: Tab
     /// Whether the tab shows. A hidden tab's terminals stay attached and draw nothing.
     let isActive: Bool
@@ -66,7 +65,7 @@ package struct SplitsView: View {
                     let isMaximized = tab.isMaximized && canvas.id == tab.focus && !canvas.isClosing
                     Group {
                         if let split = canvas.split {
-                            SplitView(window: window, tab: tab, split: split, isActive: isActive, controller: controller)
+                            SplitView(tab: tab, split: split, isActive: isActive, controller: controller)
                         } else {
                             // The place a moved split leaves lies over the window's material, so it draws only the
                             // theme's background, as an empty terminal does.

@@ -4,7 +4,6 @@ import Thrush
 
 /// A terminal or web page. A terminal closes once its program ends.
 struct SplitView: View {
-    let window: Window
     let tab: Tab
     let split: Split
     let isActive: Bool
@@ -31,8 +30,8 @@ struct SplitView: View {
     @ViewBuilder private var content: some View {
         switch split.content {
         case .terminal(let client):
-            Terminal(client: client, window: window, controller: controller, isActive: isActive,
-                     isFocused: tab.focus == split.id, zoom: split.zoom, menuItems: menuItems)
+            Terminal(client: client, controller: controller, isActive: isActive, isFocused: tab.focus == split.id,
+                     zoom: split.zoom, menuItems: menuItems)
         case .page(let page):
             PageView(page: page)
                 .onAppear { page.view.menuItems = menuItems }
@@ -133,7 +132,6 @@ extension SplitView {
     /// always come from the same split.
     private struct Terminal: View, Equatable {
         let client: TerminalClient
-        let window: Window
         let controller: WindowController
         let isActive: Bool
         let isFocused: Bool
@@ -144,7 +142,7 @@ extension SplitView {
         @State private var looksFocused: Bool?
 
         nonisolated static func == (a: Self, b: Self) -> Bool {
-            a.client === b.client && a.window === b.window && a.controller === b.controller && a.isActive == b.isActive
+            a.client === b.client && a.controller === b.controller && a.isActive == b.isActive
                 && a.isFocused == b.isFocused && a.zoom == b.zoom
         }
 
@@ -156,7 +154,7 @@ extension SplitView {
                 .onChange(of: isFocused, initial: true) { _, focused in
                     withAnimation(looksFocused == nil ? nil : .easeInOut(duration: 0.15)) { looksFocused = focused }
                 }
-                .environment(\.openURL, OpenURLAction { [window] url in
+                .environment(\.openURL, OpenURLAction { [window = controller.model] url in
                     // A Thrush view opens a link on ⌘-click, and ⇧⌘-click sends it to the default browser.
                     let inBrowser = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
                     return Workspace.shared.open(url, from: window, inBrowser: inBrowser) ? .handled : .systemAction

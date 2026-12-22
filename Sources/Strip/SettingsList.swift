@@ -6,7 +6,6 @@ import SwiftUI
 /// choice on every terminal until one is kept. The row under the pointer is the selected row, as in a menu, and the
 /// list holds the keyboard while it's open, so a terminal's cursor goes hollow.
 struct SettingsList: View {
-    let motion: StripMotion
     let controller: WindowController
     @State private var selection: Setting?
     @State private var page: Page?
@@ -51,7 +50,7 @@ struct SettingsList: View {
         .accessibilityLabel("Settings")
         .background(ListKeyboard(list: .settings, controller: controller, command: command, type: type))
         .onAppear {
-            selection = motion.listSelectsFirst ? Setting.allCases.first : nil
+            selection = controller.strip.listSelectsFirst ? Setting.allCases.first : nil
             stillPoint = NSEvent.mouseLocation
         }
         .onDisappear(perform: cancelPage)
