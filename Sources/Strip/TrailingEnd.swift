@@ -76,7 +76,7 @@ extension TrailingEnd {
         while !Task.isCancelled {
             var answering: URL?
             for address in check.addresses where answering == nil {
-                if await Workspace.answers(address) { answering = address }
+                if await Location(address).answers() { answering = address }
             }
             guard !Task.isCancelled else { return }
             if offered != answering { offered = answering }
@@ -388,9 +388,9 @@ private struct LocationField: View {
         if let index = selection, rows.indices.contains(index), rows[index].isNamed(by: text) {
             open(rows[index], inSplit: inSplit)
         } else {
-            switch Workspace.entry(text) {
+            switch Location.Entry(text) {
             case nil: break
-            case .folder(let url), .address(let url): open(Location(url), inSplit: inSplit)
+            case .location(let location): open(location, inSplit: inSplit)
             case .command(let command):
                 let terminal = workspace.terminal(in: window.selectedTab.focused.folder, command: command)
                 workspace.open(terminal, in: window, inSplit: inSplit)

@@ -80,10 +80,10 @@ struct LocationTests {
         try #require(listens)
         let port = UInt16(bigEndian: address.sin_port)
         for host in ["127.0.0.1", "localhost", "app.localhost"] {
-            #expect(await Workspace.answers(URL(string: "http://\(host):\(port)/")!), "\(host) should answer.")
+            #expect(await Location(URL(string: "http://\(host):\(port)/")!).answers(), "\(host) should answer.")
         }
         close(server)
-        #expect(!(await Workspace.answers(URL(string: "http://localhost:\(port)/")!)), "A server that stopped doesn't answer.")
+        #expect(!(await Location(URL(string: "http://localhost:\(port)/")!).answers()), "A server that stopped doesn't answer.")
     }
 
     @Test func aRowTheFieldCompletesInAnotherCaseStillOpensOnReturn() throws {
@@ -117,8 +117,8 @@ struct LocationTests {
 @MainActor struct LocationFieldTests {
     @Test func theFieldReadsAFolderAnAddressOrACommand() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        #expect(Workspace.entry("  ~  ") == .folder(URL(filePath: home, directoryHint: .isDirectory)))
-        #expect(Workspace.entry("") == nil)
+        #expect(Location.Entry("  ~  ") == .location(Location(URL(filePath: home, directoryHint: .isDirectory))))
+        #expect(Location.Entry("") == nil)
         let addresses = [
             "github.com/lostintangent/thrush": "https://github.com/lostintangent/thrush",
             "notes.md": "https://notes.md",
@@ -128,9 +128,9 @@ struct LocationTests {
             "devbox:8080": "https://devbox:8080",
             "http://example": "http://example",
         ]
-        for (entry, url) in addresses { #expect(Workspace.entry(entry) == .address(URL(string: url)!), "\(entry)") }
+        for (entry, url) in addresses { #expect(Location.Entry(entry) == .location(Location(URL(string: url)!)), "\(entry)") }
         for command in ["ls", "npm test", "./run.sh", "~/bin/nope", "/usr/bin/true", "git log -p .", "make -j8"] {
-            #expect(Workspace.entry(command) == .command(command))
+            #expect(Location.Entry(command) == .command(command))
         }
     }
 }

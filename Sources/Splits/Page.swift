@@ -243,7 +243,7 @@ import WebKit
     /// Whether a failure is a local server that isn't up yet, which is worth waiting for.
     static func waits(on error: NSError, at address: URL) -> Bool {
         let refused = [NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut]
-        return error.domain == NSURLErrorDomain && refused.contains(error.code) && Workspace.isLocal(address)
+        return error.domain == NSURLErrorDomain && refused.contains(error.code) && Location(address).isLocal
     }
 
     /// Whether two addresses are on one site, which shares its icon. Two servers on this Mac differ by their ports.

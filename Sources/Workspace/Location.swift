@@ -1,5 +1,5 @@
 import Foundation
-import SwiftUI
+import Network
 
 /// A page's address or a folder, as the location field opens them, with the title the page showed last.
 struct Location: Codable, Hashable {
@@ -25,6 +25,12 @@ struct Location: Codable, Hashable {
     }
 
     var isFolder: Bool { url.isFileURL }
+
+    /// Whether it's a page a server on this Mac serves.
+    var isLocal: Bool {
+        guard let host = url.host(percentEncoded: false)?.lowercased() else { return false }
+        return ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"].contains(host) || host.hasSuffix(".localhost")
+    }
 
     /// What the field shows for it: a page's address without its scheme, or a folder's path from home.
     var text: String {
@@ -113,22 +119,19 @@ struct Location: Codable, Hashable {
     }
 }
 
-extension Workspace {
-    /// What's typed in the ⌘L field.
+extension Location {
+    /// What's typed in the location field: somewhere to go, or a command to run.
     enum Entry: Equatable {
-        case folder(URL)
-        case address(URL)
+        case location(Location)
         case command(String)
-    }
 
-    /// Reads the field's text as a folder that's there, then as an address, and otherwise as a command, so `ls` and
-    /// `npm test` run and `github.com` and `localhost:5173` load.
-    static func entry(_ text: String) -> Entry? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return nil }
-        if let folder = folder(from: trimmed) { return .folder(folder) }
-        if let address = address(from: trimmed) { return .address(address) }
-        return .command(trimmed)
+        /// Reads the field's text as a folder that's there, then as an address, and otherwise as a command, so `ls` and
+        /// `npm test` run and `github.com` and `localhost:5173` load.
+        init?(_ text: String) {
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return nil }
+            self = (folder(from: trimmed) ?? address(from: trimmed)).map { .location(Location($0)) } ?? .command(trimmed)
+        }
     }
 
     /// The page an address names. Without a scheme, its host must be a local server, an IP, carry a port or end in a
@@ -141,7 +144,7 @@ extension Workspace {
         guard let url = URL(string: "http://" + entry), let host = url.host(percentEncoded: false) else { return nil }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         let isIP = labels.count == 4 && labels.allSatisfy { UInt8($0) != nil }
-        if isLocal(url) || isIP { return url }
+        if Location(url).isLocal || isIP { return url }
         let isDomain = labels.count > 1 && labels.allSatisfy { !$0.isEmpty }
             && labels.last!.count > 1 && labels.last!.allSatisfy(\.isLetter)
         guard isDomain || url.port != nil else { return nil }
@@ -155,6 +158,42 @@ extension Workspace {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return nil }
         return URL(filePath: path, directoryHint: .isDirectory)
+    }
+}
+
+extension Location {
+    /// Whether a server on this Mac takes a connection at the address, as it does once it's up. It only connects,
+    /// so a dev server doesn't build a page to answer it. A server on this Mac answers at once, so one that takes a
+    /// second isn't up.
+    func answers() async -> Bool {
+        guard var host = url.host(percentEncoded: false)?.lowercased() else { return false }
+        // A browser reads a name under localhost as this Mac, which the system's resolver doesn't.
+        if host.hasSuffix(".localhost") { host = "localhost" }
+        let number = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
+        guard let port = NWEndpoint.Port(rawValue: UInt16(clamping: number)) else { return false }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tcp)
+        let states = AsyncStream<Bool> { answer in
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready: answer.yield(true)
+                // A refused connection waits for the network to change, which on this Mac it won't.
+                case .waiting, .failed, .cancelled: answer.yield(false)
+                default: return
+                }
+                answer.finish()
+            }
+        }
+        connection.start(queue: .global(qos: .utility))
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(1))
+            connection.cancel()
+        }
+        defer {
+            timeout.cancel()
+            connection.cancel()
+        }
+        for await answered in states { return answered }
+        return false
     }
 }
 
@@ -190,91 +229,4 @@ extension Window {
 private func unique(_ urls: [URL]) -> [URL] {
     var seen = Set<URL>()
     return urls.filter { seen.insert($0).inserted }
-}
-
-/// The glass list under the location field: a row for each location, and the selected one on the palette's quiet fill.
-/// Up and Down move the selection, so the pointer only shows a row's buttons.
-struct LocationList: View {
-    let rows: [Location]
-    let selection: Int?
-    let open: (Location) -> Void
-    let toggle: (Location) -> Void
-    let forget: (Location) -> Void
-    @State private var hovered: URL?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.url) { index, row in
-                LocationRow(location: row, showsButtons: index == selection || hovered == row.url,
-                            toggle: toggle, forget: forget)
-                    .selection(index == selection, cornerRadius: 10)
-                    .contentShape(Rectangle())
-                    .onTapGesture { open(row) }
-                    .onHover { hovered = $0 ? row.url : (hovered == row.url ? nil : hovered) }
-            }
-        }
-        .glassList()
-    }
-}
-
-/// A location in a glass list: its kind's symbol, its text, a page's title, and a star that keeps it as a favorite. The
-/// star shows on favorites, and on a row that shows its buttons, where a recent also shows the xmark that forgets it.
-struct LocationRow: View {
-    let location: Location
-    let showsButtons: Bool
-    let toggle: (Location) -> Void
-    let forget: (Location) -> Void
-
-    var body: some View {
-        let workspace = Workspace.shared
-        let isFavorite = workspace.isFavorite(location.url)
-        HStack(spacing: 8) {
-            Image(systemName: Symbol.of(location))
-                .frame(width: 16)
-                .foregroundStyle(.secondary)
-            Text(location.text)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .layoutPriority(1)
-            Text(location.isFolder ? "New terminal here" : location.title ?? "")
-                .foregroundStyle(.glassSecondary(onFill: showsButtons))
-                .lineLimit(1)
-            Spacer(minLength: 4)
-            if showsButtons, !isFavorite, workspace.recents.contains(where: { $0.url == location.url }) {
-                ForgetButton { forget(location) }
-            }
-            Button { toggle(location) } label: {
-                Image(systemName: isFavorite ? "star.fill" : "star")
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .opacity(isFavorite || showsButtons ? 1 : 0)
-            .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 30)
-    }
-}
-
-/// The xmark that forgets a recent, on a faint circle under the pointer.
-private struct ForgetButton: View {
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 20, height: 20)
-                .background { if isHovered { Circle().fill(.primary.opacity(0.12)) } }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .onHover { isHovered = $0 }
-        .accessibilityLabel("Remove from Recents")
-    }
 }
