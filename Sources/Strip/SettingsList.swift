@@ -213,25 +213,16 @@ struct SettingsList: View {
     private func choice(_ row: Palette.Row, in page: Page) -> some View {
         let isChosen = row.id == page.list.chosen
         return HStack(spacing: 8) {
-            if case .theme(let theme) = row.icon {
-                Image(nsImage: theme.swatch)
+            if case .image(let image) = row.icon {
+                Image(nsImage: image)
                     .frame(width: 16, height: 16)
             }
             Text(row.title)
-                .font(row.family == nil ? .system(size: 13, weight: .medium) : row.face(size: 13))
+                .font(row.face(weight: .medium))
                 .lineLimit(1)
                 .layoutPriority(1)
             Spacer(minLength: 4)
-            if case .theme(let theme) = row.icon {
-                Hues(theme: theme)
-            } else if row.family != nil {
-                Text(Palette.Row.sample)
-                    .font(row.face(size: 13))
-                    .lineLimit(1)
-                    .foregroundStyle(.glassSecondary(onFill: page.selection == row.id))
-            } else if let shape = row.cursorShape {
-                CursorSample(shape: shape)
-            }
+            RowDetail(row: row, isSelected: page.selection == row.id)
             Checkmark(isShown: isChosen)
         }
         .glassRow(isSelected: page.selection == row.id)

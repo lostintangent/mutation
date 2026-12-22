@@ -164,7 +164,7 @@ enum Setting: String, CaseIterable {
         let original = TerminalSettings().fontFamily
         let families = [""] + TerminalSettings.monospacedFamilies()
         let rows = families.map { family in
-            Palette.Row(id: family, title: title(ofFamily: family), family: family) { _ in
+            Palette.Row(id: family, title: title(ofFamily: family), detail: .sample(family: family)) { _ in
                 TerminalSettings().fontFamily = family
             }
         }
@@ -177,12 +177,12 @@ enum Setting: String, CaseIterable {
     @MainActor private static var cursorShapes: Palette.List {
         let original = TerminalSettings().cursorShape
         let rows = TerminalSettings.cursorShapes.map { choice in
-            Palette.Row(id: choice.shape.rawValue, title: choice.title, cursorShape: choice.shape) { _ in
+            Palette.Row(id: choice.shape.rawValue, title: choice.title, detail: .cursor(choice.shape)) { _ in
                 TerminalSettings().cursorShape = choice.shape
             }
         }
         return list(Setting.cursor.title, rows, chosen: original.rawValue,
-                    preview: { TerminalSettings().cursorShape = $0.cursorShape ?? original },
+                    preview: { TerminalSettings().cursorShape = .init(rawValue: $0.id) ?? original },
                     cancel: { TerminalSettings().cursorShape = original })
     }
 

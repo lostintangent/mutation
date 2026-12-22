@@ -169,7 +169,7 @@ private struct RowView: View {
                 content
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(row.title)
-                    .accessibilityValue(row.isOn ? "On" : row.detail ?? "")
+                    .accessibilityValue(row.spokenDetail ?? "")
             }
         }
         .padding(.horizontal, 10)
@@ -187,38 +187,18 @@ private struct RowView: View {
                     .frame(width: 16, height: 16)
                     .foregroundStyle(.secondary)
             }
-            Text(row.shownTitle(in: face))
+            Text(row.shownTitle(in: row.face()))
                 .lineLimit(1)
                 .foregroundStyle(.primary)
                 .layoutPriority(1)
             Spacer(minLength: 12)
-            if case .theme(let theme) = row.icon {
-                Hues(theme: theme)
-            } else if row.family != nil {
-                Text(Palette.Row.sample)
-                    .font(face)
-                    .lineLimit(1)
-                    .foregroundStyle(.glassSecondary(onFill: isSelected))
-            } else if let shape = row.cursorShape {
-                CursorSample(shape: shape)
-            } else if row.isOn {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-            } else if let detail = row.detail {
-                Text(detail)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .foregroundStyle(.glassSecondary(onFill: isSelected))
-            }
+            RowDetail(row: row, isSelected: isSelected)
             if let chosen {
                 Checkmark(isShown: chosen)
             }
         }
         .font(.system(size: 13))
     }
-
-    private var face: Font { row.face(size: 13) }
 
     @ViewBuilder private var icon: some View {
         switch row.icon {
@@ -228,24 +208,51 @@ private struct RowView: View {
             Image(nsImage: image).renderingMode(image.isTemplate ? .template : .original)
         case .tab(let tab):
             TabIcon(tab: tab)
-        case .theme(let theme):
-            Image(nsImage: theme.swatch)
         case nil:
             Color.clear
         }
     }
 }
 
-extension Palette.Row {
-    /// What a font's row shows after its name, so two families can be told apart before either is tried.
-    static let sample = "0O 1lI {} ->"
+/// What a row shows at its end, in the palette and on a setting's page.
+struct RowDetail: View {
+    let row: Palette.Row
+    let isSelected: Bool
 
-    /// The face the row's title draws in: its family's, or the system's for any other row.
-    func face(size: CGFloat) -> Font {
-        guard let family else { return .system(size: size) }
-        let font = family.isEmpty
-            ? nil : NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: size)
-        return Font(font ?? .monospacedSystemFont(ofSize: size, weight: .regular))
+    var body: some View {
+        switch row.detail {
+        case .text(let text):
+            Text(text)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .foregroundStyle(.glassSecondary(onFill: isSelected))
+        case .on:
+            Image(systemName: "checkmark")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+        case .hues(let theme):
+            Hues(theme: theme)
+        case .sample:
+            // Enough of a font to tell two families apart before either is tried.
+            Text("0O 1lI {} ->")
+                .font(row.face())
+                .lineLimit(1)
+                .foregroundStyle(.glassSecondary(onFill: isSelected))
+        case .cursor(let shape):
+            CursorSample(shape: shape)
+        // A setting's row draws its own value.
+        case .setting, nil:
+            EmptyView()
+        }
+    }
+}
+
+extension Palette.Row {
+    /// The face the row's title draws in: its family's, or the system's at `weight` for any other row.
+    func face(weight: Font.Weight = .regular) -> Font {
+        guard case .sample(let family) = detail else { return .system(size: 13, weight: weight) }
+        let font = family.isEmpty ? nil : NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 13)
+        return Font(font ?? .monospacedSystemFont(ofSize: 13, weight: .regular))
     }
 
     /// The title, with the letters what's typed matched in bold, so a row shows why it's there.

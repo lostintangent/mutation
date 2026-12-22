@@ -48,7 +48,8 @@ import Observation
     /// and closing the list any other way puts back the one you had.
     var list: Palette.List {
         let rows = Self.themes.map { theme in
-            Palette.Row(id: theme.name, icon: .theme(theme), title: theme.name) { [self] _ in chosen = theme }
+            Palette.Row(id: theme.name, icon: .image(theme.swatch), title: theme.name,
+                        detail: .hues(theme)) { [self] _ in chosen = theme }
         }
         return Palette.List(placeholder: Setting.theme.title,
                             sections: { Palette.rank([.init(title: nil, rows: rows)], for: $0) },

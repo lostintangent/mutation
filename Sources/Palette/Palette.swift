@@ -30,27 +30,44 @@ import Thrush
             case image(NSImage)
             /// A tab's icon, as the strip shows it.
             case tab(Tab)
-            /// A theme's swatch, with its hues trailing the row in place of a detail.
-            case theme(Theme)
+        }
+
+        /// What a row shows at its end.
+        enum Detail {
+            /// Text in the glass's secondary color, such as a command's shortcut or a folder's path.
+            case text(String)
+            /// The menu's checkmark, for a toggle that's on.
+            case on
+            /// A setting's value. Its row acts with the palette open.
+            case setting(Setting)
+            /// A theme's hues.
+            case hues(Theme)
+            /// A sample of a font family, or of SF Mono when it's empty, in the face the row's title draws in too.
+            case sample(family: String)
+            /// A cursor's shape.
+            case cursor(Terminal.CursorShape)
         }
 
         let id: String
         var icon: Icon?
         let title: String
-        /// What trails the title in the secondary label color, such as a command's shortcut or a folder's path.
-        var detail: String?
-        /// Whether the row is a toggle that's on, which shows the menu's checkmark in place of its detail.
-        var isOn = false
-        /// The setting the row is, which draws its value, and acts with the palette open.
-        var setting: Setting?
-        /// The font family the row is, which draws in its own face with a sample, or empty for SF Mono.
-        var family: String?
-        /// The cursor's shape the row is, which it draws at its end.
-        var cursorShape: Terminal.CursorShape?
+        var detail: Detail?
         /// Runs the row, as ⌥Return or an ⌥-click does when `option` is true.
         let perform: @MainActor (_ option: Bool) -> Void
         /// The letters of the title that what's typed matched, by their offsets, which draw bold.
         var matched: [Int] = []
+
+        var setting: Setting? { if case .setting(let setting) = detail { setting } else { nil } }
+
+        /// The row's detail as VoiceOver reads it.
+        @MainActor var spokenDetail: String? {
+            switch detail {
+            case .text(let text): text
+            case .on: "On"
+            case .setting(let setting): setting.value(in: TerminalSettings())
+            case .hues, .sample, .cursor, nil: nil
+            }
+        }
     }
 
     /// Rows under a header, or under none in a list of one kind, as the gallery is.
@@ -290,9 +307,8 @@ import Thrush
     /// The keyboard stays in the field, so VoiceOver says the row the selection lands on, and a switch's new value.
     private func announce(_ row: Row) {
         guard NSWorkspace.shared.isVoiceOverEnabled, let field else { return }
-        let value = row.setting?.value(in: TerminalSettings()) ?? (row.isOn ? "On" : row.detail)
         NSAccessibility.post(element: field, notification: .announcementRequested, userInfo: [
-            .announcement: [row.title, value].compactMap { $0 }.joined(separator: ", "),
+            .announcement: [row.title, row.spokenDetail].compactMap { $0 }.joined(separator: ", "),
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }
@@ -388,7 +404,7 @@ extension Palette {
                 let (owner, tab) = entry
                 // A tab in another window names it as the Window menu does, by its title.
                 return Row(id: "tab \(tab.id)", icon: .tab(tab), title: tab.shownTitle,
-                           detail: several && owner !== window ? owner.selectedTab.shownTitle : nil) { _ in
+                           detail: several && owner !== window ? .text(owner.selectedTab.shownTitle) : nil) { _ in
                     owner.selection = tab.id
                     if owner !== window { workspace.show(owner) }
                 }
@@ -407,13 +423,13 @@ extension Palette {
             .filter { $0.isFolder && seen.insert($0.url).inserted }
             .map { location in
                 Row(id: "folder \(location.url.path(percentEncoded: false))", icon: .symbol(Symbol.folder),
-                    title: location.url.lastPathComponent, detail: location.text) { option in
+                    title: location.url.lastPathComponent, detail: .text(location.text)) { option in
                     workspace.open(location, in: window, inSplit: option)
                 }
             }
         let settings = Setting.allCases.map { setting in
             Row(id: "setting \(setting.title)", icon: .symbol(setting.symbol), title: setting.title,
-                setting: setting) { _ in
+                detail: .setting(setting)) { _ in
                 let controller = workspace.controller(of: window)
                 setting.act(in: controller?.window) { controller?.palette.show($0) }
             }
@@ -451,8 +467,8 @@ extension Palette {
         let title = item.title
         // A command's symbol draws at the medium weight of the rows' other symbols, which reads beside its title.
         let icon = item.image.map { $0.withSymbolConfiguration(.init(pointSize: 13, weight: .medium)) ?? $0 }
-        return Row(id: "command \(title)", icon: icon.map { .image($0) }, title: title, detail: shortcut(of: item),
-                   isOn: item.state == .on) { _ in run(title) }
+        return Row(id: "command \(title)", icon: icon.map { .image($0) }, title: title,
+                   detail: item.state == .on ? .on : shortcut(of: item).map { .text($0) }) { _ in run(title) }
     }
 
     /// Whether an item shows a tab by its number, as ⌘1 through ⌘9 do.
