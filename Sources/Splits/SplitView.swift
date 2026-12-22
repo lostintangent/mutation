@@ -103,18 +103,19 @@ extension SplitView {
     /// shows disabled, as the menu bar's does, and VoiceOver leaves it out.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
-        let mute = StripControl.Item(split.isMuted ? "Unmute Split" : "Mute Split",
-                                     split.isMuted ? Symbol.unmute : Symbol.mute) { Workspace.shared.toggleMute(split) }
+        let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
+            Workspace.shared.toggleMute(split)
+        }
         let other = split.kind.other
         let others = other.splits.map { item in
-            StripControl.Item(item.title, item.symbol) {
+            MenuItem(item.title, item.symbol) {
                 tab.focus = split.id
                 Workspace.shared.split(controller.model, on: item.axis, opening: other)
             }
         }
         let offered = Split.Action.offered(in: tab)
         return Split.Action.allCases.flatMap { action -> [NSMenuItem] in
-            let item = StripControl.Item(action.title(in: tab), action.symbol(in: tab)) {
+            let item = MenuItem(action.title(in: tab), action.symbol(in: tab)) {
                 action.perform(on: split, in: tab, controller: controller)
             }
             item.isEnabled = offered.contains(action)

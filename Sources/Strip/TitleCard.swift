@@ -47,7 +47,9 @@ import SwiftUI
     /// Reduce Motion cross-fades there.
     func update(atOnce: Bool = false) {
         let view = views[current]
-        guard let id = strip.card.tab, !strip.hoversSound, let slot = strip.slot(id), let overlay = view.superview else { return hide(atOnce: atOnce) }
+        guard let id = strip.card.tab, !strip.hoversSound, let slot = strip.slot(id), let overlay = view.superview else {
+            return hide(atOnce: atOnce)
+        }
         let reduces = Motion.reducesMotion
         let (title, place) = follow(slot.tab)
         // A tab the capsule's end cuts off hangs its card from the part that shows.

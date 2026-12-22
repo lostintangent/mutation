@@ -387,7 +387,7 @@ package struct SplitsView: View {
               let view = controller.window?.contentView else { return }
         let menu = NSMenu()
         for kind in [split.kind, split.kind.other] {
-            menu.addItem(StripControl.Item(kind.title, kind.symbol) {
+            menu.addItem(MenuItem(kind.title, kind.symbol) {
                 action.perform(on: split, in: tab, controller: controller, opening: kind)
             })
         }
