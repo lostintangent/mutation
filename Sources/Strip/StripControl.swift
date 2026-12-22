@@ -80,7 +80,7 @@ struct StripControl: NSViewRepresentable {
             press = nil
             let point = location(event)
             motion.pointerMoved(to: point)
-            motion.dismissCard()
+            motion.card.dismiss()
             if let button = motion.button(at: point) {
                 // The chevron opens New Tab's list as it's pressed, as a menu's button does, and so does a
                 // Control-click on New Tab, as a secondary click does.

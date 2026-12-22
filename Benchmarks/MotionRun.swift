@@ -269,17 +269,17 @@ import os
                 // A loaded Mac fires the rest's timer late, so the run waits a little past it.
                 await self.play("Title card", for: 1.1) {
                     self.strip.pointerMoved(to: tabs[0])
-                    await self.rest(StripMotion.cardRest + 0.4)
-                    return self.strip.card == window.tabs[1].id
+                    await self.rest(TitleCard.Timing.rest + 0.4)
+                    return self.strip.card.tab == window.tabs[1].id
                 }
                 await self.play("Title card glides") {
                     self.strip.pointerMoved(to: tabs[1])
-                    return self.strip.card == window.tabs[2].id
+                    return self.strip.card.tab == window.tabs[2].id
                 }
                 await self.play("Title card goes", for: 1) {
                     self.strip.pointerMoved(to: nil)
-                    await self.rest(StripMotion.cardGrace + 0.4)
-                    return self.strip.card == nil
+                    await self.rest(TitleCard.Timing.grace + 0.4)
+                    return self.strip.card.tab == nil
                 }
             }
             await round {

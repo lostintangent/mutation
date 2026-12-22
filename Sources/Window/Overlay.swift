@@ -89,7 +89,7 @@ import Thrush
     /// Shows the title card as it comes, moves or goes. A card that comes before the window has been quiet long enough
     /// to make the overlay ahead makes it now.
     func showTitleCard(atOnce: Bool) {
-        if titleCard == nil, controller.strip.card != nil { prepare() }
+        if titleCard == nil, controller.strip.card.tab != nil { prepare() }
         followWindow(exactly: true)
         titleCard?.update(atOnce: atOnce)
     }

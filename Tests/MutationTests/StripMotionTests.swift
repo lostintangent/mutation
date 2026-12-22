@@ -432,8 +432,8 @@ import Thrush
         #expect(window.tabs.map(\.id) == [tabs[0].id, tab.id, tabs[1].id] && window.selection == tab.id)
         #expect(strip.gap == nil && strip.frame(of: landed) == gap && landed.width.value == gap.width)
 
-        RunLoop.main.run(until: .now + StripMotion.cardRest + 0.2)
-        #expect(strip.hover == tab.id && strip.card == nil)
+        RunLoop.main.run(until: .now + TitleCard.Timing.rest + 0.2)
+        #expect(strip.hover == tab.id && strip.card.tab == nil)
     }
 
     private static func tab() -> Tab {

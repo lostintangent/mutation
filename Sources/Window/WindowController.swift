@@ -108,7 +108,7 @@ import Thrush
             place(window)
         }
         window.setFrameAutosaveName(name)
-        strip.onCard = { [weak self] atOnce in self?.overlay.showTitleCard(atOnce: atOnce) }
+        strip.card.onChange = { [weak self] atOnce in self?.overlay.showTitleCard(atOnce: atOnce) }
         let input: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
         monitor = NSEvent.addLocalMonitorForEvents(matching: input) { [weak self] event in
             let handled = MainActor.assumeIsolated {
@@ -120,7 +120,7 @@ import Thrush
                     return true
                 }
                 // A press, a keystroke or a scroll anywhere takes the title card away at once.
-                self?.strip.dismissCard()
+                self?.strip.card.dismiss()
                 guard let self, event.window === self.window else { return false }
                 // A keystroke or a scroll hides a split's handle with the pointer, and a press anywhere but on it hides
                 // it for the selection, divider or click it starts.
@@ -182,7 +182,7 @@ import Thrush
     package func windowDidResignKey(_ notification: Notification) {
         palette.cancel()
         closeList()
-        strip.dismissCard()
+        strip.card.dismiss()
         strip.stopKeepingWidths()
     }
 
@@ -193,7 +193,7 @@ import Thrush
         palette.cancel()
         palette.attach(to: nil)
         closeList(refocus: false)
-        strip.onCard = nil
+        strip.card.onChange = nil
         overlay.close()
         Workspace.shared.windowWillClose(model)
         // ⇧⌘T makes a new window under the same name, which only one window can hold at a time.

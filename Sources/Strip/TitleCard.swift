@@ -2,14 +2,14 @@ import AppKit
 import SwiftUI
 
 /// The card of glass that hangs under a tab once the pointer has rested on it, with the tab's whole title over its
-/// terminal's folder or its page's address. ``StripMotion`` says which tab's card shows, and this shows it on the
+/// terminal's folder or its page's address. ``Timing`` says which tab's card shows, and this shows it on the
 /// window's overlay, so the card fading in, gliding between tabs and fading out never lays out the window's own views.
 /// It's the tab's tooltip, so accessibility finds it as a help tag, as it would the system's, and VoiceOver reads the
 /// tab.
 ///
 /// It's AppKit because the same card drawn in SwiftUI, on the same overlay, cost the main thread 4 to 7 times the
 /// processor time to show, glide and hide, measured in Release on macOS 27.2.
-@MainActor final class TitleCard {
+@MainActor package final class TitleCard {
     /// How far below the tabs' capsule the card hangs, how far its text sits inside it, how wide it grows, how far
     /// inside the window it stays, and its corners.
     static let gap: CGFloat = 6, inset: CGFloat = 12, widest: CGFloat = 320, margin: CGFloat = 8, radius: CGFloat = 12
@@ -47,7 +47,7 @@ import SwiftUI
     /// Reduce Motion cross-fades there.
     func update(atOnce: Bool = false) {
         let view = views[current]
-        guard let id = strip.card, !strip.hoversSound, let slot = strip.slot(id), let overlay = view.superview else { return hide(atOnce: atOnce) }
+        guard let id = strip.card.tab, !strip.hoversSound, let slot = strip.slot(id), let overlay = view.superview else { return hide(atOnce: atOnce) }
         let reduces = Motion.reducesMotion
         let (title, place) = follow(slot.tab)
         // A tab the capsule's end cuts off hangs its card from the part that shows.
@@ -289,6 +289,91 @@ import SwiftUI
             shadow.shadowBlurRadius = 12
             shadow.shadowOffset = NSSize(width: 0, height: -5)
             self.shadow = shadow
+        }
+    }
+}
+
+extension TitleCard {
+    /// Which tab's card shows as the pointer moves over the strip. A rest on a tab brings its card, and while one shows
+    /// the pointer on another tab sends it there at once. It goes once the pointer has been off the tabs' row a moment,
+    /// or at once with a press, a keystroke, a scroll or the window losing focus.
+    @MainActor package final class Timing {
+        /// How long the pointer rests on a tab before its card shows, and how long the card waits once the pointer
+        /// leaves the tabs' row, so a slip past the edge doesn't lose it.
+        package static let rest = 0.5, grace = 0.3
+
+        /// The tab whose card shows.
+        package private(set) var tab: UUID?
+        /// Called whenever the card comes, goes, moves to another tab or follows its own, and whether it goes at once.
+        var onChange: ((_ atOnce: Bool) -> Void)?
+        /// The tab under the pointer.
+        private var pointed: UUID?
+        /// The tab the card was dismissed from, which brings it back only once the pointer has left it.
+        private var dismissed: UUID?
+        /// Brings the card once the pointer has rested on a tab, or takes it away once it has stayed off the row.
+        private var timer: Timer?
+
+        /// Follows the pointer to a tab, to a gap or the hairline on the tabs' row, which keep the card, or off the row.
+        func point(at pointed: UUID?, onRow: Bool, moved: Bool, isPressed: Bool) {
+            self.pointed = pointed
+            if !isPressed, pointed != dismissed { dismissed = nil }
+            let next = pointed == dismissed ? nil : pointed
+            if tab != nil {
+                if onRow {
+                    stop()
+                    if let next { show(next) }
+                } else if timer == nil {
+                    start(Self.grace)
+                }
+            } else if next != nil {
+                if moved || timer == nil { start(Self.rest) }
+            } else {
+                stop()
+            }
+        }
+
+        /// Has the card follow its tab, which moved.
+        func follow() {
+            if tab != nil { onChange?(false) }
+        }
+
+        /// Takes the card away as its tab closes.
+        func leave() { show(nil) }
+
+        /// Takes the card away at once, and keeps it off the tab under the pointer until the pointer has left it.
+        package func dismiss() {
+            guard tab != nil || timer != nil else { return }
+            stop()
+            dismissed = pointed
+            show(nil, atOnce: true)
+        }
+
+        /// Keeps the card off a tab that lands under the pointer until the pointer has left it.
+        func keepAway(from tab: UUID) { dismissed = tab }
+
+        private func show(_ next: UUID?, atOnce: Bool = false) {
+            guard next != tab else { return }
+            tab = next
+            onChange?(atOnce)
+        }
+
+        private func start(_ seconds: Double) {
+            stop()
+            let timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.timer = nil
+                    // The rest brings the card of the tab under the pointer, and the wait off the row takes it away.
+                    self.show(self.tab == nil && self.pointed != self.dismissed ? self.pointed : nil)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        }
+
+        private func stop() {
+            timer?.invalidate()
+            timer = nil
         }
     }
 }
