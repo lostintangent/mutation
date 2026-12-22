@@ -6,33 +6,31 @@ import Thrush
 /// and a dark follows the system, and one with a dark alone gives its windows a dark appearance while it's in use.
 struct Theme: Identifiable, Equatable, Sendable {
     let name: String
-    /// The theme as its authors made it, for a dark appearance and, where it has one, a light one.
-    let dark: TerminalTheme
-    let light: TerminalTheme?
-    /// The same as they draw over the window's glass, which glass's rule gives them as the theme loads.
-    private let darkOnGlass: TerminalTheme
-    private let lightOnGlass: TerminalTheme?
-    /// The opaque backing the strip's glass becomes with Reduce Transparency or Increase Contrast.
-    private let darkBacking: Terminal.RGB
-    private let lightBacking: Terminal.RGB?
+    /// How it looks in a dark appearance and, where it has one, a light one.
+    let dark: Look, light: Look?
 
-    /// A theme with its backing, or with none given, its background lifted 7% toward its text, about where a theme's
-    /// own surfaces sit.
-    init(_ name: String, dark: TerminalTheme, light: TerminalTheme? = nil,
-         backing: (dark: Terminal.RGB, light: Terminal.RGB)? = nil) {
-        func lifted(_ theme: TerminalTheme) -> Terminal.RGB {
+    /// The theme in one appearance.
+    struct Look: Sendable {
+        let original, onGlass: TerminalTheme
+        let backing: Terminal.RGB
+
+        /// A look with its backing, or with none given, its background lifted 7% toward its text, about where a theme's
+        /// own surfaces sit.
+        init(_ theme: TerminalTheme, backing: Terminal.RGB?) {
             let (from, to) = (theme.palette.background, theme.palette.foreground)
             func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) + 0.07 * (Double(b) - Double(a))).rounded()) }
-            return Terminal.RGB(red: mix(from.red, to.red), green: mix(from.green, to.green),
-                                blue: mix(from.blue, to.blue))
+            original = theme
+            onGlass = theme.deepenedForGlass()
+            self.backing = backing ?? Terminal.RGB(red: mix(from.red, to.red), green: mix(from.green, to.green),
+                                                   blue: mix(from.blue, to.blue))
         }
+    }
+
+    init(_ name: String, dark: TerminalTheme, light: TerminalTheme? = nil,
+         backing: (dark: Terminal.RGB, light: Terminal.RGB)? = nil) {
         self.name = name
-        self.dark = dark
-        self.light = light
-        darkOnGlass = dark.deepenedForGlass()
-        lightOnGlass = light?.deepenedForGlass()
-        darkBacking = backing?.dark ?? lifted(dark)
-        lightBacking = backing?.light ?? light.map(lifted)
+        self.dark = Look(dark, backing: backing?.dark)
+        self.light = light.map { Look($0, backing: backing?.light) }
     }
 
     var id: String { name }
@@ -43,23 +41,24 @@ struct Theme: Identifiable, Equatable, Sendable {
     /// system.
     var appearance: NSAppearance? { light == nil ? NSAppearance(named: .darkAqua) : nil }
 
-    /// The theme as its authors made it, in an appearance, or in its own where it has only one.
-    func original(_ scheme: ColorScheme) -> TerminalTheme { scheme == .light ? light ?? dark : dark }
+    /// The look in an appearance, or the only one it has.
+    private func look(_ scheme: ColorScheme) -> Look { scheme == .light ? light ?? dark : dark }
 
-    /// The theme as it draws over the window's glass, in an appearance, or in its own where it has only one.
-    func onGlass(_ scheme: ColorScheme) -> TerminalTheme {
-        scheme == .light ? lightOnGlass ?? darkOnGlass : darkOnGlass
-    }
+    /// The theme as its authors made it.
+    func original(_ scheme: ColorScheme) -> TerminalTheme { look(scheme).original }
+
+    /// The theme as it draws over the window's glass, which glass's rule gives it as it loads.
+    func onGlass(_ scheme: ColorScheme) -> TerminalTheme { look(scheme).onGlass }
 
     /// The opaque backing the strip's glass becomes with Reduce Transparency or Increase Contrast.
-    func backing(_ scheme: ColorScheme) -> Terminal.RGB { scheme == .light ? lightBacking ?? darkBacking : darkBacking }
+    func backing(_ scheme: ColorScheme) -> Terminal.RGB { look(scheme).backing }
 
     /// A 16 pt square of the theme's background, cut corner to corner with its light above its dark, as the palette's
     /// rows and Settings show it.
     var swatch: NSImage {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { [dark, light] bounds in
             let square = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
-            NSColor(dark.palette.background).setFill()
+            NSColor(dark.original.palette.background).setFill()
             square.fill()
             if let light {
                 NSGraphicsContext.saveGraphicsState()
@@ -69,7 +68,7 @@ struct Theme: Identifiable, Equatable, Sendable {
                 above.line(to: NSPoint(x: bounds.maxX, y: 0))
                 above.line(to: NSPoint(x: 0, y: bounds.maxY))
                 above.close()
-                NSColor(light.palette.background).setFill()
+                NSColor(light.original.palette.background).setFill()
                 above.fill()
                 NSGraphicsContext.restoreGraphicsState()
             }
