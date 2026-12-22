@@ -62,7 +62,7 @@ import Thrush
         self.panel = panel
         window.addChildWindow(panel, ordered: .above)
         titleCard = TitleCard(strip: controller.strip, in: content)
-        for _ in 0..<4 { content.addSubview(makeBadge()) }
+        for _ in 0..<4 { makeBadge(in: content) }
     }
 
     /// Takes the overlay off the window as it closes.
@@ -96,10 +96,11 @@ import Thrush
 
     // MARK: Size badges
 
-    private func makeBadge() -> SizeBadge {
+    @discardableResult private func makeBadge(in content: NSView) -> SizeBadge {
         let badge = SizeBadge()
         badges.append(badge)
         badge.warm()
+        content.addSubview(badge)
         return badge
     }
 
@@ -147,11 +148,8 @@ import Thrush
         prepare()
         followWindow(exactly: false)
         guard let content = panel?.contentView, let center = center(of: id) else { return }
-        let badge = badges.first { $0.split == id && $0.isHidden } ?? badges.first { $0.isHidden } ?? {
-            let badge = makeBadge()
-            content.addSubview(badge)
-            return badge
-        }()
+        let badge = badges.first { $0.split == id && $0.isHidden } ?? badges.first { $0.isHidden }
+            ?? makeBadge(in: content)
         badge.split = id
         hasStarted = true
         badge.show(size, at: center)
