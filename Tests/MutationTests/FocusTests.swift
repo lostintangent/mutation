@@ -185,11 +185,9 @@ import Thrush
         func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: content.frame.height / 3), in: content) }
         let old = try #require(await settles { shown() != nil && nsWindow.firstResponder === shown() } ? shown() : nil)
 
-        // The new tab's canvas joins a frame after the tab opens, so the frame that opens it still shows the old tab,
-        // and a key typed then waits for the new terminal.
+        // A key typed ahead, in the turn the tab opens, comes before the window's update, and the new tab's canvas joins
+        // a frame after that. So the key waits for the new terminal.
         window.insert(Tab(terminal(b)), at: window.tabs.count)
-        content.layoutSubtreeIfNeeded()
-        #expect(shown() === old)
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                                                 timestamp: ProcessInfo.processInfo.systemUptime,
                                                 windowNumber: nsWindow.windowNumber, context: nil, characters: "q",

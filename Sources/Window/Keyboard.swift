@@ -112,6 +112,9 @@ import SwiftUI
     /// the menus. Each key typed on the way sends the keyboard after the split again.
     func holds(_ key: NSEvent) -> Bool {
         guard !key.modifierFlags.contains(.command) else { return false }
+        // The window's update sends the keyboard after a tab or split just focused, so a key typed ahead of it, as one
+        // queued behind ⌘T on a busy Mac is, lets it land first.
+        controller.window?.layoutIfNeeded()
         if controller.palette.isOpen, !controller.palette.hasKeyboard {
             held.append(key)
             return true
