@@ -262,10 +262,9 @@ struct StripControl: NSViewRepresentable {
             project.state = tab.color == nil ? .on : .off
             colors.addItem(project)
             colors.addItem(.separator())
-            let scheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
             for tint in Tint.allCases {
                 let item = MenuItem(tint.name) { workspace.color(tab, tint) }
-                item.image = Self.swatch(NSColor(tint.color(scheme)))
+                item.image = Self.swatch(NSColor(tint.color(effectiveAppearance.scheme)))
                 item.state = tab.color == tint ? .on : .off
                 colors.addItem(item)
             }

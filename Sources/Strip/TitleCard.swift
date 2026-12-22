@@ -269,9 +269,7 @@ import SwiftUI
         /// that the strip's glass lists are frosted with, or with Reduce Transparency or Increase Contrast the theme's
         /// opaque backing with its outline, as every glass surface is, in the window's appearance.
         private func prepare() {
-            let workspace = NSWorkspace.shared
-            let opaque = workspace.accessibilityDisplayShouldReduceTransparency
-                || workspace.accessibilityDisplayShouldIncreaseContrast
+            let opaque = drawBacking()
             material.isHidden = opaque
             glass.isHidden = opaque
             let holder = opaque ? self : inGlass
@@ -279,15 +277,9 @@ import SwiftUI
                 clip.frame = holder.bounds
                 holder.addSubview(clip)
             }
-            let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let scheme: ColorScheme = dark ? .dark : .light
-            let theme = Gallery.shared.inUse
-            layer?.backgroundColor = opaque ? NSColor(theme.backing(scheme)).cgColor : nil
-            layer?.borderWidth = opaque ? 1 : 0
-            layer?.borderColor = NSColor(theme.original(scheme).palette.ansi[8]).withAlphaComponent(0.55).cgColor
             // AppKit owns the layer's shadow, and clears one set on the layer, so the view takes it, 5 pt down.
             let shadow = NSShadow()
-            shadow.shadowColor = .black.withAlphaComponent(dark ? 0.36 : 0.18)
+            shadow.shadowColor = .black.withAlphaComponent(effectiveAppearance.scheme == .dark ? 0.36 : 0.18)
             shadow.shadowBlurRadius = 12
             shadow.shadowOffset = NSSize(width: 0, height: -5)
             self.shadow = shadow

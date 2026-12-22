@@ -15,8 +15,7 @@ struct LocationList: View {
             ForEach(Array(rows.enumerated()), id: \.element.url) { index, row in
                 LocationRow(location: row, showsButtons: index == selection || hovered == row.url,
                             toggle: toggle, forget: forget)
-                    .selection(index == selection, cornerRadius: 10)
-                    .contentShape(Rectangle())
+                    .glassRow(isSelected: index == selection)
                     .onTapGesture { open(row) }
                     .onHover { hovered = $0 ? row.url : (hovered == row.url ? nil : hovered) }
             }
@@ -62,8 +61,6 @@ struct LocationRow: View {
             .opacity(isFavorite || showsButtons ? 1 : 0)
             .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
         }
-        .padding(.horizontal, 8)
-        .frame(height: 30)
     }
 }
 

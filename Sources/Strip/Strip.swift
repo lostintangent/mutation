@@ -40,7 +40,7 @@ struct Strip: View {
                     EmptyView()
                 }
             }
-            .padding(.top, NewTabList.y)
+            .padding(.top, StripMotion.listY)
             .transition(.opacity)
         }
         .animation(.easeOut(duration: 0.12), value: motion.list)
@@ -80,9 +80,7 @@ struct Strip: View {
     /// where black and white text read alike, and Dark where it's below.
     static func scheme(of page: Page) -> ColorScheme? {
         guard !page.isEmpty, let color = page.background.usingColorSpace(.sRGB) else { return nil }
-        func linear(_ value: CGFloat) -> CGFloat { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
-        let luminance = 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent)
-            + 0.0722 * linear(color.blueComponent)
+        let luminance = relativeLuminance([color.redComponent, color.greenComponent, color.blueComponent].map { 255 * $0 })
         return luminance > 0.18 ? .light : .dark
     }
 

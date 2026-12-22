@@ -28,21 +28,23 @@ private struct Surface<S: Shape>: ViewModifier {
     }
 }
 
-extension View {
-    /// A glass list under the strip, as the location field's, New Tab's and Settings are, as wide as the field unless
-    /// it says otherwise.
-    func glassList(width: CGFloat = StripMotion.fieldWidth) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return font(.system(size: 13))
-            .padding(6)
-            .frame(width: width)
-            .surface(shape)
-            // Glass this small barely blurs, so a terminal's text would read through it. A material under the glass
-            // frosts it as the palette's larger panel is frosted.
-            .background(.regularMaterial, in: shape)
-            // A soft shadow, as the palette's, lifts the list off the terminal beneath it.
-            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+extension NSView {
+    /// The same backing and outline for an AppKit view's layer, or neither where the view shows its glass. Returns
+    /// whether it drew them, so the view hides the glass.
+    func drawBacking() -> Bool {
+        let workspace = NSWorkspace.shared
+        let isOpaque = workspace.accessibilityDisplayShouldReduceTransparency
+            || workspace.accessibilityDisplayShouldIncreaseContrast
+        let theme = Gallery.shared.inUse, scheme = effectiveAppearance.scheme
+        layer?.backgroundColor = isOpaque ? NSColor(theme.backing(scheme)).cgColor : nil
+        layer?.borderWidth = isOpaque ? 1 : 0
+        layer?.borderColor = NSColor(theme.original(scheme).palette.ansi[8]).withAlphaComponent(0.55).cgColor
+        return isOpaque
     }
+}
+
+extension NSAppearance {
+    var scheme: ColorScheme { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light }
 }
 
 /// Secondary text on glass, such as a list's headers and details: the label color at 72% in Dark and 85% in Light,
@@ -131,7 +133,7 @@ private extension Terminal.RGB {
 }
 
 /// WCAG's relative luminance of an sRGB color with components from 0 to 255.
-private func relativeLuminance(_ levels: [Double]) -> Double {
+func relativeLuminance(_ levels: [Double]) -> Double {
     zip([0.2126, 0.7152, 0.0722], levels).reduce(0) { $0 + $1.0 * linear($1.1 / 255) }
 }
 

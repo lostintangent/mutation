@@ -66,10 +66,7 @@ struct SettingsList: View {
                 ForEach(Setting.allCases, id: \.self) { setting in
                     if setting.startsGroup { Hairline() }
                     SettingRow(setting: setting, isSelected: selection == setting)
-                        .padding(.horizontal, 8)
-                        .frame(height: Self.rowHeight)
-                        .selection(selection == setting, cornerRadius: 10)
-                        .contentShape(Rectangle())
+                        .glassRow(isSelected: selection == setting)
                         .onTapGesture { act(setting) }
                         .onContinuousHover { phase in
                             switch phase {
@@ -88,10 +85,8 @@ struct SettingsList: View {
         .frame(height: min(Self.rowsHeight, room))
     }
 
-    private static let rowHeight: CGFloat = 30
-
     /// The rows' height, with a hairline before each group but the first.
-    private static let rowsHeight = CGFloat(Setting.allCases.count) * rowHeight
+    private static let rowsHeight = CGFloat(Setting.allCases.count) * GlassRow.height
         + CGFloat(Setting.allCases.filter(\.startsGroup).count) * Hairline.height
 
     /// Acts on a row, and shows a choice's page.
@@ -180,9 +175,7 @@ struct SettingsList: View {
                     .font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
-            .frame(height: Self.rowHeight)
-            .contentShape(Rectangle())
+            .glassRow()
             .onTapGesture { back(keeping: nil) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(page.setting.title)
@@ -241,10 +234,7 @@ struct SettingsList: View {
             }
             Checkmark(isShown: isChosen)
         }
-        .padding(.horizontal, 8)
-        .frame(height: Self.rowHeight)
-        .selection(page.selection == row.id, cornerRadius: 10)
-        .contentShape(Rectangle())
+        .glassRow(isSelected: page.selection == row.id)
         .onTapGesture { back(keeping: row) }
         .onContinuousHover { phase in
             guard case .active = phase, pointerMoved(), self.page?.selection != row.id else { return }
@@ -310,13 +300,13 @@ struct SettingsList: View {
 
     /// The page's header and note.
     private func fixedHeight(of page: Page) -> CGFloat {
-        Self.rowHeight + Hairline.height + (page.setting.note == nil ? 0 : Hairline.height + noteHeight)
+        GlassRow.height + Hairline.height + (page.setting.note == nil ? 0 : Hairline.height + noteHeight)
     }
 
     /// Up to ten choices, fewer in a window too short for them.
     private func choicesHeight(of page: Page, room: CGFloat) -> CGFloat {
-        let all = CGFloat(page.rows.count) * Self.rowHeight
-        return max(min(all, 10 * Self.rowHeight, room - fixedHeight(of: page)), Self.rowHeight)
+        let all = CGFloat(page.rows.count) * GlassRow.height
+        return max(min(all, 10 * GlassRow.height, room - fixedHeight(of: page)), GlassRow.height)
     }
 
     // MARK: Where it hangs
@@ -324,7 +314,7 @@ struct SettingsList: View {
     /// The height the list's rows have in the window, 8 pt above its bottom.
     private var room: CGFloat {
         let window = controller.window?.contentView?.bounds.height ?? 600
-        return max(window - NewTabList.y - 12 - StripMotion.spacing, 3 * Self.rowHeight)
+        return max(window - StripMotion.listY - 12 - StripMotion.spacing, 3 * GlassRow.height)
     }
 
     /// Where the list's leading edge is in the strip: under the corner's capsule with their trailing edges together,

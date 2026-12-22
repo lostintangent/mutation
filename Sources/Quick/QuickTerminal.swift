@@ -584,7 +584,7 @@ private final class Sheet: NSPanel {
         /// it falls, in points, and how dark it is. A dark window's shadow is darker than a light one's.
         static func look(_ appearance: NSAppearance) -> (rim: CGColor, outline: CGColor, outlineWidth: CGFloat,
                                                           shadows: [(blur: CGFloat, down: CGFloat, opacity: CGFloat)]) {
-            if appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua {
+            if appearance.scheme == .dark {
                 return (CGColor(gray: 1, alpha: 0.1), CGColor(gray: 0, alpha: 0.95), 0.6,
                         [(42.5, 18.6, 0.66), (37.5, 11.2, 0.08)])
             }

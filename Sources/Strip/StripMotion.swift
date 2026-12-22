@@ -12,6 +12,8 @@ import SwiftUI
     static let capsuleX: CGFloat = 92
     static let capsuleY: CGFloat = 8
     static let capsuleHeight: CGFloat = 36
+    /// Where a list under the strip starts, 6 pt under the capsules.
+    static let listY = capsuleY + capsuleHeight + 6
     /// How far the tabs sit inside their capsule.
     static let inset: CGFloat = 4
     static let tabsX = capsuleX + inset

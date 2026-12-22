@@ -60,8 +60,6 @@ struct NewTabList: View {
                 Text(shortcut).foregroundStyle(.glassSecondary(onFill: selection == row))
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 30)
         .modifier(Selectable(row: row, selection: $selection) { open(row) })
     }
 
@@ -106,9 +104,6 @@ struct NewTabList: View {
     static func x(in motion: StripMotion) -> CGFloat {
         min(max(motion.newTabFrame.minX, StripMotion.spacing), motion.width - StripMotion.spacing - StripMotion.fieldWidth)
     }
-
-    /// Where the list's top is in the strip, 6 pt under New Tab.
-    static let y = StripMotion.capsuleY + StripMotion.capsuleHeight + 6
 }
 
 /// A row that's selected under the pointer, and opens on a click.
@@ -119,34 +114,8 @@ private struct Selectable: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .selection(selection == row, cornerRadius: 10)
-            .contentShape(Rectangle())
+            .glassRow(isSelected: selection == row)
             .onTapGesture(perform: open)
             .onHover { selection = $0 ? row : (selection == row ? nil : selection) }
-    }
-}
-
-/// The ink of a hairline in the glass: the label color at 20% in Dark and 30% in Light, which keeps it about 1.6:1
-/// against the glass beside it in both, and on the opaque backing. It's the label color itself rather than `.primary`,
-/// which glass draws at about a quarter of its opacity.
-struct HairlineInk: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
-        Color(nsColor: .labelColor).opacity(environment.colorScheme == .dark ? 0.2 : 0.3)
-    }
-}
-
-/// The line between a glass list's groups.
-struct Hairline: View {
-    /// The line and the room above and below it.
-    static let height: CGFloat = 11
-    /// What every hairline in the glass draws in, a list's or one between a capsule's parts.
-    static var ink: HairlineInk { HairlineInk() }
-
-    var body: some View {
-        Capsule()
-            .fill(Self.ink)
-            .frame(height: 1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, (Self.height - 1) / 2)
     }
 }

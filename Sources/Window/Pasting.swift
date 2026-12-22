@@ -97,7 +97,7 @@ import AppKit
         box.borderWidth = border
         box.borderColor = .separatorColor
         box.fillColor = NSColor(name: nil) { appearance in
-            .black.withAlphaComponent(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.18 : 0.04)
+            .black.withAlphaComponent(appearance.scheme == .dark ? 0.18 : 0.04)
         }
         box.contentViewMargins = CGSize(width: 0, height: inset.height)
         box.contentView = scroll

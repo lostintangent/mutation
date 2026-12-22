@@ -125,22 +125,15 @@ final class SizeBadge: NSView {
     /// Takes the look of the moment as the badge shows: glass, or the theme's backing and rim where the system reduces
     /// transparency or increases contrast, as every glass surface in the app does, in the window's appearance.
     private func prepare() {
-        let workspace = NSWorkspace.shared
-        let opaque = workspace.accessibilityDisplayShouldReduceTransparency
-            || workspace.accessibilityDisplayShouldIncreaseContrast
+        let opaque = drawBacking()
         glass.isHidden = opaque
         if let holder = opaque ? layer : glass.contentView?.layer, text.superlayer !== holder {
             holder.addSublayer(text)
         }
         text.contentsScale = window?.backingScaleFactor ?? 2
-        let scheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
-        let theme = Gallery.shared.inUse
         effectiveAppearance.performAsCurrentDrawingAppearance {
             text.foregroundColor = NSColor.labelColor.cgColor
         }
-        layer?.backgroundColor = opaque ? NSColor(theme.backing(scheme)).cgColor : nil
-        layer?.borderWidth = opaque ? 1 : 0
-        layer?.borderColor = NSColor(theme.original(scheme).palette.ansi[8]).withAlphaComponent(0.55).cgColor
     }
 
     private func fade(to alpha: CGFloat, over duration: Double) {
