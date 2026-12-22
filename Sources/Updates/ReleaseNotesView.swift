@@ -68,7 +68,7 @@ private struct Content: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                if case .update = notes.subject {
+                if notes.update != nil {
                     Button("Later") { notes.close() }
                         .buttonStyle(.glass)
                     Button {

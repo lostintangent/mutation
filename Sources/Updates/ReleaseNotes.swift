@@ -8,12 +8,6 @@ import Observation
 @MainActor @Observable final class ReleaseNotes {
     static let shared = ReleaseNotes()
 
-    /// The update that's ready, or the running version's notes.
-    enum Subject: Equatable {
-        case update(Updater.Release)
-        case running
-    }
-
     /// One block of the notes, as the panel draws it.
     struct Block {
         enum Kind {
@@ -28,7 +22,8 @@ import Observation
         var text: AttributedString
     }
 
-    private(set) var subject = Subject.running
+    /// The update whose notes show, or nil for the running version's, from What's New.
+    private(set) var update: Updater.Release?
     /// The running version's release, once What's New has it.
     private(set) var running: Updater.Release?
     /// Whether What's New couldn't reach GitHub for the running version's notes.
@@ -48,12 +43,12 @@ import Observation
     /// Shows an update's notes: the one Check for Updates found, or the one that's ready.
     func showUpdate(_ release: Updater.Release? = nil) {
         guard let release = release ?? Updater.shared.ready else { return }
-        show(.update(release))
+        show(update: release)
     }
 
     /// What's New: shows the running version's notes, with a spinner in their place until GitHub sends them.
     func showRunning() {
-        show(.running)
+        show(update: nil)
         guard running == nil else { return }
         failed = false
         loading?.cancel()
@@ -83,28 +78,21 @@ import Observation
     }
 
     /// The release the panel shows, or nil while What's New loads it.
-    var release: Updater.Release? {
-        switch subject {
-        case .update(let release): release
-        case .running: running
-        }
-    }
+    var release: Updater.Release? { update ?? running }
 
     var title: String {
-        switch subject {
-        case .update(let release): "Mutation \(Updater.name(release.version)) is ready"
-        case .running: "What's new in Mutation \(Updater.name(Updater.version))"
-        }
+        guard let update else { return "What's new in Mutation \(Updater.name(Updater.version))" }
+        return "Mutation \(Updater.name(update.version)) is ready"
     }
 
     /// The line under the title: when the update installs, or the day the running version came out.
     var subtitle: String? {
-        guard subject == .running else { return "It installs when you quit, and every terminal keeps running." }
+        guard update == nil else { return "It installs when you quit, and every terminal keeps running." }
         return running?.released.map { "Released " + $0.formatted(.dateTime.month(.wide).day()) }
     }
 
-    private func show(_ subject: Subject) {
-        self.subject = subject
+    private func show(update: Updater.Release?) {
+        self.update = update
         let window = Workspace.shared.front.flatMap { Workspace.shared.controller(of: $0)?.window }
         // A panel that faded out left its window, so it's made again over the front one.
         if panel?.isVisible != true || panel?.parent !== window {
