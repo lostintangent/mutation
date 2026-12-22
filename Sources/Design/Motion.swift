@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The springs every motion in the app rides, from [the design](../../../../docs/app/design.md).
+/// The springs every motion in the app rides, from [the design](../../docs/design.md).
 package enum Motion {
     /// Tabs making room, closing a gap and settling after a drop.
     static let slide = Spring(duration: 0.35, bounce: 0.15)
