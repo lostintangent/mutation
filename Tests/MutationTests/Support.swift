@@ -27,6 +27,10 @@ extension Split {
 /// Whether a condition holds within 15 seconds, checking every 10 ms. A page's navigations can take that long on a
 /// hosted Mac.
 @MainActor func settles(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<1500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-    return condition()
+    let deadline = ContinuousClock.now + .seconds(15)
+    while !condition() {
+        guard ContinuousClock.now < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return true
 }

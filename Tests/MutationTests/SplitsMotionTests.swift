@@ -280,7 +280,8 @@ struct SplitsMotionTests {
         let handles = Handles(), split = UUID()
         // Moves the pointer in the split every 0.1 s, well inside the rest that hides its handle, until `condition`.
         func moves(until condition: () -> Bool) async -> Bool {
-            for _ in 0..<50 where !condition() {
+            for _ in 0..<50 {
+                if condition() { return true }
                 handles.pointer(reaching: split, onHandle: false, isFocused: true)
                 try? await Task.sleep(for: .seconds(Handles.idle / 5))
             }
