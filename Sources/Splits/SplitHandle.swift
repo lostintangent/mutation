@@ -274,7 +274,7 @@ private struct Cutout: Shape {
     /// one fades into the other.
     func open(_ split: UUID?) {
         guard opened != split else { return }
-        withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(Motion.grow)) { opened = split }
+        withAnimation(.spring(Motion.grow.orFade)) { opened = split }
     }
 
     private func wait(_ seconds: Double, then act: @escaping @MainActor (Handles) -> Void) {

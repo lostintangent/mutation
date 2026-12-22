@@ -500,7 +500,7 @@ import SwiftUI
             washFrom = slots.first { $0.id == selection }?.tab.shownTint
         }
         wash.jump(to: 0)
-        wash.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.glide)
+        wash.move(to: 1, on: Motion.glide.orFade)
         selection = window.selection
         return true
     }
@@ -677,7 +677,7 @@ import SwiftUI
             guard hypot(point.x - press.point.x, point.y - press.point.y) >= Self.liftDistance else { return nil }
             held = slot.id
             lifted = slot.id
-            lift.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.lift)
+            lift.move(to: 1, on: Motion.lift.orFade)
             updateHover()
             start()
         }
@@ -817,7 +817,7 @@ import SwiftUI
         held = nil
         slot(id)?.x.start(at: heldX)
         if selection == id { selectionX.start(at: heldX) }
-        lift.move(to: 0, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.lift)
+        lift.move(to: 0, on: Motion.lift.orFade)
         relayout(Motion.slide)
         return true
     }

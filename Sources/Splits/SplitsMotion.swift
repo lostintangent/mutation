@@ -282,10 +282,8 @@ import SwiftUI
         guard let current = slab, !current.isLanding else {
             return withAnimation(.easeOut(duration: 0.12)) { slab = ((slab?.id ?? 0) + 1, split, frame, false) }
         }
-        if Motion.reducesMotion {
-            withAnimation(.easeInOut(duration: 0.15)) { slab = (current.id + 1, split, frame, false) }
-        } else {
-            withAnimation(Motion.animation(Motion.glide)) { slab?.frame = frame }
+        withAnimation(.spring(Motion.glide.orFade)) {
+            if Motion.reducesMotion { slab = (current.id + 1, split, frame, false) } else { slab?.frame = frame }
         }
     }
 

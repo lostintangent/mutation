@@ -185,7 +185,7 @@ import SwiftUI
         leave(for: nil)
         guard let split else { return putBack(at: nil) }
         let handles = source.motion(of: tab).handles
-        withAnimation(Motion.reducesMotion ? .easeOut(duration: 0.15) : .spring(Motion.settle)) { handles.held = nil }
+        withAnimation(.spring(Motion.settle.orFade)) { handles.held = nil }
         // The handle the chip flies back into shows a moment, as focus moving to it would.
         handles.flash(split.id)
         guard let handle, let window = source.window else { return chip.hide() }

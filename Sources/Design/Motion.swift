@@ -27,6 +27,11 @@ package enum Motion {
     }
 }
 
+extension Spring {
+    /// This spring, or with Reduce Motion a short fade in place.
+    var orFade: Spring { Motion.reducesMotion ? Motion.fade(0.15) : self }
+}
+
 /// A number on a spring. A new target keeps the velocity it had, as SwiftUI's springs do, so a motion interrupted by
 /// the next never restarts or snaps.
 package struct SpringValue {

@@ -76,7 +76,7 @@ import SwiftUI
         place(chip)
         panel.orderFrontRegardless()
         guard frame == nil else { return }
-        withAnimation(grows ? .spring(Motion.lift) : .easeInOut(duration: 0.15)) {
+        withAnimation(.spring(Motion.lift.orFade)) {
             state.opacity = 1
             state.scale = 1
         }
@@ -89,7 +89,7 @@ import SwiftUI
         place(CGRect(x: pointer.x + grab.width, y: pointer.y + grab.height - size.height, width: size.width,
                      height: size.height))
         guard state.showsWindow != offWindows else { return }
-        withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(Motion.lift)) {
+        withAnimation(.spring(Motion.lift.orFade)) {
             state.showsWindow = offWindows
         }
     }
@@ -108,8 +108,7 @@ import SwiftUI
             : CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width,
                      height: size.height)
         cover([target])
-        let animation: Animation = reduces ? .easeOut(duration: 0.15) : .spring(sliding ? Motion.slide : Motion.settle)
-        withAnimation(animation) {
+        withAnimation(.spring((sliding ? Motion.slide : Motion.settle).orFade)) {
             state.showsWindow = false
             if reduces {
                 state.opacity = 0

@@ -86,7 +86,7 @@ import SwiftUI
         isShown = true
         isAway = false
         moves += 1
-        sheet.move(rise: 0, opacity: 1, from: start, on: reducesMotion ? Motion.fade(0.15) : Motion.settle)
+        sheet.move(rise: 0, opacity: 1, from: start, on: Motion.settle.orFade)
         sheet.makeKeyAndOrderFront(nil)
         // A sheet summoned again on its way out is key already.
         workspace.quick?.isInFront = sheet.isKeyWindow
