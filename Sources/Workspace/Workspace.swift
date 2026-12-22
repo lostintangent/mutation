@@ -118,7 +118,7 @@ import Thrush
         }
         show(window)
         NSApp.activate()
-        controller(of: window)?.focus(split.id)
+        controller(of: window)?.keyboard.focus(split.id)
     }
 
     /// A split at a location: a terminal in a folder, or a page at any other address. With no location it's a
@@ -134,7 +134,7 @@ import Thrush
     func launch() {
         Task {
             for await state in Observations({ MenuState(self) }) where state != (nextMenuState ?? menuState) {
-                if nextMenuState == nil { WindowController.whenStill { _ = Workspace.shared.updateMenus() } }
+                if nextMenuState == nil { whenStill { _ = Workspace.shared.updateMenus() } }
                 nextMenuState = state
             }
         }
@@ -611,7 +611,7 @@ import Thrush
     func save() {
         guard !isUnsaved else { return }
         isUnsaved = true
-        WindowController.whenStill { [weak self] in self?.write() }
+        whenStill { [weak self] in self?.write() }
     }
 
     /// Encodes what's waiting to be saved here, where it can't change underneath, and writes it on the writer's queue.

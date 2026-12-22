@@ -39,10 +39,10 @@ import Thrush
 
         // On its way to a split, the keyboard goes elsewhere only with a click.
         tab.focus = b
-        controller.focus(b)
+        controller.keyboard.focus(b)
         nsWindow.makeFirstResponder(visible)
         #expect(tab.focus == b)
-        controller.followKeyboard(onClick: true)
+        controller.keyboard.follow(onClick: true)
         #expect(tab.focus == a)
         try await Task.sleep(for: .milliseconds(100))
         #expect(nsWindow.firstResponder === visible)
@@ -120,7 +120,7 @@ import Thrush
         // arrives first and takes the keyboard, as a terminal does when nothing holds it.
         let hosting = try #require(content.subviews.first)
         hosting.removeFromSuperview()
-        controller.focus(b)
+        controller.keyboard.focus(b)
         try await Task.sleep(for: .seconds(1.5))
         content.addSubview(hosting, positioned: .below, relativeTo: nil)
         #expect(await settles { nsWindow.firstResponder === shown() })
@@ -181,7 +181,7 @@ import Thrush
 
         // A click gives the middle split's terminal the keyboard, and the tab's focus follows it there.
         nsWindow.makeFirstResponder(view)
-        controller.followKeyboard(onClick: true)
+        controller.keyboard.follow(onClick: true)
         #expect(tab.focus == b)
         try await Task.sleep(for: .milliseconds(100))
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],

@@ -80,7 +80,7 @@ final class SizeBadge: NSView {
         text.string = "0 × 0"
         measure(5)
         isHidden = false
-        WindowController.after(0.2) { [weak self] in
+        after(0.2) { [weak self] in
             if let self, self.alphaValue == 0 { self.isHidden = true }
         }
     }

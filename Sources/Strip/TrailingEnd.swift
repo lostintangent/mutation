@@ -227,7 +227,7 @@ private struct LocationField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-            Field(text: address, open: open, close: cancel, change: change, move: move, begin: controller.cancelFocus) {
+            Field(text: address, open: open, close: cancel, change: change, move: move, begin: controller.keyboard.cancel) {
                 window.isLocating = false
             }
         }
@@ -421,7 +421,7 @@ private struct LocationField: View {
     private func close() {
         guard window.isLocating else { return }
         window.isLocating = false
-        controller.focus(window.selectedTab.focus)
+        controller.keyboard.focus()
         controller.window?.makeFirstResponder(nil)
     }
 }

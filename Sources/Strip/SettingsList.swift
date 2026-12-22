@@ -49,7 +49,7 @@ struct SettingsList: View {
         .glassList(width: Self.width)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Settings")
-        .background(Keyboard(list: self))
+        .background(ListKeyboard(list: self))
         .onAppear {
             selection = motion.settingsSelectsFirst ? Setting.allCases.first : nil
             stillPoint = NSEvent.mouseLocation
@@ -313,7 +313,7 @@ struct SettingsList: View {
 /// Holds the keyboard while the list is open, and closes the list on a click outside it or once something else takes
 /// the keyboard. A click on the gear only closes it, so the gear opens and closes it. It's an AppKit responder rather
 /// than SwiftUI focus state for the reasons New Tab's list's is.
-private struct Keyboard: NSViewRepresentable {
+private struct ListKeyboard: NSViewRepresentable {
     let list: SettingsList
 
     func makeNSView(context: Context) -> Responder { Responder(list: list) }
@@ -342,7 +342,7 @@ private struct Keyboard: NSViewRepresentable {
             if let quitting { NotificationCenter.default.removeObserver(quitting) }
             quitting = nil
             guard let window else { return }
-            list.controller.cancelFocus()
+            list.controller.keyboard.cancel()
             window.makeFirstResponder(self)
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
                 [weak self] event in

@@ -94,7 +94,7 @@ struct StripControl: NSViewRepresentable {
             }
             // A click away from a tab being renamed keeps its title, and gives the keyboard back to the split.
             if model.renaming != nil, let controller = Workspace.shared.controller(of: model) {
-                controller.focus(model.selectedTab.focus)
+                controller.keyboard.focus()
             }
             if let slot = motion.slot(at: point) {
                 // A click on a close button doesn't select its tab first.

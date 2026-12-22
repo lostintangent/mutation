@@ -260,7 +260,7 @@ import SwiftUI
             frame = CGRect(x: 0, y: 0, width: 100, height: 51)
             isHidden = false
             let fade = fades
-            WindowController.after(0.2) { [weak self] in
+            after(0.2) { [weak self] in
                 if let self, self.fades == fade, !self.isShowing { self.isHidden = true }
             }
         }

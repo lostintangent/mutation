@@ -47,7 +47,7 @@ struct TitleField: NSViewRepresentable {
             guard let window, let controller = window.windowController as? WindowController else { return }
             coordinator?.controller = controller
             // Ahead of a split the keyboard was on its way to.
-            controller.cancelFocus()
+            controller.keyboard.cancel()
             window.makeFirstResponder(self)
         }
     }
@@ -86,7 +86,7 @@ struct TitleField: NSViewRepresentable {
             guard let controller else { return }
             if controller.model.renaming == tab.id { controller.model.renaming = nil }
             if givingBackKeyboard {
-                controller.focus(controller.model.selectedTab.focus)
+                controller.keyboard.focus()
                 controller.window?.makeFirstResponder(nil)
             }
         }

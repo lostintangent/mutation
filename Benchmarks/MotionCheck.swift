@@ -300,7 +300,7 @@ import WebKit
             if !shown.isEmpty, !canvases.contains(where: { $0.contains(shown) }) { sample.canvases[view] = shown }
         }
         sample.sheet = QuickTerminal.shared.onScreen(at: shown ?? time)
-        sample.card = (content.window?.windowController as? WindowController)?.titleCardFrame
+        sample.card = (content.window?.windowController as? WindowController)?.overlay.titleCardFrame
         samples.append(sample)
     }
 

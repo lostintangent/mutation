@@ -39,7 +39,7 @@ struct NewTabList: View {
             }
         }
         .glassList()
-        .background(Keyboard(list: self))
+        .background(ListKeyboard(list: self))
     }
 
     /// Every row, in order.
@@ -159,7 +159,7 @@ struct Hairline: View {
 /// macOS 27.2, ⌃P and ⌃N included. `FocusState` makes the window's whole hosting view the first responder, so the
 /// palette, which gives the keyboard back to what had it, would give it to that view rather than the focused split.
 /// It also hands over the keyboard a frame after the list appears, where `makeFirstResponder` does it in the same one.
-private struct Keyboard: NSViewRepresentable {
+private struct ListKeyboard: NSViewRepresentable {
     let list: NewTabList
 
     func makeNSView(context: Context) -> Responder { Responder(list: list) }
@@ -185,7 +185,7 @@ private struct Keyboard: NSViewRepresentable {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             guard let window else { return }
-            list.controller.cancelFocus()
+            list.controller.keyboard.cancel()
             window.makeFirstResponder(self)
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
                 [weak self] event in

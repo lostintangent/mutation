@@ -40,7 +40,7 @@ struct WindowContent: View {
         .ignoresSafeArea()
         .background { SelectedTab(window: window, controller: controller, joined: joined, leaving: $leaving) }
         // The tabs a window restores start joining once its first frame has drawn.
-        .task { WindowController.afterFirstFrame(in: controller.window) { startJoining() } }
+        .task { afterFirstFrame(in: controller.window) { startJoining() } }
         .onDisappear { clock?.attach(to: nil) }
         .onChange(of: window.tabs.map(\.id)) { _, tabs in
             // A closed tab leaves, so it joins again if it reopens.
@@ -121,7 +121,7 @@ struct WindowContent: View {
                         leaving = joined.contains(target.tab) ? nil : joined.contains(old.tab) ? old.tab : leaving
                     }
                     // A tab being renamed keeps the keyboard in its title's field.
-                    if window.renaming != target.tab { controller.focus(target.split, after: old.split) }
+                    if window.renaming != target.tab { controller.keyboard.focus(target.split, after: old.split) }
                 }
         }
 

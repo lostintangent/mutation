@@ -107,10 +107,10 @@ import Thrush
     func prepare() {
         guard !isReady, !isPreparing else { return }
         isPreparing = true
-        WindowController.whenQuiet(since: ProcessInfo.processInfo.systemUptime) { [weak self] in
+        whenQuiet(since: ProcessInfo.processInfo.systemUptime) { [weak self] in
             guard let self, !isReady else { return }
             isReady = true
-            WindowController.whenQuiet { [weak self] in self?.layOutRows() }
+            whenQuiet { [weak self] in self?.layOutRows() }
         }
     }
 
@@ -119,7 +119,7 @@ import Thrush
     private func layOutRows() {
         guard !isShown else { return }
         sections = Self.workspace(for: controller.model).sections("")
-        WindowController.after(0.3) { [weak self] in
+        after(0.3) { [weak self] in
             if self?.isShown == false { self?.sections = [] }
         }
     }
@@ -153,7 +153,7 @@ import Thrush
             leaveLocationField()
             keyboard = Self.keeper(of: window.firstResponder)
         }
-        controller.cancelFocus()
+        controller.keyboard.cancel()
         // The last list puts back what it changed and goes first, with what was typed for it, so the new list starts
         // on its own row and previews nothing else on the way.
         let outgoing = self.list
@@ -209,7 +209,7 @@ import Thrush
 
     /// Hands the field the keys typed since the palette opened.
     func tookKeyboard() {
-        controller.releaseKeys()
+        controller.keyboard.releaseKeys()
     }
 
     /// Closes the palette once the keyboard has gone elsewhere, such as to the location field. A click on the panel
@@ -235,10 +235,10 @@ import Thrush
         fadeOut()
         guard let window = controller.window else { return }
         // A split that closed while the palette was open leaves the keyboard to the one taking its place.
-        if let view = keyboard as? NSView, view.window === window, !controller.isClosing(view) {
+        if let view = keyboard as? NSView, view.window === window, !controller.keyboard.isClosing(view) {
             window.makeFirstResponder(view)
         } else {
-            controller.focus(controller.model.selectedTab.focus)
+            controller.keyboard.focus()
             window.makeFirstResponder(nil)
         }
         keyboard = nil
@@ -254,7 +254,7 @@ import Thrush
     private func leaveLocationField() {
         guard controller.model.isLocating else { return }
         controller.model.isLocating = false
-        controller.takeKeyboard(controller.model.selectedTab.focus)
+        controller.keyboard.take(controller.model.selectedTab.focus)
     }
 
     /// What to give the keyboard back to: a text field rather than the editor it borrows while it's editing.
