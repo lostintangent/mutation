@@ -31,11 +31,10 @@ struct TabFill: View {
 
     var body: some View {
         let dark = scheme == .dark
-        let strength = dark ? 0.16 : 0.10
         Capsule()
             .fill(.white.opacity(dark ? 0.17 : 0.92))
-            .overlay(Capsule().fill((from?.color(scheme) ?? .clear).opacity(strength * (1 - wash))))
-            .overlay(Capsule().fill((to?.color(scheme) ?? .clear).opacity(strength * wash)))
+            .overlay(Capsule().fill((from?.wash(scheme) ?? .clear).opacity(1 - wash)))
+            .overlay(Capsule().fill((to?.wash(scheme) ?? .clear).opacity(wash)))
             .overlay(Capsule().strokeBorder(.black.opacity(dark ? 0 : 0.07), lineWidth: 0.5))
             .shadow(color: .black.opacity(dark ? 0.25 : 0.16), radius: dark ? 1.5 : 2, y: dark ? 0.5 : 1)
     }

@@ -11,7 +11,7 @@ struct Slab: View {
     /// or landing updates only the slab, rather than every canvas and divider of the tab.
     var body: some View {
         if let slab = motion.slab {
-            glass(slab.split, tint: tab.shownColor)
+            glass(slab.split, tint: tab.shownTint)
                 .frame(width: slab.frame.width, height: slab.frame.height)
                 .opacity(slab.isLanding ? 0 : 1)
                 .offset(x: slab.frame.minX, y: slab.frame.minY)
@@ -34,7 +34,7 @@ struct Slab: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(shape.fill((tint?.color(scheme) ?? .clear).opacity(scheme == .dark ? 0.16 : 0.10)))
+        .background(shape.fill(tint?.wash(scheme) ?? .clear))
         .surface(shape)
         .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
     }

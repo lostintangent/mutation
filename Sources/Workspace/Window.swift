@@ -10,9 +10,8 @@ import Observation
     var focus: UUID
     /// The title a person gave the tab, or nil for the focused split's.
     var title: String?
-    /// The hue a person chose from the tab's menu, or nil for its project's. A page takes the one of the tab that
-    /// opened it, since it has no project of its own.
-    var color: Tint?
+    /// The tint a person chose from the tab's menu, or nil for its project's.
+    var tint: Tint?
     /// Whether the tab sits with the pinned tabs at the start of the strip, as an icon.
     package var isPinned = false
     /// Whether the focused split fills the tab, covering the others.
@@ -32,8 +31,10 @@ import Observation
         self.focus = tree.contains(focus) ? focus : tree.splits[0]
     }
 
-    convenience init(_ split: Split) {
+    /// A tab of one split. A page has no project of its own, so one that comes from another tab takes that tab's tint.
+    convenience init(_ split: Split, from tab: Tab? = nil) {
         self.init(id: UUID(), tree: SplitTree(split.id), splits: [split], focus: split.id)
+        if split.page != nil { tint = tab?.shownTint }
     }
 
     package var focused: Split { splits[focus]! }
@@ -41,9 +42,9 @@ import Observation
     /// overrides, or else its focused split's.
     var shownTitle: String { title ?? focused.title }
 
-    /// The tab's hue as the strip draws it: its own, or its project's.
-    var shownColor: Tint? {
-        if let color { return color }
+    /// The tint the strip draws: the tab's own, or its project's.
+    var shownTint: Tint? {
+        if let tint { return tint }
         for split in [focused] + orderedSplits {
             if let tint = Tint.project(of: split.folder) { return tint }
         }

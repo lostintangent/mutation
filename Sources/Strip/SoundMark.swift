@@ -16,7 +16,7 @@ struct SoundMark: View {
         let isPlaying = tab.isPlayingSound
         let isMuted = tab.isMuted
         ZStack {
-            SoundBars(isPlaying: isPlaying, isMuted: isMuted, color: tab.shownColor?.color(scheme) ?? .accentColor,
+            SoundBars(isPlaying: isPlaying, isMuted: isMuted, color: tab.shownTint?.color(scheme) ?? .accentColor,
                       reducesMotion: reducesMotion)
                 .frame(width: 16, height: 16)
                 .opacity(isMuted ? 0 : 1)

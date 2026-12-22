@@ -497,7 +497,7 @@ import SwiftUI
         // The selection leaves the tab that looks selected, which is still the one it was leaving until halfway.
         if wash.value >= 0.5 {
             selectionFrom = selection
-            washFrom = slots.first { $0.id == selection }?.tab.shownColor
+            washFrom = slots.first { $0.id == selection }?.tab.shownTint
         }
         wash.jump(to: 0)
         wash.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.glide)

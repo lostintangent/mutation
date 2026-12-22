@@ -26,6 +26,9 @@ enum Tint: String, Codable, CaseIterable, Sendable {
     /// The hue in a theme, as its authors made it.
     func color(_ scheme: ColorScheme, in theme: Theme) -> Color { Color(theme.original(scheme).palette.ansi[index]) }
 
+    /// How it washes the glass of a selected tab and of the slab that shows where a split will land.
+    @MainActor func wash(_ scheme: ColorScheme) -> Color { color(scheme).opacity(scheme == .dark ? 0.16 : 0.10) }
+
     /// The color's place in the theme's 16 inks.
     private var index: Int {
         switch self {

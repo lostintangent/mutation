@@ -212,8 +212,8 @@ import Thrush
         save()
     }
 
-    func color(_ tab: Tab, _ color: Tint?) {
-        tab.color = color
+    func tint(_ tab: Tab, _ tint: Tint?) {
+        tab.tint = tint
         save()
     }
 
@@ -301,7 +301,7 @@ import Thrush
     /// Moves a split out of its tab into a tab of its own at `index`, as dropping it in the strip does, and selects it.
     func moveToNewTab(_ id: UUID, from tab: Tab, in window: Window, at index: Int) {
         guard let split = tab.remove(id) else { return }
-        window.insert(Self.tab(holding: split, from: tab), at: index)
+        window.insert(Tab(split, from: tab), at: index)
         save()
     }
 
@@ -309,14 +309,7 @@ import Thrush
     /// every window does.
     func moveToNewWindow(_ id: UUID, from tab: Tab, frame: CGRect) {
         guard let split = tab.remove(id) else { return }
-        newWindow(with: Self.tab(holding: split, from: tab), frame: frame)
-    }
-
-    /// A tab for a split that leaves another, where a page keeps the hue it had, since it has no project of its own.
-    private static func tab(holding split: Split, from tab: Tab) -> Tab {
-        let new = Tab(split)
-        if split.page != nil { new.color = tab.shownColor }
-        return new
+        newWindow(with: Tab(split, from: tab), frame: frame)
     }
 
     /// Closes every tab but this one and the pinned ones.
@@ -533,9 +526,7 @@ import Thrush
         if inSplit {
             tab.insert(split, beside: tab.focus, on: axis)
         } else {
-            let new = Tab(split)
-            if split.page != nil { new.color = tab.shownColor }
-            window.insert(new)
+            window.insert(Tab(split, from: tab))
         }
         save()
     }
@@ -544,9 +535,7 @@ import Thrush
     func open(_ page: Page, besideTabOf opener: Page) {
         guard let (window, beside, _) = find({ $0.page === opener }),
               let index = window.tabs.firstIndex(where: { $0 === beside }) else { return }
-        let tab = Tab(Split(id: UUID(), content: .page(page)))
-        tab.color = beside.shownColor
-        window.insert(tab, at: index + 1)
+        window.insert(Tab(Split(id: UUID(), content: .page(page)), from: beside), at: index + 1)
         save()
     }
 
@@ -623,7 +612,7 @@ import Thrush
         }
         let saved = Saved(windows: windows.map { window in
             Saved.Window(id: window.id, tabs: window.tabs.map { tab in
-                Saved.Tab(id: tab.id, title: tab.title, color: tab.color, pinned: tab.isPinned ? true : nil,
+                Saved.Tab(id: tab.id, title: tab.title, color: tab.tint, pinned: tab.isPinned ? true : nil,
                           focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
             }, selection: window.selection)
         }, front: front?.id, favorites: favorites, recents: recents, quick: quick.map(saved))
@@ -665,7 +654,7 @@ import Thrush
                 }, focus: saved.focus)
                 tab.isPinned = saved.pinned ?? false
                 tab.title = saved.title
-                tab.color = saved.color
+                tab.tint = saved.color
                 return tab
             }
             return tabs.isEmpty ? nil : Window(id: window.id, tabs: tabs, selection: window.selection)

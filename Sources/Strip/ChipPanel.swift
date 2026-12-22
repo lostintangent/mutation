@@ -291,11 +291,11 @@ import SwiftUI
                         .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
                         .offset(x: window.minX, y: window.minY)
                         .opacity(state.showsWindow ? 1 : 0)
-                    Chip(tint: tab.shownColor, width: state.chip.width,
+                    Chip(tint: tab.shownTint, width: state.chip.width,
                          alignment: tab.isPinned && state.split == nil ? .center : .leading) {
                         if let split = state.split {
                             HStack(spacing: 6) {
-                                SplitIcon(split: split, tint: tab.shownColor)
+                                SplitIcon(split: split, tint: tab.shownTint)
                                 Text(split.title)
                                     .font(.system(size: 13, weight: .medium))
                                     .lineLimit(1)

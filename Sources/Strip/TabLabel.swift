@@ -103,7 +103,7 @@ struct TabIcon: View {
 
     var body: some View {
         if let progress = tab.focused.client?.progress {
-            ProgressRing(progress: progress, tint: tab.shownColor?.color(scheme) ?? .accentColor)
+            ProgressRing(progress: progress, tint: tab.shownTint?.color(scheme) ?? .accentColor)
         } else {
             let unseen = tab.hasUnseenOutput
             let mark = tab.mark
@@ -111,11 +111,11 @@ struct TabIcon: View {
                 if let mark {
                     MarkIcon(mark: mark).id(mark)
                 } else if unseen {
-                    ActivityDot(tint: tab.shownColor?.color(scheme) ?? .accentColor)
+                    ActivityDot(tint: tab.shownTint?.color(scheme) ?? .accentColor)
                 } else if showsSound {
                     SoundMark(tab: tab, isEmphasized: isEmphasized)
                 } else {
-                    SplitIcon(split: tab.focused, tint: tab.shownColor)
+                    SplitIcon(split: tab.focused, tint: tab.shownTint)
                 }
             }
             .animation(.easeOut(duration: 0.2), value: unseen)

@@ -166,7 +166,7 @@ private struct SelectionFill: View {
         let selected = motion.slots.first { $0.id == motion.selection }
         let hidden = motion.lifted != nil && motion.lifted == motion.selection
         let scrolls = !motion.selectsPinned && !motion.selectionX.isMoving
-        TabFill(from: motion.washFrom, to: selected?.tab.shownColor, wash: motion.wash.value)
+        TabFill(from: motion.washFrom, to: selected?.tab.shownTint, wash: motion.wash.value)
             .animation(.easeInOut(duration: 0.15)) { $0.opacity(motion.hasOneTab ? 0 : 1) }
             .frame(width: max(0, motion.selectionWidth.value), height: StripMotion.tabHeight)
             .offset(x: motion.selectionX.value)
@@ -271,7 +271,7 @@ private struct LiftedTab: View {
             let x = isHeld ? motion.heldX : slot.x.value
             // In hand it shows its title alone. Dropped, it lands as its place draws it, hovered under the pointer.
             let isHovered = motion.hover == id
-            Chip(tint: slot.tab.shownColor, width: slot.width.value, alignment: slot.isPinned ? .center : .leading, lift: lift) {
+            Chip(tint: slot.tab.shownTint, width: slot.width.value, alignment: slot.isPinned ? .center : .leading, lift: lift) {
                 TabLabel(tab: slot.tab, isPinned: slot.isPinned, isSelected: true,
                          showsClose: isHovered && motion.canClose(slot), shortcut: isHeld ? nil : motion.shortcut(slot),
                          isHovered: isHovered, circlesSound: isHovered && motion.hoversSound)

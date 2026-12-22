@@ -258,14 +258,14 @@ struct StripControl: NSViewRepresentable {
                 workspace.toggleMute(tab)
             })
             let colors = NSMenu()
-            let project = MenuItem("Project") { workspace.color(tab, nil) }
-            project.state = tab.color == nil ? .on : .off
+            let project = MenuItem("Project") { workspace.tint(tab, nil) }
+            project.state = tab.tint == nil ? .on : .off
             colors.addItem(project)
             colors.addItem(.separator())
             for tint in Tint.allCases {
-                let item = MenuItem(tint.name) { workspace.color(tab, tint) }
+                let item = MenuItem(tint.name) { workspace.tint(tab, tint) }
                 item.image = Self.swatch(NSColor(tint.color(effectiveAppearance.scheme)))
-                item.state = tab.color == tint ? .on : .off
+                item.state = tab.tint == tint ? .on : .off
                 colors.addItem(item)
             }
             let color = NSMenuItem(title: "Tab Color", action: nil, keyEquivalent: "")
