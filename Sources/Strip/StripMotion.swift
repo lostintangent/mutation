@@ -365,91 +365,78 @@ import SwiftUI
     /// them, except the one `landing` in the gap, closed ones close up, and a new selection and the field glide. The
     /// tabs slide when they're `sliding`, as they do when one leaves the strip or comes back.
     func sync(width: Double, landing: UUID? = nil, sliding: Bool = false) {
-        let reduces = Motion.reducesMotion
-        let fieldWidth = window.isLocating ? Self.fieldWidth : 0
-        let located = field.target != fieldWidth
-        if located {
-            // The field grows out of the trailing end's controls, or out of a circle where there are none. With Reduce
-            // Motion it comes and goes at its own width.
-            if window.isLocating {
-                if field.isMoving {
-                    fieldOpenings += 1
-                } else {
-                    field.jump(to: max(Self.capsuleHeight, trailingFrame.width))
-                }
-            }
-            if reduces { field.jump(to: fieldWidth) } else { field.move(to: fieldWidth, on: Motion.glide) }
-        }
-        let offer = window.holdsPage ? PageControls.width : Self.capsuleHeight
-        let offering = offerWidth.target != offer
-        if offering {
-            if reduces || slots.isEmpty {
-                offerWidth.jump(to: offer)
-            } else {
-                offerWidth.move(to: offer, on: Motion.slide)
-            }
-        }
+        let located = followField()
+        let offered = followOffer()
         guard !slots.isEmpty else {
             slots = window.tabs.map { Slot($0) }
             selection = window.selection
             self.width = width
             return relayout(nil)
         }
+        let changed = followTabs(landing: landing)
+        let selected = followSelection()
+        let resized = width != self.width
+        if resized { self.width = width }
+        if changed || sliding || offered {
+            relayout(Motion.slide)
+        } else if selected || located {
+            relayout(Motion.glide)
+        } else if resized {
+            relayout(nil)
+        }
+    }
+
+    /// Opens or closes the location field with the window's, and returns whether it did. It grows out of the trailing
+    /// end's controls, or out of a circle where there are none. With Reduce Motion it comes and goes at its own width.
+    private func followField() -> Bool {
+        let width = window.isLocating ? Self.fieldWidth : 0
+        guard field.target != width else { return false }
+        if window.isLocating, field.isMoving {
+            fieldOpenings += 1
+        } else if window.isLocating {
+            field.jump(to: max(Self.capsuleHeight, trailingFrame.width))
+        }
+        field.move(to: width, on: Motion.reducesMotion ? nil : Motion.glide)
+        return true
+    }
+
+    /// Keeps room for a page's controls while the window holds a page, and returns whether the room changed.
+    private func followOffer() -> Bool {
+        let width = window.holdsPage ? PageControls.width : Self.capsuleHeight
+        guard offerWidth.target != width else { return false }
+        offerWidth.move(to: width, on: Motion.reducesMotion || slots.isEmpty ? nil : Motion.slide)
+        return true
+    }
+
+    /// Gives the window's tabs their slots, in its order, and returns whether any slot came, closed, moved, or was
+    /// pinned or unpinned.
+    private func followTabs(landing: UUID?) -> Bool {
         var changed = false
-        let live = Set(window.tabs.map(\.id))
-        for slot in slots where !slot.isClosing && !live.contains(slot.id) {
-            slot.isClosing = true
-            slot.ink.move(to: 0, on: Motion.fade(reduces ? 0.15 : 0.1))
-            if reduces { slot.fadeWidth = slot.width.value }
-            if slot.id == press?.id { press = nil }
-            if slot.id == card.tab { card.leave() }
-            if slot.id == torn { torn = nil }
-            if slot.id == held {
-                // A tab that closes mid-drag fades where it was dragged, and the press is over.
-                slot.x.start(at: heldX)
-                held = nil
-                lifted = nil
-                lift.jump(to: 0)
-            }
+        let tabs = Set(window.tabs.map(\.id))
+        for slot in live where !tabs.contains(slot.id) {
+            close(slot)
             changed = true
         }
-
         let existing = Dictionary(uniqueKeysWithValues: slots.map { ($0.id, $0) })
         var ordered: [Slot] = []
         for tab in window.tabs {
-            if let slot = existing[tab.id] {
-                if slot.isClosing {
-                    // ⇧⌘T brings back a tab that's still closing, which grows back from where it is.
-                    slot.isClosing = false
-                    slot.fadeWidth = nil
-                    slot.ink.move(to: 1, on: Motion.fade(reduces ? 0.15 : 0.2))
-                    changed = true
-                }
-                if slot.isPinned != tab.isPinned {
-                    carry(&slot.x, from: slot.isPinned)
-                    slot.isPinned = tab.isPinned
-                    changed = true
-                }
-                ordered.append(slot)
-            } else if let gap, tab.id == landing {
-                // A tab dropped in the strip takes the gap opened for it. A drag is a press, so the tab keeps its title
-                // card away until the pointer leaves it, as a press does.
-                let slot = Slot(tab, x: gap.place.x)
-                slot.width.jump(to: gap.place.width)
-                self.gap = nil
-                card.keepAway(from: tab.id)
-                ordered.append(slot)
-                changed = true
-            } else {
-                // A new tab grows from no width at the trailing edge of the one before it, moving as that edge does.
-                let before = ordered.last
-                let slot = Slot(tab, x: before.map { $0.x.value + $0.width.value + Self.tabSpacing } ?? 0, ink: 0)
-                slot.x.start(at: slot.x.value, velocity: (before?.x.velocity ?? 0) + (before?.width.velocity ?? 0))
-                slot.ink.move(to: 1, on: Motion.fade(reduces ? 0.15 : 0.2))
-                quiet = true
-                ordered.append(slot)
+            guard let slot = existing[tab.id] else {
+                ordered.append((tab.id == landing ? land(tab) : nil) ?? open(tab, after: ordered.last))
+                continue
+            }
+            if slot.isClosing {
+                // ⇧⌘T brings back a tab that's still closing, which grows back from where it is.
+                slot.isClosing = false
+                slot.fadeWidth = nil
+                slot.ink.move(to: 1, on: Motion.fade(Motion.reducesMotion ? 0.15 : 0.2))
                 changed = true
             }
+            if slot.isPinned != tab.isPinned {
+                carry(&slot.x, from: slot.isPinned)
+                slot.isPinned = tab.isPinned
+                changed = true
+            }
+            ordered.append(slot)
         }
         // A closing tab keeps its place among the rest while it closes.
         var previous: UUID?
@@ -460,30 +447,60 @@ import SwiftUI
             }
             previous = slot.id
         }
-        if !changed, ordered.map(\.id) != slots.map(\.id) { changed = true }
-        if changed { slots = ordered }
+        guard changed || ordered.map(\.id) != slots.map(\.id) else { return false }
+        slots = ordered
+        return true
+    }
 
-        var selected = false
-        if selection != window.selection {
-            // The selection leaves the tab that looks selected, which is still the one it was leaving until halfway.
-            if wash.value >= 0.5 {
-                selectionFrom = selection
-                washFrom = slots.first { $0.id == selection }?.tab.shownColor
-            }
-            wash.jump(to: 0)
-            wash.move(to: 1, on: reduces ? Motion.fade(0.15) : Motion.glide)
-            selection = window.selection
-            selected = true
+    /// Makes a slot for a new tab, which grows from no width at the trailing edge of the one before it, moving as that
+    /// edge does.
+    private func open(_ tab: Tab, after before: Slot?) -> Slot {
+        let slot = Slot(tab, x: before.map { $0.x.value + $0.width.value + Self.tabSpacing } ?? 0, ink: 0)
+        slot.x.start(at: slot.x.value, velocity: (before?.x.velocity ?? 0) + (before?.width.velocity ?? 0))
+        slot.ink.move(to: 1, on: Motion.fade(Motion.reducesMotion ? 0.15 : 0.2))
+        quiet = true
+        return slot
+    }
+
+    /// Makes a slot for a tab dropped in the strip, in the gap opened for it. A drag is a press, so the tab keeps its
+    /// title card away until the pointer leaves it, as a press does.
+    private func land(_ tab: Tab) -> Slot? {
+        guard let gap else { return nil }
+        self.gap = nil
+        let slot = Slot(tab, x: gap.place.x)
+        slot.width.jump(to: gap.place.width)
+        card.keepAway(from: tab.id)
+        return slot
+    }
+
+    /// Closes a slot whose tab has left the window. A tab that closes mid-drag fades where it was dragged, and the
+    /// press is over.
+    private func close(_ slot: Slot) {
+        slot.isClosing = true
+        slot.ink.move(to: 0, on: Motion.fade(Motion.reducesMotion ? 0.15 : 0.1))
+        if Motion.reducesMotion { slot.fadeWidth = slot.width.value }
+        if slot.id == press?.id { press = nil }
+        if slot.id == card.tab { card.leave() }
+        if slot.id == torn { torn = nil }
+        guard slot.id == held else { return }
+        slot.x.start(at: heldX)
+        held = nil
+        lifted = nil
+        lift.jump(to: 0)
+    }
+
+    /// Selects the tab the window does, and returns whether it changed.
+    private func followSelection() -> Bool {
+        guard selection != window.selection else { return false }
+        // The selection leaves the tab that looks selected, which is still the one it was leaving until halfway.
+        if wash.value >= 0.5 {
+            selectionFrom = selection
+            washFrom = slots.first { $0.id == selection }?.tab.shownColor
         }
-        let resized = width != self.width
-        if resized { self.width = width }
-        if changed || sliding || offering {
-            relayout(Motion.slide)
-        } else if selected || located {
-            relayout(Motion.glide)
-        } else if resized {
-            relayout(nil)
-        }
+        wash.jump(to: 0)
+        wash.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : Motion.glide)
+        selection = window.selection
+        return true
     }
 
     /// Gives the selected look to the tab the wash is nearer. Only a tab whose look changes is written, so the wash's
@@ -500,11 +517,7 @@ import SwiftUI
         let spring = Motion.reducesMotion ? nil : spring
         func go<Root: AnyObject>(_ root: Root, _ value: ReferenceWritableKeyPath<Root, SpringValue>, _ target: Double) {
             guard root[keyPath: value].isMoving || root[keyPath: value].target != target else { return }
-            if let spring {
-                root[keyPath: value].move(to: target, on: spring)
-            } else {
-                root[keyPath: value].jump(to: target)
-            }
+            root[keyPath: value].move(to: target, on: spring)
         }
         let live = live.filter { $0.id != torn }
         // The gap for a tab in hand counts as one more tab.
@@ -791,7 +804,7 @@ import SwiftUI
     /// Shows a tab put back once its chip has landed in its place.
     func settled(_ id: UUID) {
         guard torn != id, let slot = slot(id) else { return }
-        if Motion.reducesMotion { slot.ink.move(to: 1, on: Motion.fade(0.15)) } else { slot.ink.jump(to: 1) }
+        slot.ink.move(to: 1, on: Motion.reducesMotion ? Motion.fade(0.15) : nil)
         start()
     }
 

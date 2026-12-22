@@ -108,9 +108,7 @@ import SwiftUI
             if canvases[index].isClosing {
                 // ⇧⌘T brings back a split that's still fading.
                 canvases[index].isClosing = false
-                if spring == nil { canvases[index].ink = SpringValue(1) } else {
-                    canvases[index].ink.move(to: 1, on: Motion.fade(0.15))
-                }
+                canvases[index].ink.move(to: 1, on: spring == nil ? nil : Motion.fade(0.15))
             }
             if canvases[index].grid != nil { canvases[index].grid = spring == nil ? nil : frame }
             if canvases[index].id == moved {

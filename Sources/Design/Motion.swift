@@ -42,7 +42,9 @@ package struct SpringValue {
 
     var isMoving: Bool { value != target || velocity != 0 }
 
-    mutating func move(to target: Double, on spring: Spring) {
+    /// Sends it to `target` on `spring`, or puts it there for nil.
+    mutating func move(to target: Double, on spring: Spring?) {
+        guard let spring else { return jump(to: target) }
         self.target = target
         self.spring = spring
     }
@@ -89,13 +91,6 @@ struct SpringRect {
 
     /// Sends each edge to `rect`'s on `spring`, or puts it there for nil.
     mutating func move(to rect: CGRect, on spring: Spring?) {
-        guard let spring else {
-            minX.jump(to: rect.minX)
-            minY.jump(to: rect.minY)
-            maxX.jump(to: rect.maxX)
-            maxY.jump(to: rect.maxY)
-            return
-        }
         minX.move(to: rect.minX, on: spring)
         minY.move(to: rect.minY, on: spring)
         maxX.move(to: rect.maxX, on: spring)
