@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import QuartzCore
 import Thrush
+import ThrushServer
 import Mutation
 import os
 
@@ -615,9 +616,9 @@ import os
             // The app is quiet once its clients have taken the last of the output.
             while CACurrentMediaTime() < deadline, await processorTime(over: 0.5) > 50 {}
 
-            let server = (try? Data(contentsOf: Server.file)).flatMap { try? JSONDecoder().decode(Server.Address.self, from: $0) }
             guard let appMemory = Self.footprint(of: getpid()),
-                  let serverMemory = server.flatMap({ Self.footprint(of: $0.process) }) else {
+                  let server = TerminalServer.process(file: Server.file),
+                  let serverMemory = Self.footprint(of: server) else {
                 return fail("The run couldn't read the memory the app and its server take")
             }
             // A cursor that takes typing blinks while the app is active, so the app rests as the last tab left it,
