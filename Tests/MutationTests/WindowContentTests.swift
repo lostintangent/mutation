@@ -25,6 +25,32 @@ import Thrush
         nsWindow.close()
     }
 
+    /// A terminal's grid starts right under the strip in every frame of a motion that carries its canvas up under the
+    /// strip, as maximizing the split below another does, rather than running up under the strip and back.
+    @Test func aGridStaysUnderTheStripAsItsCanvasRisesUnderIt() async throws {
+        let top = terminal(), bottom = terminal()
+        let tab = Tab(top)
+        tab.insert(bottom, beside: top.id, on: .vertical)
+        let controller = WindowController(window: Window(tabs: [tab]))
+        let nsWindow = try #require(controller.window)
+        let content = try #require(nsWindow.contentView)
+        func grids(_ view: NSView) -> [CGRect] {
+            view.layer is CAMetalLayer ? [view.convert(view.bounds, to: content)] : view.subviews.flatMap(grids)
+        }
+        #expect(await settles { grids(content).count == 2 })
+        tab.focus = bottom.id
+        tab.isMaximized = true
+        let motion = controller.motion(of: tab)
+        var highest = CGFloat.infinity
+        for _ in 0..<60 {
+            content.layoutSubtreeIfNeeded()
+            highest = min(highest, grids(content).map(\.minY).min() ?? .infinity)
+            guard motion.step(1 / 60) else { break }
+        }
+        #expect(highest >= StripMotion.height - 0.5, "A grid ran \(StripMotion.height - highest) pt up under the strip.")
+        nsWindow.close()
+    }
+
     private func terminal() -> Split {
         let id = UUID()
         return Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
