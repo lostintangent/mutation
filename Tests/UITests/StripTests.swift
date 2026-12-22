@@ -210,44 +210,28 @@ final class StripTests: AppTestCase {
         save("tab-on-other-window")
     }
 
-    /// A row of more tabs than the window holds at 100 pt scrolls beside its pinned tab, fading where it runs past an
-    /// end, and keeps New Tab in the window. A tab held at the row's faded end scrolls it to the end. StripMotionTests
-    /// prove the row at every width down to the window's least.
+    /// A tab pinned from its menu leads a row of more tabs than the window holds, which keeps New Tab in the window.
+    /// StripMotionTests prove how the row scrolls, fades and takes a tab held at its end, at every width down to the
+    /// window's least.
     func testAFullRow() throws {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
         let newTab = window.buttons["New Tab"]
         XCTAssertTrue(newTab.waitForExistence(timeout: 10), app.debugDescription)
-        let strip = window.coordinate(withNormalizedOffset: .zero)
         let pinned = run("echo pinned")
-        strip.withOffset(CGVector(dx: 160, dy: 26)).rightClick()
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 26)).rightClick()
         try XCTUnwrap(shown("Pin Tab"), app.debugDescription).click()
         app.typeKey("t", modifierFlags: .command)
-        let held = run("echo held", notIn: [pinned])
+        let second = run("echo second", notIn: [pinned])
         open("localhost:8999")
         XCTAssertTrue(window.staticTexts["Waiting for localhost:8999"].waitForExistence(timeout: 20),
                       app.debugDescription)
         for _ in 0..<9 { app.typeKey("t", modifierFlags: .command) }
-        run("echo last", notIn: [pinned, held])
+        run("echo last", notIn: [pinned, second])
         XCTAssertTrue(newTab.frame.minX > window.frame.minX && newTab.frame.maxX < window.frame.maxX,
                       "New Tab should stay in the window. \(newTab.frame) in \(window.frame)")
         save("row-at-end")
-
-        // ⌘2 scrolls the row back to the first tab after the pinned one. Held at the row's faded end, that tab scrolls
-        // the row to the end and lands last, where ⌘9 finds it. The row takes about 3 s to get there, and a loaded Mac
-        // can deliver the drag a second late without moving its release, so it holds 5 s.
-        app.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(wait { self.terminal(held) != nil }, app.debugDescription)
-        let end = newTab.frame.minX - window.frame.minX - 48
-        strip.withOffset(CGVector(dx: 210, dy: 26)).click(forDuration: 0.3,
-                                                         thenDragTo: strip.withOffset(CGVector(dx: end, dy: 26)),
-                                                         withVelocity: 600, thenHoldForDuration: 5)
-        app.typeKey("1", modifierFlags: .command)
-        XCTAssertTrue(wait { self.terminal(pinned) != nil }, app.debugDescription)
-        app.typeKey("9", modifierFlags: .command)
-        XCTAssertTrue(wait { self.terminal(held) != nil }, "The held tab should land last. \(app.debugDescription)")
-        save("held-to-end")
     }
 
     /// A double-click on the selected tab's title turns it into a field with the title selected, so typing replaces

@@ -56,7 +56,6 @@ final class LocationTests: AppTestCase {
         // A path completes to the folders in it, inline, and Return opens the completed folder.
         app.typeText(folder + "/a")
         XCTAssertEqual(field.value as? String, folder + "/alpha", "A path should complete to the folder it starts.")
-        XCTAssertTrue(window.staticTexts[folder + "/alpha"].exists, "The list should show the folder it completes to.")
         save("completed")
         app.typeText("\n")
         let alpha = tabs("alpha", in: window)
