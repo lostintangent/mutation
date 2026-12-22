@@ -42,7 +42,7 @@ Thrush's Dark comes through unchanged. In Light the two white inks sit at 4.5:1 
 
 A split that doesn't take keys draws its background at 86%, as [focus](#focus) describes.
 
-**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and all the app's own glass, from the strip to a split's handle, the lists and the palette, becomes the theme's opaque backing with its outline, the treatment [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) gives Latest.
+**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and all the app's own glass, from the strip to a split's handle, the lists and the palette, becomes the theme's opaque backing with its outline. The backing is the theme's background lifted 7% toward its text, the treatment [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) gives Latest.
 
 ![The same window in Dark and Light with Reduce Transparency. The canvas is the theme's opaque background, and the tabs' capsule, New Tab and the corner's capsule are opaque with an outline.](reduce-transparency.png)
 

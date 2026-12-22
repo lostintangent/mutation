@@ -12,25 +12,23 @@ struct Theme: Identifiable, Equatable, Sendable {
     /// The theme in one appearance.
     struct Look: Sendable {
         let original, onGlass: TerminalTheme
+        /// The background lifted 7% toward the text, as Glass in Thrush gives Latest.
         let backing: Terminal.RGB
 
-        /// A look with its backing, or with none given, its background lifted 7% toward its text, about where a theme's
-        /// own surfaces sit.
-        init(_ theme: TerminalTheme, backing: Terminal.RGB?) {
+        init(_ theme: TerminalTheme) {
             let (from, to) = (theme.palette.background, theme.palette.foreground)
             func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) + 0.07 * (Double(b) - Double(a))).rounded()) }
             original = theme
             onGlass = theme.deepenedForGlass()
-            self.backing = backing ?? Terminal.RGB(red: mix(from.red, to.red), green: mix(from.green, to.green),
-                                                   blue: mix(from.blue, to.blue))
+            backing = Terminal.RGB(red: mix(from.red, to.red), green: mix(from.green, to.green),
+                                   blue: mix(from.blue, to.blue))
         }
     }
 
-    init(_ name: String, dark: TerminalTheme, light: TerminalTheme? = nil,
-         backing: (dark: Terminal.RGB, light: Terminal.RGB)? = nil) {
+    init(_ name: String, dark: TerminalTheme, light: TerminalTheme? = nil) {
         self.name = name
-        self.dark = Look(dark, backing: backing?.dark)
-        self.light = light.map { Look($0, backing: backing?.light) }
+        self.dark = Look(dark)
+        self.light = light.map(Look.init)
     }
 
     var id: String { name }
@@ -91,9 +89,8 @@ struct Theme: Identifiable, Equatable, Sendable {
 // MARK: - The themes
 
 extension Theme {
-    /// Thrush's own, which a new install shows, with the backing Glass in Thrush gives Latest.
-    static let thrush = Theme("Thrush", dark: .dark, light: .light,
-                              backing: (dark: rgb(0x1d2934), light: rgb(0xe8eef1)))
+    /// Thrush's own, which a new install shows.
+    static let thrush = Theme("Thrush", dark: .dark, light: .light)
 
     // The gallery's, in their authors' colors. Bundle/Resources/Themes names the source of each and holds its license.
 
