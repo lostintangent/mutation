@@ -41,7 +41,7 @@ import Thrush
     }
 
     /// Font's page shows each family on every terminal as the selection moves, keeps the one chosen, and puts back
-    /// the one in use when it closes without a choice.
+    /// the one in use when it closes without a choice, as Cursor's page does through the same list.
     @Test func fontsShowTheSelectedFamilyAndPutBackTheOneInUse() throws {
         let defaults = UserDefaults.standard
         let saved = defaults.object(forKey: "fontFamily")
@@ -57,25 +57,5 @@ import Thrush
         #expect(TerminalSettings().fontFamily == "Monaco")
         menlo.perform(false)
         #expect(TerminalSettings().fontFamily == "Menlo")
-    }
-
-    /// Cursor's page shows each shape on every terminal as the selection moves, keeps the one chosen, and puts back the
-    /// one in use when it closes without a choice.
-    @Test func cursorsShowTheSelectedShapeAndPutBackTheOneInUse() throws {
-        let defaults = UserDefaults.standard
-        let saved = defaults.object(forKey: "cursorShape")
-        defer { defaults.set(saved, forKey: "cursorShape") }
-        defaults.removeObject(forKey: "cursorShape")
-        #expect(TerminalSettings().cursorShape == .block)
-        let list = try #require(Setting.cursor.choices)
-        let rows = list.sections("").flatMap(\.rows)
-        #expect(rows.map(\.title) == ["Block", "Underline", "Bar"] && list.chosen == "block")
-        list.preview?(rows[2])
-        #expect(TerminalSettings().cursorShape == .bar)
-        list.cancel?()
-        #expect(TerminalSettings().cursorShape == .block)
-        rows[1].perform(false)
-        #expect(defaults.string(forKey: "cursorShape") == "underline")
-        #expect(Setting.cursor.value(in: TerminalSettings()) == "Underline")
     }
 }

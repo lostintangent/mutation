@@ -76,7 +76,7 @@ extension Palette {
     }
 
     /// A command's row, with its menu's symbol, its shortcut and, for a toggle that's on, its checkmark.
-    private static func row(for item: NSMenuItem) -> Row {
+    static func row(for item: NSMenuItem) -> Row {
         let title = item.title
         // A command's symbol draws at the medium weight of the rows' other symbols, which reads beside its title.
         let icon = item.image.map { $0.withSymbolConfiguration(.init(pointSize: 13, weight: .medium)) ?? $0 }

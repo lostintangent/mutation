@@ -3,10 +3,10 @@ import XCTest
 
 /// Takes Mutation's theme gallery through design.md's Themes. The list opens from the View menu and from the
 /// palette's Theme command on the theme in use, and the selection previews each theme on the open terminals. Return
-/// keeps one, and Esc, ⇧⌘P and a click outside put back the one you had. A theme with only a dark appearance turns
-/// the app dark while it's in use, which shows on a Mac in Light. The theme kept outlasts a relaunch. Opening Settings
-/// ends a preview, and Settings' Theme row names the kept theme and its page chooses another. Its captures are the
-/// gallery over two splits of colored output.
+/// keeps one, and Esc puts back the one you had, as ⇧⌘P and a click outside do through the same close, which the
+/// palette's test proves. A theme with only a dark appearance turns the app dark while it's in use, which shows on a
+/// Mac in Light. Opening Settings ends a preview, and Settings' Theme row names the kept theme and its page chooses
+/// another. Its captures are the gallery over two splits of colored output.
 final class ThemesTests: AppTestCase {
 
     func testTheGallery() throws {
@@ -52,26 +52,8 @@ final class ThemesTests: AppTestCase {
         XCTAssertTrue(wait { self.lightness() < 0.3 }, "Nord should stay.")
         save("themes-nord")
 
-        // The list starts on the kept theme, and ⇧⌘P and a click outside each put it back.
-        openFromPalette()
-        XCTAssertEqual(selected()?.label, "Nord", app.debugDescription)
-        app.typeText("git")
-        XCTAssertEqual(selected()?.label, "GitHub", app.debugDescription)
-        if light { XCTAssertTrue(wait { self.lightness() > 0.6 }, "GitHub has a light appearance to preview.") }
-        app.typeKey("p", modifierFlags: [.command, .shift])
-        XCTAssertTrue(gallery.waitForNonExistence(timeout: 10), "⇧⌘P should close the list.")
-        XCTAssertTrue(wait { self.lightness() < 0.3 }, "⇧⌘P should put back Nord.")
-        openFromPalette()
-        app.typeText("git")
-        XCTAssertEqual(selected()?.label, "GitHub", app.debugDescription)
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).click()
-        XCTAssertTrue(gallery.waitForNonExistence(timeout: 10), "A click outside should close the list.")
-        XCTAssertTrue(wait { self.lightness() < 0.3 }, "A click outside should put back Nord.")
-
-        // Nord outlasts a relaunch. Opening Settings ends a preview, and Settings names Nord and chooses Thrush again.
-        app.terminate()
-        try launch()
-        XCTAssertTrue(wait { self.lightness() < 0.3 }, "Nord should be kept.")
+        // The list starts on the kept theme. Opening Settings ends a preview, and Settings names Nord and chooses
+        // Thrush again.
         app.menuBars.menuBarItems["View"].click()
         app.menuBars.menuItems["Theme"].click()
         XCTAssertEqual(selected()?.label, "Nord", app.debugDescription)

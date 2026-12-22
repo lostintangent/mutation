@@ -221,6 +221,14 @@ import Thrush
         withExtendedLifetime(other) {}
     }
 
+    /// A toggle that's on shows the menu's checkmark in its shortcut's place.
+    @Test func aToggleThatsOnShowsItsCheckmark() {
+        let item = NSMenuItem(title: "Secure Keyboard Entry", action: nil, keyEquivalent: "")
+        #expect(Palette.row(for: item).spokenDetail == nil)
+        item.state = .on
+        #expect(Palette.row(for: item).spokenDetail == "On")
+    }
+
     @Test func aShortcutReadsAsTheMenuShowsIt() {
         func shortcut(_ key: String, _ flags: NSEvent.ModifierFlags) -> String? {
             let item = NSMenuItem(title: "", action: nil, keyEquivalent: key)
