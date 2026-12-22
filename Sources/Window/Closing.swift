@@ -57,25 +57,7 @@ extension WindowController {
         let alert = NSAlert()
         alert.messageText = "Quit and close every terminal?"
         alert.informativeText = running(programs) + " Closing ends them, and nothing brings them back."
-        // An alert gives Return to its first button unless it's Cancel, which takes Esc instead. Here Cancel is the
-        // default, so it takes Return, and Esc presses it too while the alert is up.
-        let cancel = alert.addButton(withTitle: "Cancel")
-        cancel.keyEquivalent = "\r"
-        alert.addButton(withTitle: "Close All").hasDestructiveAction = true
-        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53, event.window === alert.window else { return event }
-            cancel.performClick(nil)
-            return nil
-        }
-        let answer = { (response: NSApplication.ModalResponse) in
-            escape.map(NSEvent.removeMonitor)
-            if response == .alertSecondButtonReturn { close() }
-        }
-        if let window {
-            alert.beginSheetModal(for: window, completionHandler: answer)
-        } else {
-            answer(alert.runModal())
-        }
+        alert.ask("Close All", on: window) { $0.hasDestructiveAction = true } answer: { if $0 { close() } }
     }
 
     /// What the sheet says before closing splits whose terminals run a program, or nil when none does or the person
@@ -102,6 +84,27 @@ extension WindowController {
 
     /// The title that asks before closing a tab or split, by the title it shows.
     static func closing(_ title: String) -> String { "Close “\(title)”?" }
+}
+
+extension NSAlert {
+    /// Asks on a window, or on its own without one, with Cancel as the default, and answers whether the person chose
+    /// `title` instead. An alert gives Return to its first button unless it's Cancel, which takes Esc instead. Here
+    /// Cancel takes Return, and Esc presses it too while the alert is up.
+    func ask(_ title: String, on window: NSWindow?, dressing: (NSButton) -> Void, answer: @escaping (Bool) -> Void) {
+        let cancel = addButton(withTitle: "Cancel")
+        cancel.keyEquivalent = "\r"
+        dressing(addButton(withTitle: title))
+        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53, event.window === self.window else { return event }
+            cancel.performClick(nil)
+            return nil
+        }
+        let end = { (response: NSApplication.ModalResponse) in
+            escape.map(NSEvent.removeMonitor)
+            answer(response == .alertSecondButtonReturn)
+        }
+        if let window { beginSheetModal(for: window, completionHandler: end) } else { end(runModal()) }
+    }
 }
 
 extension View {

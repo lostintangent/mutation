@@ -14,31 +14,16 @@ import AppKit
         alert.messageText = title(pasting: text, into: program)
         alert.informativeText = "\(program) takes each line as if you’d typed it and pressed Return."
         alert.accessoryView = box(showing: lines(of: text), fontFamily: fontFamily)
-        // An alert gives Return to its first button unless it's Cancel, which takes Esc instead. Here Cancel is the
-        // default, so it takes Return, and Esc presses it too while the alert is up.
-        let cancel = alert.addButton(withTitle: "Cancel")
-        cancel.keyEquivalent = "\r"
-        let paste = alert.addButton(withTitle: "Paste")
-        paste.keyEquivalent = "v"
-        paste.keyEquivalentModifierMask = .command
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = "Don’t ask again"
-        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53, event.window === alert.window else { return event }
-            cancel.performClick(nil)
-            return nil
+        let pastes = await withCheckedContinuation { answer in
+            alert.ask("Paste", on: window) { paste in
+                paste.keyEquivalent = "v"
+                paste.keyEquivalentModifierMask = .command
+            } answer: { answer.resume(returning: $0) }
         }
-        let response = if let window {
-            await withCheckedContinuation { answer in
-                alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
-            }
-        } else {
-            alert.runModal()
-        }
-        escape.map(NSEvent.removeMonitor)
-        guard response == .alertSecondButtonReturn else { return false }
-        if alert.suppressionButton?.state == .on { TerminalSettings().asksBeforePasting = false }
-        return true
+        if pastes, alert.suppressionButton?.state == .on { TerminalSettings().asksBeforePasting = false }
+        return pastes
     }
 
     /// The sheet's title, which counts the lines, or asks about Return for one line that ends with a new line.
