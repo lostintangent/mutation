@@ -217,10 +217,7 @@ import Thrush
     func closeList(refocus: Bool = true) {
         guard strip.list != nil else { return }
         strip.list = nil
-        guard refocus else { return }
-        // The list's view lets the keyboard go now, while it fades out, rather than when it leaves the window.
-        window?.makeFirstResponder(nil)
-        keyboard.focus()
+        if refocus { keyboard.returnToSplit() }
     }
 
     /// The window's content, which holds its SwiftUI view and keeps the system from moving the window. The empty

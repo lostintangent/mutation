@@ -416,12 +416,11 @@ private struct LocationField: View {
         }
     }
 
-    /// Gives the keyboard back to the focused split, or to the one the field just opened. The field fades out after
-    /// it closes, so it lets the keyboard go now, and what's typed until the split takes it waits for the split.
+    /// Gives the keyboard back to the focused split, or to the one the field just opened. What's typed until the split
+    /// takes it waits for the split.
     private func close() {
         guard window.isLocating else { return }
         window.isLocating = false
-        controller.keyboard.focus()
-        controller.window?.makeFirstResponder(nil)
+        controller.keyboard.returnToSplit()
     }
 }

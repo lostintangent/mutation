@@ -238,8 +238,7 @@ import Thrush
         if let view = keyboard as? NSView, view.window === window, !controller.keyboard.isClosing(view) {
             window.makeFirstResponder(view)
         } else {
-            controller.keyboard.focus()
-            window.makeFirstResponder(nil)
+            controller.keyboard.returnToSplit()
         }
         keyboard = nil
     }

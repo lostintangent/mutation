@@ -85,10 +85,7 @@ struct TitleField: NSViewRepresentable {
             if let text, text != original { Workspace.shared.rename(tab, text) }
             guard let controller else { return }
             if controller.model.renaming == tab.id { controller.model.renaming = nil }
-            if givingBackKeyboard {
-                controller.keyboard.focus()
-                controller.window?.makeFirstResponder(nil)
-            }
+            if givingBackKeyboard { controller.keyboard.returnToSplit() }
         }
     }
 }

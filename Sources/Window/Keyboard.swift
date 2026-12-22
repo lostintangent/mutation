@@ -41,14 +41,12 @@ import SwiftUI
 
     // MARK: To a split
 
-    /// Gives the keyboard to a split, or to the one the selected tab focuses. A split already in the window, as a shown
-    /// tab's is, takes it in this update, so the frame that shows the split draws it with the keyboard. A new split's
-    /// views are placed by SwiftUI after this update, and a busy window can take a while to place them, so the keyboard
-    /// waits for them however long they take, until another focus takes its place or the split closes. A split that
-    /// holds the keyboard already keeps it where it is, in its find field say. The keys typed on the way reach the
-    /// split once it takes the keyboard.
-    func focus(_ split: UUID? = nil) {
-        let split = split ?? model.selectedTab.focus
+    /// Gives the keyboard to a split. A split already in the window, as a shown tab's is, takes it in this update, so
+    /// the frame that shows the split draws it with the keyboard. A new split's views are placed by SwiftUI after this
+    /// update, and a busy window can take a while to place them, so the keyboard waits for them however long they
+    /// take, until another focus takes its place or the split closes. A split that holds the keyboard already keeps it
+    /// where it is, in its find field say. The keys typed on the way reach the split once it takes the keyboard.
+    func focus(_ split: UUID) {
         if pending != split { held = [] }
         pending = split
         take(split)
@@ -79,6 +77,13 @@ import SwiftUI
         if hasClosed(previous), pending == nil, let responder = window?.firstResponder, responder !== window,
            !isIn(previous) { return }
         focus(split)
+    }
+
+    /// Gives the keyboard back to the split the selected tab focuses, from a field or a list that's closing. It lets the
+    /// keyboard go now, while it fades out, rather than when it leaves the window.
+    func returnToSplit() {
+        focus(model.selectedTab.focus)
+        controller.window?.makeFirstResponder(nil)
     }
 
     /// Whether a view takes the keyboard for a split that has closed, as a closing split's do until they've moved out
