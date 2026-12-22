@@ -23,8 +23,9 @@ import Testing
         func hiddenKeyboard() -> NSView? {
             keyboards(content).first { $0 !== visible && !$0.isDescendant(of: visible) && !visible.isDescendant(of: $0) }
         }
-        // The hidden tab joins the window a turn after the selected one.
-        #expect(await settles { hiddenKeyboard() != nil })
+        // The hidden tab joins the window a turn after the selected one, and only once the keyboard has settled in b
+        // can AppKit move it.
+        #expect(await settles { hiddenKeyboard() != nil && controller.keyboard.pending == nil })
         let behind = try #require(hiddenKeyboard())
 
         nsWindow.makeFirstResponder(behind)

@@ -12,7 +12,7 @@ import SwiftUI
     /// The split the keyboard is on its way to, until it takes it, another focus takes its place or it closes. The
     /// window opens with the keyboard on its way to the selected tab's focus, whichever terminal mounts first, unless
     /// the palette or the location field opens before that.
-    private lazy var pending: UUID? = model.selectedTab.focus
+    private(set) lazy var pending: UUID? = model.selectedTab.focus
     /// The split the keyboard is in, whether its own view has it or a field of its own, such as its find bar's.
     private(set) var holder: UUID?
     /// Whether a press is on its way to a view, which might take the keyboard.
