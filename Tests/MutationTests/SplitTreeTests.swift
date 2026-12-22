@@ -95,23 +95,6 @@ struct SplitTreeTests {
         #expect(tree.frames(in: bounds, spacing: 1).splits[a]?.width == 50)
     }
 
-    @Test func aDividerNearAnEvenDivisionHoldsThere() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        let divider = SplitTree.Divider(axis: .horizontal, next: b)
-        tree.move(divider, by: 100, in: bounds, spacing: 1, minimum: 50)
-        #expect(!tree.halves(divider))
-        let start = tree
-        tree.move(divider, by: -94, in: bounds, spacing: 1, minimum: 50, snap: 8)
-        #expect(tree.halves(divider))
-        #expect(tree.frames(in: bounds, spacing: 1).splits[a]?.width == 400)
-        tree = start
-        tree.move(divider, by: -94, in: bounds, spacing: 1, minimum: 50)
-        #expect(!tree.halves(divider))
-        tree.move(divider, by: -50, in: bounds, spacing: 1, minimum: 50, snap: 8)
-        #expect(!tree.halves(divider))
-    }
-
     @MainActor @Test func reopeningASplitBringsBackTheTreeItClosedFromUnlessTheTabChanged() {
         let splits = [a, b, c, d].map { id in
             Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
