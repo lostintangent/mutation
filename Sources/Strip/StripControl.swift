@@ -26,9 +26,9 @@ struct StripControl: NSViewRepresentable {
         /// moves, and whether the window server has been offered the drag. On some Macs it takes a drag it's handed
         /// from a drag event, and on others it declines at once, so the strip moves the window itself.
         private var windowMove: (mouse: CGPoint, origin: CGPoint, isOffered: Bool)?
-        /// Where the sound buttons' and New Tab's tooltips are, and the corner's halves', which follow the trailing edge.
-        private var tips: [CGRect] = []
-        private var cornerTips: [(frame: CGRect, tag: NSView.ToolTipTag)] = []
+        /// The tooltips by where they are: one on each of the strip's buttons, and one where each tab's sound button
+        /// would be, which says nothing until the button shows.
+        private var tips: [CGRect: NSView.ToolTipTag] = [:]
         /// What accessibility finds over the tabs' capsule.
         fileprivate lazy var group = TabGroup(self)
 
@@ -62,10 +62,7 @@ struct StripControl: NSViewRepresentable {
             let local = convert(point, from: superview)
             guard bounds.contains(local), !motion.trailingFrame.contains(local) else { return nil }
             // The title field of a tab being renamed takes its own clicks.
-            if let renaming = model.renaming, let slot = motion.slots.first(where: { $0.id == renaming }),
-               motion.frame(of: slot).contains(local) {
-                return nil
-            }
+            if let slot = model.renaming.flatMap(motion.slot), motion.frame(of: slot).contains(local) { return nil }
             return self
         }
 
@@ -321,34 +318,19 @@ struct StripControl: NSViewRepresentable {
         private func updateToolTips() {
             let visible = motion.capsuleFrame
             if group.frame != visible { group.frame = visible }
-            let (plus, chevron) = motion.newTabFrame.divided(atDistance: StripMotion.capsuleHeight, from: .minXEdge)
-            // Each tab keeps a rect where its sound button would be, which says nothing until the button shows.
-            let tips = motion.slots.filter { !$0.isClosing && !$0.isPinned }.map { slot in
-                motion.soundFrame(of: slot).intersection(visible)
-            }.filter { !$0.isEmpty } + [plus, chevron]
-            // A resize that leaves every tab in place leaves their tooltips alone, and moves only the corner's.
-            if tips != self.tips {
-                self.tips = tips
-                removeAllToolTips()
-                cornerTips = []
-                for frame in tips { addToolTip(frame, owner: self, userData: nil) }
+            let sounds = motion.live.filter { !$0.isPinned }.map { motion.soundFrame(of: $0).intersection(visible) }
+            let frames = Set(sounds.filter { !$0.isEmpty } + StripMotion.Button.allCases.map { motion.frame(of: $0) })
+            // Only what moved is added again, so a resize that leaves every tab in place moves only the corner's.
+            for (frame, tag) in tips where !frames.contains(frame) {
+                removeToolTip(tag)
+                tips[frame] = nil
             }
-            let corner = motion.cornerFrame
-            let (settings, palette) = corner.divided(atDistance: corner.width / 2, from: .minXEdge)
-            guard [settings, palette] != cornerTips.map(\.frame) else { return }
-            for tip in cornerTips { removeToolTip(tip.tag) }
-            cornerTips = [settings, palette].map { ($0, addToolTip($0, owner: self, userData: nil)) }
+            for frame in frames where tips[frame] == nil { tips[frame] = addToolTip(frame, owner: self, userData: nil) }
         }
 
         func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
                   userData: UnsafeMutableRawPointer?) -> String {
-            switch motion.button(at: point) {
-            case .newTab: return "New Tab"
-            case .newTabList: return "More ways to open a tab"
-            case .settings: return "Settings"
-            case .palette: return "Command Palette"
-            case nil: break
-            }
+            if let button = motion.button(at: point) { return button.help }
             // An empty tooltip shows nothing.
             guard let slot = motion.slot(at: point), motion.hasSoundButton(slot),
                   motion.soundFrame(of: slot).contains(point) else { return "" }
@@ -406,7 +388,7 @@ struct StripControl: NSViewRepresentable {
         }
 
         private func tabElements() -> [TabElement] {
-            let slots = motion.slots.filter { !$0.isClosing }
+            let slots = motion.live
             elements = Dictionary(uniqueKeysWithValues: slots.map { slot in
                 (slot.id, elements[slot.id] ?? TabElement(self, slot.id, in: group))
             })
@@ -439,7 +421,7 @@ struct StripControl: NSViewRepresentable {
         /// Reads a tab on the main actor, where AppKit asks its elements, or gives nil once it's closing or gone.
         nonisolated fileprivate func read<T: Sendable>(_ id: UUID, _ body: @MainActor (Control, StripMotion.Slot) -> T?) -> T? {
             MainActor.assumeIsolated {
-                motion.slots.first { $0.id == id && !$0.isClosing }.flatMap { body(self, $0) }
+                motion.slot(id).flatMap { body(self, $0) }
             }
         }
 

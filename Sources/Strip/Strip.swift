@@ -268,7 +268,7 @@ private struct PinnedHairline: View {
     let motion: StripMotion
 
     var body: some View {
-        let slots = motion.slots.filter { !$0.isClosing }
+        let slots = motion.live
         if slots.first?.isPinned == true, let first = slots.first(where: { !$0.isPinned }) {
             Capsule()
                 .fill(Hairline.ink)
