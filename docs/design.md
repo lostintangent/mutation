@@ -42,7 +42,7 @@ Thrush's Dark comes through unchanged. In Light the two white inks sit at 4.5:1 
 
 A split that doesn't take keys draws its background at 86%, as [focus](#focus) describes.
 
-**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and the strip's glass becomes the theme's opaque backing with its outline, the treatment [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) gives Latest.
+**Reduce Transparency** and **Increase Contrast** draw the opaque theme, and all the app's own glass, from the strip to a split's handle, the lists and the palette, becomes the theme's opaque backing with its outline, the treatment [Glass in Thrush](https://github.com/lostintangent/thrush/blob/main/docs/design/glass.md) gives Latest.
 
 ![The same window in Dark and Light with Reduce Transparency. The canvas is the theme's opaque background, and the tabs' capsule, New Tab and the corner's capsule are opaque with an outline.](reduce-transparency.png)
 
@@ -96,7 +96,7 @@ From the leading edge, the strip holds the window buttons, one glass capsule wit
 
 **Icons.** A terminal's icon is a chevron in its tint, and a page's is its favicon, or `globe` until it has one. A favicon draws with 3.5 pt corners, so a square one with its own background sits on the glass as softly as the icons beside it. A tab's title is the spec's: the program's title, or else the running program, or else the folder, unless a person has given the tab one, which no program's title replaces.
 
-**The title card.** Resting the pointer on a tab for 0.5 s hangs a card of glass under it, 6 pt below the tabs' capsule with its leading edge on the tab's. It holds the tab's whole title at 13 pt and medium weight in the label color. Under that, at 12 pt in the secondary label color, is a terminal's folder with `~` for home, or a page's address without `https://` or `www.`. A tab of several splits shows its focused split's. Every tab has a card, pinned tabs included, so a title that fades out at its end is a rest away and a title that fits still says where it is. The card is as wide as its longer line, never narrower than its tab and at most 320 pt. A longer title wraps to three lines, and a folder or address too long for the card is truncated in the middle, as Finder does. It stays 8 pt inside the window and never takes a click. It's the tab's only tooltip, and on the sound mark it steps aside for the mark's own. [Tabs in motion](#tabs-in-motion) shows how it comes and goes. With Reduce Transparency or Increase Contrast it's the theme's opaque backing with its outline, as the strip is. VoiceOver doesn't read the card, since the tab speaks its title, and the folder or address is the tab's help.
+**The title card.** Resting the pointer on a tab for 0.5 s hangs a card of glass under it, 6 pt below the tabs' capsule with its leading edge on the tab's. It holds the tab's whole title at 13 pt and medium weight in the label color. Under that, at 12 pt in the secondary label color, is a terminal's folder with `~` for home, or a page's address without `https://` or `www.`. A tab of several splits shows its focused split's. Every tab has a card, pinned tabs included, so a title that fades out at its end is a rest away and a title that fits still says where it is. The card is as wide as its longer line, never narrower than its tab and at most 320 pt. A longer title wraps to three lines, and a folder or address too long for the card is truncated in the middle, as Finder does. It stays 8 pt inside the window and never takes a click. It's the tab's only tooltip, and on the sound mark it steps aside for the mark's own. [Tabs in motion](#tabs-in-motion) shows how it comes and goes. VoiceOver doesn't read the card, since the tab speaks its title, and the folder or address is the tab's help.
 
 ![The title card in Dark and Light, on a strip of 140 pt tabs. In Dark the pointer rests on a terminal tab whose title, a running swift test command, fades out after “swift test --”, and the card under it reads the whole command over ~/Desktop/mutation. In Light the pointer rests on Spotify's tab, and the card reads “Spotify – Web Player: Music for everyone” over open.spotify.com.](title-card.png)
 
@@ -319,7 +319,7 @@ Every split has a handle, a capsule of glass with the split's four buttons, and 
 
 ![The handle up close in four states, each under the strip. In a tab of one split in Dark it holds Split Right, Split Down and Close Split, and the pointer on Split Right shows its tooltip. On a maximized split in Light the pointer is on Restore Split. With Reduce Transparency the grip in Dark and the handle in Light are the theme's opaque backing with an outline, as the corner's capsule above them is.](handle-states.png)
 
-With Reduce Transparency or Increase Contrast the grip and the handle are the theme's opaque backing with its outline, as the strip is. With Reduce Motion the grip fades as it always does, it cross-fades with the handle in place in 0.15 s rather than changing size, and Option's badges cross-fade in 0.12 s. VoiceOver offers Split Right, Split Down, the same with the other kind, Maximize Split or Restore Split, Mute Split or Unmute Split, and Close Split as custom actions on every split, a page's included, whether its grip shows or not.
+With Reduce Motion the grip fades as it always does, it cross-fades with the handle in place in 0.15 s rather than changing size, and Option's badges cross-fade in 0.12 s. VoiceOver offers Split Right, Split Down, the same with the other kind, Maximize Split or Restore Split, Mute Split or Unmute Split, and Close Split as custom actions on every split, a page's included, whether its grip shows or not.
 
 ### Creating, resizing and closing
 
@@ -366,7 +366,7 @@ A split moves by its handle and a tab by itself, and they move the same way. Wha
 
 ![Six moments of one move in Dark. The server's grip has grown into the chip under the pointer. A slab shows the trailing half of Vim's canvas. The slab has glided to the bottom half. A tenth of a second into the drop, the divider is partway across Vim, uncovering the server's text under a slab that's fading, and the build's divider is partway down the canvas the server left. The server sits between Vim and the build, which fills its column. Off the window, a small sheet of glass holds the chip at its top leading corner.](moving-steps.png)
 
-**The slab** is the system's regular glass in the shape of what a drop will fill, below the strip and inset 6 pt, with a soft shadow. Its corners are 10 pt, the window's 16 pt less the inset, so a slab in a corner of the window follows it. The glass is washed with the split's tint as a selected tab is, and at its center are the split's icon at 20 pt and its title at 15 pt. A slab too narrow for its title shows the icon alone. The chip is glass above the slab, so the icon and title blur away where it covers them. With Reduce Transparency or Increase Contrast the slab is the theme's opaque backing with its outline, as the strip is, and keeps its tint.
+**The slab** is the system's regular glass in the shape of what a drop will fill, below the strip and inset 6 pt, with a soft shadow. Its corners are 10 pt, the window's 16 pt less the inset, so a slab in a corner of the window follows it. The glass is washed with the split's tint as a selected tab is, and at its center are the split's icon at 20 pt and its title at 15 pt. A slab too narrow for its title shows the icon alone. The chip is glass above the slab, so the icon and title blur away where it covers them. The slab keeps its tint when it's opaque.
 
 ![The same hover in Dark and Light with Reduce Transparency. The slab and the chip are opaque with an outline, the slab keeps its blue, and nothing shows through either.](moving-reduce-transparency.png)
 
@@ -506,7 +506,7 @@ The quick terminal is one terminal that's a keystroke away from any app. It's a 
 
 With nothing typed it lists the other open tabs, most recently used first, then the actions used last, so ⇧⌘P and Return go back to the tab you were last in, the way ⌘Tab goes back to an app. Typing matches letters in order, and a match at the start of a word ranks above one inside it. The letters a row matched draw bold. When nothing matches, the list is one centered row that reads "No matches" in the secondary text, and Return does nothing. ↑ and ↓ move the selection, Return acts and Esc, ⇧⌘P or a click outside closes. A click on a row acts on it, and the pointer alone never moves the selection. Return on a tab selects it, in any window. On a folder it opens a tab there, and with ⌥ a split. On an action it runs it on the focused split.
 
-The panel grows from 96% as it fades in over 0.12 s and fades out in 0.1 s, and only fades with Reduce Motion. The list changes at once as you type, with no motion. With Reduce Transparency or Increase Contrast the panel is the theme's opaque backing with its outline, as the strip is. With Increase Contrast the selected row's fill is deeper and has a 1 pt outline, so the selection never rests on a faint fill alone.
+The panel grows from 96% as it fades in over 0.12 s and fades out in 0.1 s, and only fades with Reduce Motion. The list changes at once as you type, with no motion. With Increase Contrast the selected row's fill is deeper and has a 1 pt outline, so the selection never rests on a faint fill alone.
 
 **Settings are in the palette too.** Typing finds each of [Settings](#settings)' rows under its own header, drawn as an action's row with the setting's value where a shortcut would be. With nothing typed none of them list. Return on a choice turns the palette into that choice's list, as Theme always has: the selection starts on the one in use, ↑ and ↓ preview it on the terminals, Return keeps it, and Esc puts back the one you had. Return or a click flips a switch and leaves the palette open, since the next one may want flipping too. Font Size steps with its two buttons, and with − and + while its row is selected, which then don't type into the field. The hotkey records in its row. Theme in the View menu is the Theme setting, so the palette lists it once, with its value. Settings itself, with ⌘, beside it, is an action that opens the list under the gear.
 
@@ -573,7 +573,7 @@ The terminals move to the new version too. As the new version opens, before any 
 
 ![Release notes over a tab of three splits. In Dark, an update: Mutation's icon beside "Mutation 0.14 is ready" and that it installs when you quit, a New Features list and a Bug Fixes list with inline code, and Later beside Restart in the accent color. In Light, What's New for the same version, released December 7, with a link in the accent color and notes longer than the panel fading under its bottom edge beside the scroller, over Done.](release-notes.png)
 
-Return presses the default button. Esc, ⌘W and a click outside the panel close it as Later or Done do. A click on a link closes the panel and opens the link in a web tab beside the selected one. The panel grows from 96% as it fades in over 0.12 s and fades out in 0.1 s, as the palette does, and only fades with Reduce Motion. With Reduce Transparency or Increase Contrast it's the theme's opaque backing with its outline. With no window open, it's a window of its own of the same glass, centered on the screen.
+Return presses the default button. Esc, ⌘W and a click outside the panel close it as Later or Done do. A click on a link closes the panel and opens the link in a web tab beside the selected one. The panel grows from 96% as it fades in over 0.12 s and fades out in 0.1 s, as the palette does, and only fades with Reduce Motion. With no window open, it's a window of its own of the same glass, centered on the screen.
 
 What's New opens the panel at once, with the system's small spinner in the notes' place until they arrive from GitHub. When GitHub can't be reached, that place says "The notes couldn't load." in the secondary label color, with a link to the release's page.
 
@@ -638,30 +638,10 @@ A row is 30 pt tall, as in New Tab's list, with a 16 pt symbol in the secondary 
 
 **Opening and closing.** The list fades in over 0.12 s, as New Tab's does. ⌘, opens it with its first row selected, and the gear opens it with none selected until the pointer or an arrow reaches one, so a stray key changes nothing. With no window open, ⌘, opens one first, and from the menu bar item Mutation comes forward with it. Esc on the rows, ⌘,, the gear or a click anywhere else closes it. Going to a page and back, the rows cross-fade in 0.12 s while the list's height travels with Glide and its top and trailing edges stay put. With Reduce Motion the height changes at once. A terminal's cursor goes hollow while the list is open.
 
-**Keys and VoiceOver.** ↑ and ↓ move the selection, Return acts on a row, → opens a choice as Return does, and typing selects the row that starts with what's typed, as in a menu. VoiceOver hears a list named Settings. A row reads its name and its value, “Font, SF Mono”, a switch is a switch, and on a page the choice in use reads as selected. With Reduce Transparency or Increase Contrast the list is the theme's opaque backing with its outline, as the strip is.
+**Keys and VoiceOver.** ↑ and ↓ move the selection, Return acts on a row, → opens a choice as Return does, and typing selects the row that starts with what's typed, as in a menu. VoiceOver hears a list named Settings. A row reads its name and its value, “Font, SF Mono”, a switch is a switch, and on a page the choice in use reads as selected.
 
 ![The list with Reduce Transparency, in Dark and Light. In Dark it's opaque with an outline, with Theme selected. In Light it shows Option as Meta's four choices, with Left Option Key selected and checked, over the note about what a Meta key sends.](settings-reduce-transparency.png)
 
 [The palette finds every setting too](#the-command-palette), for whoever would sooner type its name.
 
 **Secure Keyboard Entry** is a checked item in the Mutation menu under Settings, as it is in Terminal, with `lock.shield`, and it's saved like a setting. While it's on and Mutation has the keys, in a window or the quick terminal's sheet, macOS keeps every other app from reading what's typed. It turns off whenever Mutation loses the keys, so no other app inherits it.
-
-## What this needs from Thrush
-
-The app uses only Thrush's public API, so each of these is a library feature that every app gets.
-
-| Need | Used for |
-| --- | --- |
-| `TerminalTheme.backgroundOpacity`, which draws the theme's background below full opacity over whatever is behind the view and keeps every other color opaque | Glass, and the denser glass of an unfocused split |
-| A grid that reflows on every frame of a divider's travel | Creating, resizing and closing splits |
-| Output arriving, for a tab that isn't showing | The Activity mark |
-| The running program | Titles, a long command's notification among them |
-| A terminal's program ending | Closing its split |
-| The local addresses a terminal shows | The address button and the field's list |
-| The grid's size as it changes | The size badge |
-| Command marks drawn and acted on by the view: the bar in the padding, the jump between prompts and the selection of a command's output | [Commands](#commands) |
-| A command's start, and its end with its status, as each happens | The Failed and Finished marks, and a long command's notification |
-| The bell and a program's notifications, as each happens | The Bell mark and [notifications](#notifications) |
-| A paste of several lines, or one that ends with a new line, held for the app's answer while the program hasn't turned bracketed paste on | [Pasting](#pasting) |
-| A cursor shape the view draws until the program asks for its own, and again once it asks for the default | Cursor in [Settings](#settings) |
-| A server that runs the app's new build in its own place, keeping every shell and its screen | [Updates](#updates) |
