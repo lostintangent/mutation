@@ -45,9 +45,7 @@ struct TerminalSettings: DynamicProperty {
 
     /// The size of a cell of the font in use at `size` points on a screen of `scale`.
     static func cell(size: Double, scale: CGFloat) -> CGSize {
-        let font = TerminalSettings().family
-            .flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
-            ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        let font = NSFont.terminal(TerminalSettings().family, size: size)
         let width = ("0" as NSString).size(withAttributes: [.font: font]).width
         return CGSize(width: width, height: (size * 18 / 14 * scale).rounded() / scale)
     }
@@ -114,6 +112,14 @@ extension TerminalView {
         self.init(client, isActive: isActive, theme: settings.theme(focused: isFocused), fontFamily: family,
                   fontSize: settings.size(zoom: zoom), cursorShape: settings.cursorShape,
                   confirmPaste: confirmPaste, optionAsMeta: settings.optionAsMeta, menuItems: menuItems)
+    }
+}
+
+extension NSFont {
+    /// The font a terminal draws a family in, or SF Mono, the system's, for none or one that isn't installed.
+    static func terminal(_ family: String?, size: CGFloat) -> NSFont {
+        family.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
+            ?? .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 }
 

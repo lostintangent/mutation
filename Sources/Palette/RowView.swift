@@ -104,8 +104,7 @@ extension Palette.Row {
     /// The face the row's title draws in: its family's, or the system's at `weight` for any other row.
     func face(weight: Font.Weight = .regular) -> Font {
         guard case .sample(let family) = detail else { return .system(size: 13, weight: weight) }
-        let font = family.isEmpty ? nil : NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: 13)
-        return Font(font ?? .monospacedSystemFont(ofSize: 13, weight: .regular))
+        return Font(NSFont.terminal(family.isEmpty ? nil : family, size: 13))
     }
 
     /// The title, with the letters what's typed matched in bold, so a row shows why it's there.

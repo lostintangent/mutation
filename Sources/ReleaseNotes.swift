@@ -398,12 +398,10 @@ private struct NotesView: View {
     var body: some View {
         if let release = notes.release {
             let blocks = ReleaseNotes.blocks(of: release.notes)
-            let code = TerminalSettings().family.flatMap {
-                NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 12)
-            } ?? .monospacedSystemFont(ofSize: 12, weight: .regular)
+            let code = Font(NSFont.terminal(TerminalSettings().family, size: 12))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(blocks.indices, id: \.self) { index in
-                    BlockView(block: blocks[index], code: Font(code))
+                    BlockView(block: blocks[index], code: code)
                         .padding(.top, index == 0 ? 0 : Self.space(between: blocks[index - 1].kind, and: blocks[index].kind))
                 }
             }

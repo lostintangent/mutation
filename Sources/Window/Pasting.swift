@@ -63,8 +63,7 @@ import AppKit
 
     /// The paste in the terminal's font at 12 pt, in a box 8 lines tall that scrolls, with lines that don't wrap.
     static func box(showing lines: [String], fontFamily: String?) -> NSView {
-        let font = fontFamily.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 12) }
-            ?? .monospacedSystemFont(ofSize: 12, weight: .regular)
+        let font = NSFont.terminal(fontFamily, size: 12)
         // The box shows 8 whole lines, and its margins hold the space above and below them, since a text container's
         // inset scrolls with the text and would leave room for a sliver of the ninth line under the eighth.
         let line = NSLayoutManager().defaultLineHeight(for: font)
