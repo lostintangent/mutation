@@ -9,7 +9,7 @@ struct WorkspaceCommands: Commands {
     private var settings = TerminalSettings()
     private var window: Window? { workspace.front }
     /// What the menus show of the window in front, which the commands read rather than the window and its tab.
-    private var shown: MenuState { workspace.menuState }
+    private var shown: MenuState { Menus.shared.state }
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -312,7 +312,7 @@ private struct MenuLabel: View {
     let symbol: String
 
     var body: some View {
-        if Workspace.shared.menuState.showsSymbols {
+        if Menus.shared.state.showsSymbols {
             Label { Text(title) } icon: { menuImage(symbol, title) }
         } else {
             Text(title)
@@ -331,6 +331,37 @@ private struct MenuLabel: View {
     let image = Image(nsImage: NSImage(systemSymbolName: name, accessibilityDescription: title) ?? NSImage())
     menuImages[[name, title]] = image
     return image
+}
+
+/// Keeps what the menus show up to date from launch. SwiftUI rebuilds the menu bar for each change, which costs a
+/// motion's frame several milliseconds, so a change waits until nothing moves, unless a menu opens or a key a menu
+/// could take comes first.
+@MainActor @Observable final class Menus {
+    static let shared = Menus()
+
+    private(set) var state = MenuState()
+    /// What changed and waits to show.
+    @ObservationIgnored private var next: MenuState?
+
+    func follow(_ workspace: Workspace) {
+        Task {
+            for await state in Observations({ MenuState(workspace) }) where state != (next ?? self.state) {
+                if next == nil { whenStill { _ = Menus.shared.update() } }
+                next = state
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) {
+            _ in MainActor.assumeIsolated { _ = Menus.shared.update() }
+        }
+    }
+
+    /// Shows what changed, if anything has, and returns whether it had.
+    func update() -> Bool {
+        guard let next else { return false }
+        self.next = nil
+        if next != state { state = next }
+        return true
+    }
 }
 
 /// What the menus show of the window in front and its tab, so the menu bar rebuilds only when what it shows changes.

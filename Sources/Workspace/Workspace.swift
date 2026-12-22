@@ -34,11 +34,6 @@ import Thrush
     package var lastUsed: Window? { front ?? windows.last }
     /// The quick terminal's split, from its first summon until its program ends.
     var quick: Split?
-    /// What the menus show of the window in front, from launch. SwiftUI rebuilds the menu bar for each change, which
-    /// costs a motion's frame several milliseconds, so a change waits until nothing moves, unless a menu opens or a
-    /// key a menu could take comes first.
-    private(set) var menuState = MenuState()
-    @ObservationIgnored private var nextMenuState: MenuState?
     @ObservationIgnored private var controllers: [UUID: WindowController] = [:]
     private var closed: [Closed] = []
     /// Set as the app quits, when windows close without closing their terminals.
@@ -132,26 +127,10 @@ import Thrush
 
     /// Opens the windows saved at the last quit, with the one that was in front in front again, or a new window.
     func launch() {
-        Task {
-            for await state in Observations({ MenuState(self) }) where state != (nextMenuState ?? menuState) {
-                if nextMenuState == nil { whenStill { _ = Workspace.shared.updateMenus() } }
-                nextMenuState = state
-            }
-        }
-        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) {
-            _ in MainActor.assumeIsolated { _ = Workspace.shared.updateMenus() }
-        }
+        Menus.shared.follow(self)
         guard let front = lastUsed else { return newWindow() }
         for window in windows where window !== front { show(window) }
         show(front)
-    }
-
-    /// Shows what changed in the menus, if anything has, and returns whether it had.
-    func updateMenus() -> Bool {
-        guard let state = nextMenuState else { return false }
-        nextMenuState = nil
-        if state != menuState { menuState = state }
-        return true
     }
 
     /// Opens a window, or brings it to the front. A new window fills `frame` on the screen when there is one.

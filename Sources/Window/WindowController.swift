@@ -115,7 +115,7 @@ import Thrush
                 Self.lastInput = event.timestamp
                 // A key a menu could take finds the menus showing what changed: they update now, and the key comes
                 // back a moment later, once SwiftUI has rebuilt them.
-                if event.type == .keyDown, event.modifierFlags.contains(.command), Workspace.shared.updateMenus() {
+                if event.type == .keyDown, event.modifierFlags.contains(.command), Menus.shared.update() {
                     DispatchQueue.main.async { NSApp.postEvent(event, atStart: true) }
                     return true
                 }
