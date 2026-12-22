@@ -130,7 +130,6 @@ import SwiftUI
     package func windowDidResignKey(_ notification: Notification) {
         // The paste sheet takes the keyboard from the sheet it asks on, which stays.
         guard sheet?.attachedSheet == nil else { return }
-        workspace.quick?.isInFront = false
         dismiss()
     }
 
@@ -157,8 +156,7 @@ import SwiftUI
         if let screen { rest = Self.frame(on: screen.frame, visible: screen.visibleFrame, share: share(on: screen)) }
         // It's made where it first shows, so its terminal measures its grid and attaches while it's away. A window
         // made with no size is on no screen, and its terminal's layer would keep a scale of 0 and show nothing.
-        let sheet = Sheet(content: SheetContent(), rest: rest,
-                          under: screen?.frame.maxY ?? rest.maxY)
+        let sheet = Sheet(rest: rest, under: screen?.frame.maxY ?? rest.maxY)
         sheet.delegate = self
         sheet.contentView?.layoutSubtreeIfNeeded()
         self.sheet = sheet

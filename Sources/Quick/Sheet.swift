@@ -24,8 +24,8 @@ final class Sheet: NSPanel {
     /// The sheet's last slide, which Core Animation plays.
     private var slide: Slide?
 
-    init(content: SheetContent, rest: CGRect, under top: CGFloat) {
-        let hosting = HostingView(rootView: content)
+    init(rest: CGRect, under top: CGFloat) {
+        let hosting = HostingView(rootView: SheetContent())
         hosting.sizingOptions = []
         clip = Clip(content: hosting)
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
