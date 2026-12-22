@@ -18,13 +18,9 @@ struct Hotkey: Equatable, RawRepresentable {
         kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12", kVK_F13: "F13", kVK_F14: "F14",
         kVK_F15: "F15", kVK_F16: "F16", kVK_F17: "F17", kVK_F18: "F18", kVK_F19: "F19", kVK_F20: "F20",
     ]
+}
 
-    init(keyCode: UInt16, modifiers: NSEvent.ModifierFlags, key: String) {
-        self.keyCode = keyCode
-        self.modifiers = modifiers.intersection([.control, .option, .shift, .command])
-        self.key = key
-    }
-
+extension Hotkey {
     /// The hotkey a key press makes. It needs a modifier other than Shift, or a function key, so typing alone never
     /// makes one.
     init?(_ event: NSEvent) {
