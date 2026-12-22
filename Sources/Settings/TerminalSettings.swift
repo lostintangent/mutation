@@ -36,14 +36,9 @@ struct TerminalSettings: DynamicProperty {
     /// The size a split shows, zoomed `zoom` points from the chosen one.
     func size(zoom: Double) -> Double { (size + zoom).clamped(to: Self.sizes) }
 
-    /// The size of a terminal's cell zoomed `zoom` points from the Settings size on a screen of `scale`, as the
-    /// terminal measures it: as wide as a digit, and as tall as its row on whole pixels.
-    static func cell(zoom: Double, scale: CGFloat) -> CGSize {
-        cell(size: TerminalSettings().size(zoom: zoom), scale: scale)
-    }
-
-    /// The size of a cell of a font at `size` points on a screen of `scale`, the font in use unless `family` names
-    /// another or nil for SF Mono.
+    /// The size of a cell of a font at `size` points on a screen of `scale`, as a terminal measures it: as wide as a
+    /// digit, and as tall as its row on whole pixels. It's the font in use unless `family` names another or nil for SF
+    /// Mono.
     static func cell(family: String? = TerminalSettings().family, size: Double, scale: CGFloat) -> CGSize {
         let font = NSFont.terminal(family, size: size)
         let width = ("0" as NSString).size(withAttributes: [.font: font]).width

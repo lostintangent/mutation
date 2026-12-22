@@ -62,7 +62,8 @@ import Thrush
     func step(_ divider: SplitTree.Divider, of tab: Tab, resizing split: UUID, toward direction: SplitTree.Direction) {
         guard let size = motion(of: tab).size, let resized = tab.splits[split] else { return }
         let bounds = CGRect(origin: .zero, size: size)
-        let cell = TerminalSettings.cell(zoom: resized.zoom, scale: window?.backingScaleFactor ?? 2)
+        let cell = TerminalSettings.cell(size: TerminalSettings().size(zoom: resized.zoom),
+                                         scale: window?.backingScaleFactor ?? 2)
         guard let distance = SplitsView.step(divider, toward: direction, resizing: split, cell: cell, in: tab.tree,
                                              bounds: bounds) else { return }
         tab.isResizing = true
