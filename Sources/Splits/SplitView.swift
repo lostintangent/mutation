@@ -79,14 +79,14 @@ extension Split {
             }
         }
 
-        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, or the other
-        /// kind's for `otherKind`, and splitting a maximized split restores the tab and splits it in one motion.
-        @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController, otherKind: Bool = false) {
+        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, or a given
+        /// `kind`, and splitting a maximized split restores the tab and splits it in one motion.
+        @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController,
+                                opening kind: Split.Kind? = nil) {
             switch self {
             case .splitRight, .splitDown:
                 tab.focus = split.id
-                Workspace.shared.split(controller.model, on: self == .splitRight ? .horizontal : .vertical,
-                                       otherKind: otherKind)
+                Workspace.shared.split(controller.model, on: self == .splitRight ? .horizontal : .vertical, opening: kind)
             case .maximize:
                 if !tab.isMaximized { tab.focus = split.id }
                 tab.isMaximized.toggle()
@@ -94,15 +94,6 @@ extension Split {
                 controller.close(split)
             }
         }
-    }
-}
-
-extension Split {
-    /// The menus' items after Split Down that split a split with the other kind: Split Right (Web) and Split Down (Web)
-    /// beside a terminal, and Split Right (Terminal) and Split Down (Terminal) beside a page.
-    static func otherKinds(besidePage: Bool) -> [(title: String, symbol: String, axis: SplitTree.Axis)] {
-        let (kind, symbol) = besidePage ? ("Terminal", Symbol.terminal) : ("Web", Symbol.page)
-        return [("Split Right (\(kind))", symbol, .horizontal), ("Split Down (\(kind))", symbol, .vertical)]
     }
 }
 
@@ -115,10 +106,11 @@ extension SplitView {
         let (tab, split, controller) = (tab, split, controller)
         let mute = StripControl.Item(split.isMuted ? "Unmute Split" : "Mute Split",
                                      split.isMuted ? Symbol.unmute : Symbol.mute) { Workspace.shared.toggleMute(split) }
-        let others = Split.otherKinds(besidePage: split.page != nil).map { other in
-            StripControl.Item(other.title, other.symbol) {
+        let other = split.kind.other
+        let others = other.splits.map { item in
+            StripControl.Item(item.title, item.symbol) {
                 tab.focus = split.id
-                Workspace.shared.split(controller.model, on: other.axis, otherKind: true)
+                Workspace.shared.split(controller.model, on: item.axis, opening: other)
             }
         }
         let offered = Split.Action.offered(in: tab)

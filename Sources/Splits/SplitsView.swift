@@ -359,8 +359,9 @@ package struct SplitsView: View {
                     let actions = Split.Action.offered(in: tab)
                     guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
                           SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
-                    let otherKind = NSApp.currentEvent?.modifierFlags.contains(.option) == true
-                    return actions[index].perform(on: split, in: tab, controller: controller, otherKind: otherKind)
+                    let isOther = NSApp.currentEvent?.modifierFlags.contains(.option) == true
+                    return actions[index].perform(on: split, in: tab, controller: controller,
+                                                  opening: isOther ? split.kind.other : nil)
                 }
                 guard let move = controller.move, move.tab === tab, move.split != nil else { return }
                 controller.move = nil
@@ -384,12 +385,10 @@ package struct SplitsView: View {
         guard NSEvent.pressedMouseButtons & 1 == 1, controller.move == nil, tab.isSelected, motion.opened == split.id,
               let canvas = motion.canvases.first(where: { $0.id == split.id }), !canvas.isClosing,
               let view = controller.window?.contentView else { return }
-        let own = split.page == nil ? ("Terminal", Symbol.terminal) : ("Web", Symbol.page)
-        let other = split.page == nil ? ("Web", Symbol.page) : ("Terminal", Symbol.terminal)
         let menu = NSMenu()
-        for (index, kind) in [own, other].enumerated() {
-            menu.addItem(StripControl.Item(kind.0, kind.1) {
-                action.perform(on: split, in: tab, controller: controller, otherKind: index == 1)
+        for kind in [split.kind, split.kind.other] {
+            menu.addItem(StripControl.Item(kind.title, kind.symbol) {
+                action.perform(on: split, in: tab, controller: controller, opening: kind)
             })
         }
         let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, in: tab, isOpen: true))
@@ -641,10 +640,10 @@ private struct SplitHandle: View {
                     Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
-                let other = flipsKind ? Split.otherKinds(besidePage: split.page != nil).first { $0.axis == action.axis }
-                    : nil
-                let title = other?.title ?? action.title(in: tab)
-                glyph(action, badge: other?.symbol)
+                let other = flipsKind ? split.kind.other : nil
+                let item = other?.splits.first { $0.axis == action.axis }
+                let title = item?.title ?? action.title(in: tab)
+                glyph(action, badge: item?.symbol)
                     .frame(width: Self.button, height: Self.height)
                     .background {
                         if hovered == index {
@@ -657,7 +656,7 @@ private struct SplitHandle: View {
                     .accessibilityLabel(title)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction {
-                        action.perform(on: split, in: tab, controller: controller, otherKind: other != nil)
+                        action.perform(on: split, in: tab, controller: controller, opening: other)
                     }
             }
         }

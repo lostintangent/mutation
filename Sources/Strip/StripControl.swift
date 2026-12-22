@@ -244,10 +244,11 @@ struct StripControl: NSViewRepresentable {
                 model.selection = tab.id
                 workspace.split(model, on: .vertical)
             })
-            for other in Split.otherKinds(besidePage: tab.focused.page != nil) {
-                menu.addItem(Item(other.title, other.symbol) {
+            let other = tab.focused.kind.other
+            for item in other.splits {
+                menu.addItem(Item(item.title, item.symbol) {
                     model.selection = tab.id
-                    workspace.split(model, on: other.axis, otherKind: true)
+                    workspace.split(model, on: item.axis, opening: other)
                 })
             }
             menu.addItem(.separator())

@@ -196,7 +196,7 @@ import Testing
         let terminal = workspace.makeTerminal()
         let window = Window(tabs: [Tab(terminal)])
         let tab = window.selectedTab
-        workspace.split(window, on: .horizontal, otherKind: true)
+        workspace.split(window, on: .horizontal, opening: .web)
         #expect(window.tabs.count == 1 && tab.splits.count == 2)
         #expect(tab.orderedSplits.map(\.id).first == terminal.id && tab.focus != terminal.id)
         #expect(tab.focused.page?.address == Page.blank)
@@ -206,7 +206,7 @@ import Testing
         workspace.split(window, on: .vertical)
         #expect(tab.splits.count == 3 && tab.focused.page?.address == Page.blank)
         #expect(window.isLocating && window.isEditingAddress)
-        workspace.split(window, on: .vertical, otherKind: true)
+        workspace.split(window, on: .vertical, opening: .terminal)
         #expect(tab.splits.count == 4 && tab.focused.page == nil)
         workspace.split(window, on: .horizontal)
         #expect(tab.splits.count == 5 && tab.focused.page == nil)

@@ -10,6 +10,21 @@ import Thrush
         case page(Page)
     }
 
+    /// A terminal or a web page, as the menus name them. A split never changes kind.
+    package enum Kind {
+        case terminal, web
+
+        var title: String { self == .terminal ? "Terminal" : "Web" }
+        var symbol: String { self == .terminal ? Symbol.terminal : Symbol.page }
+        var other: Kind { self == .terminal ? .web : .terminal }
+
+        /// The menus' items that split one of the other kind with this one, such as Split Right (Web) and Split Down
+        /// (Web) for a terminal, which come after Split Down.
+        var splits: [(title: String, symbol: String, axis: SplitTree.Axis)] {
+            [("Split Right (\(title))", symbol, .horizontal), ("Split Down (\(title))", symbol, .vertical)]
+        }
+    }
+
     /// What happened in a split while it wasn't in front of a person, which its tab shows until it is. A mark that says
     /// more replaces one that says less.
     package enum Mark: Comparable {
@@ -72,6 +87,8 @@ import Thrush
     var page: Page? {
         if case .page(let page) = content { page } else { nil }
     }
+
+    var kind: Kind { page == nil ? .terminal : .web }
 
     private func clearMark() {
         mark = nil

@@ -53,8 +53,8 @@ struct WorkspaceCommands: Commands {
             Button("Split Down", symbol: Symbol.splitDown) { split(.vertical) }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
-            ForEach(Split.otherKinds(besidePage: shown.focusesPage), id: \.title) { other in
-                Button(other.title, symbol: other.symbol) { split(other.axis, otherKind: true) }
+            ForEach(shown.kind.other.splits, id: \.title) { item in
+                Button(item.title, symbol: item.symbol) { split(item.axis, opening: shown.kind.other) }
                     .disabled(!shown.hasWindow)
             }
         }
@@ -249,9 +249,9 @@ struct WorkspaceCommands: Commands {
         controller.toggleSettings(selectingFirst: true)
     }
 
-    private func split(_ axis: SplitTree.Axis, otherKind: Bool = false) {
+    private func split(_ axis: SplitTree.Axis, opening kind: Split.Kind? = nil) {
         guard let window else { return }
-        workspace.split(window, on: axis, otherKind: otherKind)
+        workspace.split(window, on: axis, opening: kind)
     }
 
     /// Fills the tab with its focused split, whose dividers travel to the tab's edges over the others, or brings them
@@ -357,8 +357,8 @@ struct MenuState: Equatable {
     var zoom = 0.0
     /// The focused split's page, which the page commands act on while no quick terminal covers it.
     var page: Page?
-    /// Whether the window's focused split is a page, which the splits follow even under the quick terminal.
-    var focusesPage = false
+    /// The kind of the window's focused split, which the splits follow even under the quick terminal.
+    var kind = Split.Kind.terminal
     /// Whether the items show their symbols, which the menu bar the launch builds leaves out.
     var showsSymbols = false
     /// Whether the keyboard is in a page or a terminal, which both find.
@@ -387,7 +387,7 @@ struct MenuState: Equatable {
         if !tab.isMaximized { dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil }) }
         isMaximized = tab.isMaximized
         canMaximize = tab.splits.count > 1
-        focusesPage = focused.page != nil
+        kind = focused.kind
         if !isQuickShown { page = focused.page }
     }
 }
