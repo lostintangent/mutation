@@ -76,10 +76,7 @@ final class ThemesTests: AppTestCase {
 
     /// Runs the palette's Theme command.
     private func openFromPalette() {
-        app.typeKey("p", modifierFlags: [.command, .shift])
-        let placeholder = NSPredicate(format: "placeholderValue == %@", "Actions, tabs and folders")
-        let palette = app.textFields.matching(placeholder).firstMatch
-        XCTAssertTrue(palette.waitForExistence(timeout: 10), "⇧⌘P should open the palette. \(app.debugDescription)")
+        openPalette()
         app.typeText("theme")
         XCTAssertEqual(selected()?.label, "Theme", app.debugDescription)
         app.typeKey(.return, modifierFlags: [])
@@ -111,12 +108,5 @@ final class ThemesTests: AppTestCase {
             }
         }
         return count > 0 ? sum / count : -1
-    }
-
-    /// The palette's selected row.
-    private func selected() -> XCUIElement? {
-        let rows = app.buttons.matching(NSPredicate(format: "isSelected == true"))
-        _ = wait(timeout: 5) { rows.firstMatch.exists }
-        return rows.firstMatch.exists ? rows.firstMatch : nil
     }
 }

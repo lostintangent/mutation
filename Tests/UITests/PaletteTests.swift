@@ -34,7 +34,7 @@ final class PaletteTests: AppTestCase {
 
         // With nothing typed it lists the other tabs, the last one shown first, and starts on it, wherever the pointer
         // goes. Return goes back to it, and ⇧⌘P and Return again come back, as ⌘Tab does.
-        let palette = open()
+        let palette = openPalette()
         XCTAssertEqual(selected()?.label, "codex — toy-box", app.debugDescription)
         app.buttons["thrush"].hover()
         Thread.sleep(forTimeInterval: 0.5)
@@ -43,14 +43,14 @@ final class PaletteTests: AppTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(palette.waitForNonExistence(timeout: 10), "Return should close the palette.")
         XCTAssertTrue(wait { self.terminal(codex) != nil }, "Return should show the last tab. \(app.debugDescription)")
-        open()
+        openPalette()
         XCTAssertEqual(selected()?.label, "vite — site")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(wait { self.terminal(server) != nil }, "⇧⌘P and Return should come back to the tab before.")
 
         // Typing finds actions at the start of a word first, then folders. Return runs the action on the focused split.
         let terminals = visibleTerminals().count
-        open()
+        openPalette()
         app.typeText("sp")
         XCTAssertEqual(selected()?.label, "Split Right", app.debugDescription)
         XCTAssertTrue(app.buttons["splash"].exists, "A recent folder should match. \(app.debugDescription)")
@@ -60,7 +60,7 @@ final class PaletteTests: AppTestCase {
         let split = run("echo right", notIn: [server, vite])
 
         // ⌥Return opens a folder in a split beside the focused one.
-        open()
+        openPalette()
         app.typeText("splash")
         XCTAssertEqual(selected()?.label, "splash", app.debugDescription)
         app.typeKey(.return, modifierFlags: .option)
@@ -70,15 +70,15 @@ final class PaletteTests: AppTestCase {
                       "The split should open in the folder.")
 
         // Esc, ⇧⌘P and a click outside each close it, and the keyboard is back where it was.
-        open()
+        openPalette()
         app.typeText("zz")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(palette.waitForNonExistence(timeout: 10), "Esc should close the palette.")
         run("echo back", in: folder)
-        open()
+        openPalette()
         app.typeKey("p", modifierFlags: [.command, .shift])
         XCTAssertTrue(palette.waitForNonExistence(timeout: 10), "⇧⌘P should close the palette.")
-        open()
+        openPalette()
         // A click on the panel between its rows keeps it open, and one outside closes it.
         app.staticTexts["Actions"].click()
         Thread.sleep(forTimeInterval: 0.5)
@@ -88,7 +88,7 @@ final class PaletteTests: AppTestCase {
         run("echo again", in: folder)
 
         // A click on a row acts on it.
-        open()
+        openPalette()
         app.typeText("codex")
         app.buttons["codex — toy-box"].click()
         XCTAssertTrue(palette.waitForNonExistence(timeout: 10), "A click on a row should close the palette.")
@@ -98,29 +98,12 @@ final class PaletteTests: AppTestCase {
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(wait { self.app.windows.count == 2 }, app.debugDescription)
         run("echo other", notIn: [thrush, codex, server, split, folder])
-        open()
+        openPalette()
         app.typeText("thrush")
         XCTAssertEqual(selected()?.label, "thrush", app.debugDescription)
         save("palette-windows")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(wait { self.terminal(thrush) != nil }, "The tab's window should come forward with it shown.")
         run("echo front", in: thrush)
-    }
-
-    /// Opens the palette with ⇧⌘P and returns its field, which has the keyboard.
-    @discardableResult
-    private func open() -> XCUIElement {
-        app.typeKey("p", modifierFlags: [.command, .shift])
-        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Actions, tabs and folders"))
-            .firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "⇧⌘P should open the palette. \(app.debugDescription)")
-        return field
-    }
-
-    /// The palette's selected row.
-    private func selected() -> XCUIElement? {
-        let rows = app.buttons.matching(NSPredicate(format: "isSelected == true"))
-        _ = wait(timeout: 5) { rows.firstMatch.exists }
-        return rows.firstMatch.exists ? rows.firstMatch : nil
     }
 }

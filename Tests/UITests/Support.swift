@@ -111,6 +111,23 @@ import XCTest
                       "Esc should close Settings. \(app.debugDescription)")
     }
 
+    /// Opens the palette with ⇧⌘P and returns its field, which has the keyboard.
+    @discardableResult
+    func openPalette() -> XCUIElement {
+        app.typeKey("p", modifierFlags: [.command, .shift])
+        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Actions, tabs and folders"))
+            .firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "⇧⌘P should open the palette. \(app.debugDescription)")
+        return field
+    }
+
+    /// The selected row of the palette, or of a list it opens.
+    func selected() -> XCUIElement? {
+        let rows = app.buttons.matching(NSPredicate(format: "isSelected == true"))
+        _ = wait(timeout: 5) { rows.firstMatch.exists }
+        return rows.firstMatch.exists ? rows.firstMatch : nil
+    }
+
     /// Grows the handle of the split on screen at `frame`: moves the pointer in the split so its grip shows, then onto
     /// the grip, 5 pt below the strip at the split's top center, which grows into the buttons. It returns the grip's
     /// place, which the grown handle covers.
