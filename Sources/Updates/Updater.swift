@@ -143,14 +143,9 @@ import Security
         return release
     }
 
-    /// The running version's release, whose notes What's New shows.
-    static func running() async throws -> Release? {
-        try await release(at: feed(of: version))
-    }
-
     /// The release a feed lists. A release that has no listing yet, as while its app is still being signed, has nothing
     /// to install.
-    private static func release(at feed: URL) async throws -> Release? {
+    static func release(at feed: URL) async throws -> Release? {
         // Each look asks again, since a cached answer would miss a release.
         let request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData)
         let (data, response) = try await URLSession.shared.data(for: request)

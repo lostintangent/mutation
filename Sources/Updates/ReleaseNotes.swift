@@ -53,7 +53,7 @@ import Observation
         failed = false
         loading?.cancel()
         loading = Task { [weak self] in
-            let release = try? await Updater.running()
+            let release = try? await Updater.release(at: Updater.feed(of: Updater.version))
             guard let self, !Task.isCancelled else { return }
             if let release { running = release } else { failed = true }
         }
