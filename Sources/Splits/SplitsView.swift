@@ -90,16 +90,10 @@ package struct SplitsView: View {
                 }
                 ForEach(motion.dividers.sorted { $0.value.target.minX + $0.value.target.minY
                     < $1.value.target.minX + $1.value.target.minY }, id: \.key) { divider, rect in
-                    // A column's divider runs on up under the strip with the canvases beside it, while the strip
-                    // keeps the pointer.
-                    let frame = rect.value
-                    let joins = frames.joins(divider)
-                    let isColumn = divider.axis == .horizontal
-                    let sides = (before: frames.split(beside: divider, toward: isColumn ? .left : .up),
-                                 after: frames.split(beside: divider, toward: isColumn ? .right : .down))
-                    DividerHandle(divider: divider, length: isColumn ? frame.height : frame.width,
-                                  covered: isColumn ? Self.belowStrip(frame).minY - frame.minY : 0,
-                                  joins: joins,
+                    let line = rect.value, joins = frames.joins(divider)
+                    let sides = (before: frames.split(beside: divider, toward: divider.axis.leading),
+                                 after: frames.split(beside: divider, toward: divider.axis.trailing))
+                    DividerHandle(divider: divider, line: line, joins: joins,
                                   isLit: motion.lit.contains(divider) || resize?.dividers.contains(divider) == true,
                                   isSnapped: resize?.snapped.contains(divider) == true,
                                   sides: isActive ? (sides.before.flatMap { tab.splits[$0] },
@@ -107,7 +101,7 @@ package struct SplitsView: View {
                                   tab: tab, controller: controller)
                         .onTapGesture(count: 2) { even([divider]) }
                         .gesture(resizing([divider], in: bounds))
-                        .position(x: frame.midX, y: frame.midY)
+                        .position(x: line.midX, y: line.midY)
                         .zIndex(1)
                         .allowsHitTesting(!tab.isMaximized)
                         // A maximized split covers its tab's dividers.
@@ -115,26 +109,24 @@ package struct SplitsView: View {
                     // Past an end that stops short, where the line doesn't run, the terminals beside it meet as a single
                     // canvas would, so the point between them takes the background of the one before. It comes in as
                     // the line fades, so the glass and the line fade out together.
-                    let fills = fills(of: divider, at: rect.value)
+                    let fills = fills(of: divider, at: line)
                     ForEach(fills.indices, id: \.self) { index in
                         let fill = fills[index]
                         EmptyCanvas(isFocused: fill.split == tab.focus, covers: false)
                             .frame(width: fill.frame.width, height: fill.frame.height)
-                            .mask(DividerHandle.strength(along: fill.along, of: frame, divider: divider, joins: joins,
-                                                         inverted: true))
+                            .mask(DividerHandle.strength(along: fill.along, of: divider.isColumn ? line.height : line.width,
+                                                         isColumn: divider.isColumn, joins: joins, inverted: true))
                             .position(x: fill.frame.midX, y: fill.frame.midY)
                             .allowsHitTesting(false)
                     }
                 }
                 // A closing split's divider rides the edge of the neighbor taking its room, as Split's line travels in.
                 ForEach(motion.closingDividers, id: \.divider) { closing in
-                    let frame = motion.frame(of: closing)
-                    let isColumn = closing.divider.axis == .horizontal
-                    DividerHandle(divider: closing.divider, length: isColumn ? frame.height : frame.width, covered: 0,
-                                  joins: closing.joins, isLit: false, isSnapped: false, sides: (nil, nil), tab: tab,
+                    let line = motion.frame(of: closing)
+                    DividerHandle(divider: closing.divider, line: line, joins: closing.joins, tab: tab,
                                   controller: controller)
                         .opacity(motion.strength(of: closing))
-                        .position(x: frame.midX, y: frame.midY)
+                        .position(x: line.midX, y: line.midY)
                         .zIndex(1)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -248,7 +240,7 @@ package struct SplitsView: View {
         }
         return Set(frames.dividers.filter { divider, frame in
             let line = belowStrip(frame)
-            return divider.axis == .horizontal
+            return divider.isColumn
                 ? abs(line.midX - point.x) <= reach && (line.minY...line.maxY).contains(point.y)
                 : abs(line.midY - point.y) <= reach && (line.minX...line.maxX).contains(point.x)
         }.keys)
@@ -449,19 +441,15 @@ package struct SplitsView: View {
     /// The point between canvases along a divider, beside each terminal before it, which fills it. `along` is where
     /// each part lies along the divider's line.
     private func fills(of divider: SplitTree.Divider,
-                       at rect: CGRect) -> [(split: UUID, frame: CGRect, along: ClosedRange<CGFloat>)] {
-        let isColumn = divider.axis == .horizontal
+                       at line: CGRect) -> [(split: UUID, frame: CGRect, along: ClosedRange<CGFloat>)] {
+        let edge = divider.axis.trailing
         return motion.canvases.compactMap { canvas in
             let frame = canvas.frame.value
-            guard !canvas.isClosing, tab.splits[canvas.id]?.client != nil,
-                  abs((isColumn ? frame.maxX : frame.maxY) - (isColumn ? rect.minX : rect.minY)) < 0.5 else { return nil }
-            let start = max(isColumn ? rect.minY : rect.minX, isColumn ? frame.minY : frame.minX)
-            let end = min(isColumn ? rect.maxY : rect.maxX, isColumn ? frame.maxY : frame.maxX)
-            guard start < end else { return nil }
-            let origin = isColumn ? rect.minY : rect.minX
-            return (canvas.id, isColumn ? CGRect(x: rect.minX, y: start, width: rect.width, height: end - start)
-                        : CGRect(x: start, y: rect.minY, width: end - start, height: rect.height),
-                    (start - origin)...(end - origin))
+            guard !canvas.isClosing, tab.splits[canvas.id]?.client != nil, frame.contact(with: line, at: edge) > 0
+            else { return nil }
+            let fill = line.intersection(divider.isColumn ? frame.insetBy(dx: -2, dy: 0) : frame.insetBy(dx: 0, dy: -2))
+            let span = fill.span(along: edge), start = line.span(along: edge).lowerBound
+            return (canvas.id, fill, (span.lowerBound - start)...(span.upperBound - start))
         }
     }
 
@@ -769,17 +757,17 @@ private struct Slab: View {
 /// of the split before it at a time.
 struct DividerHandle: View {
     let divider: SplitTree.Divider
-    let length: CGFloat
-    /// How far a column's top runs under the strip, where it takes no pointer.
-    let covered: CGFloat
+    /// Where its line lies in the tab. A column's runs on up under the strip with the canvases beside it, while the
+    /// strip keeps the pointer.
+    let line: CGRect
     /// Whether its top or leading end and its bottom or trailing end meet another divider, where the line runs on to
     /// it. An end at the window's edge stops short and fades.
     let joins: (start: Bool, end: Bool)
-    let isLit: Bool
-    let isSnapped: Bool
+    var isLit = false
+    var isSnapped = false
     /// The first split on each side of the divider, which a hidden tab leaves out, so its terminals' sizes run
     /// nothing in it.
-    let sides: (before: Split?, after: Split?)
+    var sides: (before: Split?, after: Split?) = (nil, nil)
     let tab: Tab
     let controller: WindowController
 
@@ -791,19 +779,27 @@ struct DividerHandle: View {
     static let fade: CGFloat = 24
 
     var body: some View {
-        let isColumn = divider.axis == .horizontal
+        let isColumn = divider.isColumn
         ZStack {
-            line(.separator, width: 1)
+            draw(.separator, width: 1)
             // The light fades in over the hairline rather than growing it, so no frame lands on half a pixel.
-            line(isSnapped ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.4)), width: 2)
+            draw(isSnapped ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary.opacity(0.4)), width: 2)
                 .opacity(isLit || isSnapped ? 1 : 0)
         }
             .frame(width: isColumn ? Self.reach : length, height: isColumn ? length : Self.reach)
-            .contentShape(Path(CGRect(x: 0, y: covered, width: isColumn ? Self.reach : length,
-                                      height: max(0, (isColumn ? length : Self.reach) - covered))))
+            .contentShape(Path(reach))
             .pointerStyle(isColumn ? .columnResize : .rowResize)
             // SwiftUI gives an adjustable action no role on the Mac, so a stepper stands in for VoiceOver.
-            .accessibilityRepresentation { VoiceOverStepper(isColumn: isColumn, sides: sides, step: step) }
+            .accessibilityRepresentation { VoiceOverStepper(axis: divider.axis, sides: sides, step: step) }
+    }
+
+    private var length: CGFloat { divider.isColumn ? line.height : line.width }
+
+    /// Where the handle takes the pointer in its own frame, which for a column is its length below the strip.
+    private var reach: CGRect {
+        guard divider.isColumn else { return CGRect(x: 0, y: 0, width: length, height: Self.reach) }
+        let below = SplitsView.belowStrip(line)
+        return CGRect(x: 0, y: below.minY - line.minY, width: Self.reach, height: below.height)
     }
 
     private func step(_ direction: SplitTree.Direction) {
@@ -814,17 +810,17 @@ struct DividerHandle: View {
     /// The stepper VoiceOver reads in the divider's place, with the size of each terminal beside it, such as “54
     /// columns left, 32 columns right”. Only it reads their sizes, so a terminal's new grid doesn't rebuild the line.
     private struct VoiceOverStepper: View {
-        let isColumn: Bool
+        let axis: SplitTree.Axis
         let sides: (before: Split?, after: Split?)
         let step: (SplitTree.Direction) -> Void
 
         var body: some View {
-            Stepper("Divider", onIncrement: { step(isColumn ? .right : .down) },
-                    onDecrement: { step(isColumn ? .left : .up) })
+            Stepper("Divider", onIncrement: { step(axis.trailing) }, onDecrement: { step(axis.leading) })
                 .accessibilityValue(reading)
         }
 
         private var reading: String {
+            let isColumn = axis == .horizontal
             func size(_ split: Split?, _ side: String) -> String? {
                 guard let size = split?.client?.size else { return nil }
                 return isColumn ? "\(size.columns) columns \(side)" : "\(size.rows) rows \(side)"
@@ -836,8 +832,8 @@ struct DividerHandle: View {
 
     /// The line along the divider's length, which the hairline, the light and the snap all draw, so its ends are the
     /// same in every look. The pointer still takes the divider along its whole length below the strip.
-    private func line(_ style: some ShapeStyle, width: CGFloat) -> some View {
-        let isColumn = divider.axis == .horizontal
+    private func draw(_ style: some ShapeStyle, width: CGFloat) -> some View {
+        let isColumn = divider.isColumn
         return Rectangle()
             .fill(style)
             .frame(width: isColumn ? width : length, height: isColumn ? length : width)
@@ -863,14 +859,6 @@ struct DividerHandle: View {
                                  location: (position - along.lowerBound) / span)
         }
         return LinearGradient(stops: stops, startPoint: isColumn ? .top : .leading, endPoint: isColumn ? .bottom : .trailing)
-    }
-
-    /// The same mask for a divider whose line is `line`.
-    static func strength(along: ClosedRange<CGFloat>, of line: CGRect, divider: SplitTree.Divider,
-                         joins: (start: Bool, end: Bool), inverted: Bool) -> LinearGradient {
-        let isColumn = divider.axis == .horizontal
-        return strength(along: along, of: isColumn ? line.height : line.width, isColumn: isColumn, joins: joins,
-                        inverted: inverted)
     }
 }
 

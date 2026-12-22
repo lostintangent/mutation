@@ -8,7 +8,13 @@ import Foundation
 /// gives three equal columns. The tree is a value, so a tab animates any change to it by placing each split again.
 package struct SplitTree: Equatable, Codable, Sendable {
     /// Which way a stack runs: side by side, or top to bottom.
-    package enum Axis: Sendable { case horizontal, vertical }
+    package enum Axis: Sendable {
+        case horizontal, vertical
+
+        /// The edge a split on this axis starts at, and the one it ends at.
+        var leading: Direction { self == .horizontal ? .left : .up }
+        var trailing: Direction { self == .horizontal ? .right : .down }
+    }
 
     /// Which way focus moves between splits, and which edge of a split another lands on.
     package enum Direction: Sendable {
@@ -40,6 +46,9 @@ package struct SplitTree: Equatable, Codable, Sendable {
     package struct Divider: Hashable, Sendable {
         let axis: Axis
         let next: UUID
+
+        /// Whether it runs down the tab, between splits side by side, rather than across it.
+        var isColumn: Bool { axis == .horizontal }
     }
 
     /// Where dividers meet: a divider, and each divider that ends on it at the same point. Dividers keep their names
@@ -64,8 +73,7 @@ package struct SplitTree: Equatable, Codable, Sendable {
         package var corners: [Corner: CGPoint] {
             var ends: [Divider: [(point: CGPoint, divider: Divider)]] = [:]
             for (divider, frame) in dividers {
-                let isColumn = divider.axis == .horizontal
-                let points = isColumn
+                let points = divider.isColumn
                     ? [CGPoint(x: frame.midX, y: frame.minY), CGPoint(x: frame.midX, y: frame.maxY)]
                     : [CGPoint(x: frame.minX, y: frame.midY), CGPoint(x: frame.maxX, y: frame.midY)]
                 for end in points {
@@ -73,7 +81,7 @@ package struct SplitTree: Equatable, Codable, Sendable {
                     guard let (across, line) = dividers.first(where: {
                         $0.key.axis != divider.axis && $0.value.insetBy(dx: -1, dy: -1).contains(end)
                     }) else { continue }
-                    let point = isColumn ? CGPoint(x: end.x, y: line.midY) : CGPoint(x: line.midX, y: end.y)
+                    let point = divider.isColumn ? CGPoint(x: end.x, y: line.midY) : CGPoint(x: line.midX, y: end.y)
                     ends[across, default: []].append((point, divider))
                 }
             }
@@ -101,9 +109,8 @@ package struct SplitTree: Equatable, Codable, Sendable {
         package func joins(_ divider: Divider) -> (start: Bool, end: Bool) {
             guard let frame = dividers[divider] else { return (false, false) }
             let ends = corners.filter { $0.key.ending.contains(divider) }.map(\.value)
-            let isColumn = divider.axis == .horizontal
-            return (ends.contains { isColumn ? $0.y < frame.midY : $0.x < frame.midX },
-                    ends.contains { isColumn ? $0.y > frame.midY : $0.x > frame.midX })
+            return (ends.contains { divider.isColumn ? $0.y < frame.midY : $0.x < frame.midX },
+                    ends.contains { divider.isColumn ? $0.y > frame.midY : $0.x > frame.midX })
         }
 
         /// The divider along the edge of split `id` that faces `direction`, or nil where that edge is the tab's.
@@ -488,17 +495,43 @@ extension CGRect {
         axis == .horizontal ? width : height
     }
 
-    /// How much of its `edge` a rect in the same tab meets another along, which is 0 where they don't touch there.
-    fileprivate func contact(with other: CGRect, at edge: SplitTree.Direction) -> CGFloat {
-        let gap = switch edge {
-        case .left: minX - other.maxX
-        case .right: other.minX - maxX
-        case .up: minY - other.maxY
-        case .down: other.minY - maxY
+    /// Where one of the rect's edges is, along the axis it faces.
+    func edge(_ edge: SplitTree.Direction) -> CGFloat {
+        switch edge {
+        case .left: minX
+        case .right: maxX
+        case .up: minY
+        case .down: maxY
         }
-        guard abs(gap) < 0.5 else { return 0 }
-        return max(edge.axis == .horizontal ? min(maxY, other.maxY) - max(minY, other.minY)
-                                            : min(maxX, other.maxX) - max(minX, other.minX), 0)
+    }
+
+    /// The stretch one of the rect's edges runs, across the axis it faces.
+    func span(along edge: SplitTree.Direction) -> ClosedRange<CGFloat> {
+        edge.axis == .horizontal ? minY...maxY : minX...maxX
+    }
+
+    /// The rect with no size between `edge` and the edge across from it, which is the line it lies on.
+    func line(at edge: SplitTree.Direction) -> CGRect {
+        edge.axis == .horizontal ? CGRect(x: self.edge(edge), y: minY, width: 0, height: height)
+            : CGRect(x: minX, y: self.edge(edge), width: width, height: 0)
+    }
+
+    /// The rect moved along one axis to lie against the outside of another's `edge`.
+    func against(_ edge: SplitTree.Direction, of other: CGRect) -> CGRect {
+        let distance = other.edge(edge) - self.edge(edge.opposite)
+        return edge.axis == .horizontal ? offsetBy(dx: distance, dy: 0) : offsetBy(dx: 0, dy: distance)
+    }
+
+    /// How far the rect's `edge` lies outside another's, which is below 0 where it falls short of it.
+    func overhang(at edge: SplitTree.Direction, of other: CGRect) -> CGFloat {
+        edge.isTrailing ? self.edge(edge) - other.edge(edge) : other.edge(edge) - self.edge(edge)
+    }
+
+    /// How much of its `edge` a rect in the same tab meets another along, which is 0 where they don't touch there.
+    func contact(with other: CGRect, at edge: SplitTree.Direction) -> CGFloat {
+        guard abs(self.edge(edge) - other.edge(edge.opposite)) < 0.5 else { return 0 }
+        let own = span(along: edge), others = other.span(along: edge)
+        return max(min(own.upperBound, others.upperBound) - max(own.lowerBound, others.lowerBound), 0)
     }
 }
 

@@ -28,10 +28,9 @@ import SwiftUI
         let line: CGRect
         /// Whether its ends met other dividers then, where its line runs on to them.
         let joins: (start: Bool, end: Bool)
-        /// The neighbor whose edge it rides, and whether that neighbor lies before it, so it rides the neighbor's
-        /// trailing edge.
+        /// The neighbor it rides, and on which of its edges.
         let neighbor: UUID
-        let isBefore: Bool
+        let edge: SplitTree.Direction
     }
 
     /// What places the splits.
@@ -202,12 +201,8 @@ import SwiftUI
         guard let under, area(under.frame.value.intersection(frame)) > 0, let to = targets.splits[under.id] else {
             return frame
         }
-        let from = under.frame.value
-        if to.minY > from.minY { return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 0) }
-        if to.maxY < from.maxY { return CGRect(x: frame.minX, y: frame.maxY, width: frame.width, height: 0) }
-        if to.minX > from.minX { return CGRect(x: frame.minX, y: frame.minY, width: 0, height: frame.height) }
-        if to.maxX < from.maxX { return CGRect(x: frame.maxX, y: frame.minY, width: 0, height: frame.height) }
-        return frame
+        let leaves = [SplitTree.Direction.up, .down, .left, .right].first { to.overhang(at: $0, of: under.frame.value) < 0 }
+        return leaves.map(frame.line) ?? frame
     }
 
     /// A divider of a split that has just closed, which rides the edge of the neighbor taking the split's room: the one
@@ -215,30 +210,16 @@ import SwiftUI
     /// still on that side, as when it only takes a new name, rides nothing.
     private func closingDivider(_ divider: SplitTree.Divider, at line: CGRect,
                                 joins: (start: Bool, end: Bool)) -> ClosingDivider? {
-        let isColumn = divider.axis == .horizontal
-        func lies(_ frame: CGRect, before: Bool) -> Bool {
-            let alongside = isColumn ? frame.minY < line.maxY && line.minY < frame.maxY
-                : frame.minX < line.maxX && line.minX < frame.maxX
-            let gap = isColumn ? (before ? frame.maxX - line.minX : frame.minX - line.maxX)
-                : (before ? frame.maxY - line.minY : frame.minY - line.maxY)
-            return alongside && abs(gap) < 0.5
-        }
-        for isBefore in [true, false] {
-            guard canvases.contains(where: { $0.isClosing && $0.split != nil && lies($0.frame.value, before: !isBefore) })
-            else { continue }
-            let neighbor = canvases.first { canvas in
-                let (now, then) = (canvas.frame.value, canvas.frame.target)
-                let grows = switch (isColumn, isBefore) {
-                case (true, true): then.maxX > now.maxX + 0.5
-                case (true, false): then.minX < now.minX - 0.5
-                case (false, true): then.maxY > now.maxY + 0.5
-                case (false, false): then.minY < now.minY - 0.5
-                }
-                return !canvas.isClosing && lies(now, before: isBefore) && grows
+        for edge in [divider.axis.trailing, divider.axis.leading] {
+            let hasClosed = canvases.contains {
+                $0.isClosing && $0.split != nil && $0.frame.value.contact(with: line, at: edge.opposite) > 0
             }
-            if let neighbor {
-                return ClosingDivider(divider: divider, line: line, joins: joins, neighbor: neighbor.id,
-                                      isBefore: isBefore)
+            let neighbor = canvases.first {
+                !$0.isClosing && $0.frame.value.contact(with: line, at: edge) > 0
+                    && $0.frame.target.overhang(at: edge, of: $0.frame.value) > 0.5
+            }
+            if hasClosed, let neighbor {
+                return ClosingDivider(divider: divider, line: line, joins: joins, neighbor: neighbor.id, edge: edge)
             }
         }
         return nil
@@ -246,15 +227,8 @@ import SwiftUI
 
     /// Where a closing divider lies now, on its neighbor's edge.
     func frame(of closing: ClosingDivider) -> CGRect {
-        var frame = closing.line
-        guard let edge = canvases.first(where: { $0.id == closing.neighbor })?.frame.value else { return frame }
-        switch (closing.divider.axis, closing.isBefore) {
-        case (.horizontal, true): frame.origin.x = edge.maxX
-        case (.horizontal, false): frame.origin.x = edge.minX - frame.width
-        case (.vertical, true): frame.origin.y = edge.maxY
-        case (.vertical, false): frame.origin.y = edge.minY - frame.height
-        }
-        return frame
+        canvases.first { $0.id == closing.neighbor }.map { closing.line.against(closing.edge, of: $0.frame.value) }
+            ?? closing.line
     }
 
     /// How strongly a closing divider's line draws: in full until it nears where it ends, where it dissolves. At the
@@ -263,80 +237,69 @@ import SwiftUI
     func strength(of closing: ClosingDivider) -> Double {
         guard let neighbor = canvases.first(where: { $0.id == closing.neighbor })?.frame, let bounds = layout?.bounds
         else { return 0 }
-        let isColumn = closing.divider.axis == .horizontal
-        let (now, end, edge) = switch (isColumn, closing.isBefore) {
-        case (true, true): (neighbor.value.maxX, neighbor.target.maxX, bounds.maxX)
-        case (true, false): (neighbor.value.minX, neighbor.target.minX, bounds.minX)
-        case (false, true): (neighbor.value.maxY, neighbor.target.maxY, bounds.maxY)
-        case (false, false): (neighbor.value.minY, neighbor.target.minY, bounds.minY)
-        }
-        guard abs(end - edge) < 0.5 else { return min(abs(end - now), 1) }
-        return min(max((abs(edge - now) - DividerHandle.short) / DividerHandle.fade, 0), 1)
+        let now = neighbor.value.edge(closing.edge), end = neighbor.target.edge(closing.edge)
+        let side = bounds.edge(closing.edge)
+        guard abs(end - side) < 0.5 else { return min(abs(end - now), 1) }
+        return min(max((abs(side - now) - DividerHandle.short) / DividerHandle.fade, 0), 1)
     }
 
     /// Where a new divider starts: against the canvas after it, so the two travel together.
     private func entrance(of divider: SplitTree.Divider, at frame: CGRect) -> CGRect {
         guard let canvas = canvases.first(where: { $0.id == divider.next })?.frame.value else { return frame }
-        var start = frame
-        if divider.axis == .horizontal { start.origin.x = canvas.minX - frame.width } else {
-            start.origin.y = canvas.minY - frame.height
-        }
-        return start
+        return frame.against(divider.axis.leading, of: canvas)
     }
 
-    /// The part of a closing split's canvas its neighbors haven't grown over yet, from whichever sides they come. The
-    /// neighbors against a side trim it only where together they span what's left of the canvas along that side, give
-    /// or take a point, and only as far as they've all reached, so one that grows across from beside it trims nothing
-    /// above or below it, and a stack growing over it as one, such as a column of rows, trims it as a single neighbor
-    /// would. One that starts at or before a side trims only that side. Each side trims from where the others
-    /// have reached, so one that follows another through the canvas, as a moved split's old neighbor follows it, trims
-    /// past it, and one that grows in from a side another has trimmed, as when a split moves across the axis, trims
-    /// too. A closing canvas drawn over it trims it as well, as one that closes partway through growing over it does.
+    /// The part of a closing split's canvas its neighbors haven't grown over yet, from whichever sides they come. Each
+    /// side trims from where the others have reached, so one that follows another through the canvas, as a moved split's
+    /// old neighbor follows it, trims past it, and one that grows in from a side another has trimmed, as when a split
+    /// moves across the axis, trims too. A closing canvas drawn over it trims it as well, as one that closes partway
+    /// through growing over it does.
     package func uncovered(_ canvas: Canvas) -> CGRect {
-        let frame = canvas.frame.value
         let index = canvases.firstIndex { $0.id == canvas.id } ?? canvases.endIndex
-        let neighbors = canvases.indices.filter { !canvases[$0].isClosing || $0 > index }.map { canvases[$0].frame.value }
-        var left = frame.minX, right = frame.maxX, top = frame.minY, bottom = frame.maxY
-        /// How far the neighbors against one side of what's left have reached into it, where together they span it
-        /// from `from` to `to`: those that start at or before that side and lie across from it or past it. Along the
-        /// side, each stretch has reached as far as the farthest neighbor there, and the side as far as its least
-        /// stretch. A point at either end, or a divider's gap between two neighbors, needs no neighbor.
-        func reach(_ against: [(start: CGFloat, end: CGFloat, near: CGFloat, far: CGFloat)], from: CGFloat,
-                   to: CGFloat, side: CGFloat) -> CGFloat? {
-            let touching = against.filter { $0.near <= side + 1 && $0.far >= side - SplitsView.spacing - 1
-                && $0.start < to && $0.end > from }
-            let bounds = Set([from, to] + touching.flatMap { [$0.start, $0.end] }.filter { $0 > from && $0 < to }).sorted()
-            var least: CGFloat?
-            for (start, end) in zip(bounds, bounds.dropFirst())
-            where end - start > (start == from || end == to ? 1 : SplitsView.spacing + 0.01) {
-                guard let farthest = touching.filter({ $0.start < end && $0.end > start }).map(\.far).max() else {
-                    return nil
-                }
-                least = min(least ?? farthest, farthest)
-            }
-            return least
-        }
-        var before: (CGFloat, CGFloat, CGFloat, CGFloat)
-        repeat {
-            before = (left, right, top, bottom)
-            guard left < right && top < bottom else { break }
-            let rows = neighbors.map { (start: $0.minY, end: $0.maxY, near: $0.minX, far: $0.maxX) }
-            let backward = neighbors.filter { $0.minX > left + 1 }
-                .map { (start: $0.minY, end: $0.maxY, near: -$0.maxX, far: -$0.minX) }
-            let columns = neighbors.map { (start: $0.minX, end: $0.maxX, near: $0.minY, far: $0.maxY) }
-            let upward = neighbors.filter { $0.minY > top + 1 }
-                .map { (start: $0.minX, end: $0.maxX, near: -$0.maxY, far: -$0.minY) }
+        let over = canvases.indices.filter { !canvases[$0].isClosing || $0 > index }.map { canvases[$0].frame.value }
+        var rest = canvas.frame.value
+        while !rest.isEmpty {
             // Every side reads what's left as the pass began, so none waits on the order they're read in.
-            let reaches = (left: reach(rows, from: top, to: bottom, side: left),
-                           right: reach(backward, from: top, to: bottom, side: -right),
-                           top: reach(columns, from: left, to: right, side: top),
-                           bottom: reach(upward, from: left, to: right, side: -bottom))
-            if let reach = reaches.left { left = max(left, reach) }
-            if let reach = reaches.right { right = min(right, -reach) }
-            if let reach = reaches.top { top = max(top, reach) }
-            if let reach = reaches.bottom { bottom = min(bottom, -reach) }
-        } while before != (left, right, top, bottom)
-        return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
+            let left = Self.reach(of: over, across: rest, from: .left), right = Self.reach(of: over, across: rest, from: .right)
+            let top = Self.reach(of: over, across: rest, from: .up), bottom = Self.reach(of: over, across: rest, from: .down)
+            let trimmed = CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
+            if trimmed == rest { break }
+            rest = trimmed
+        }
+        return rest
+    }
+
+    /// Where the neighbors over one side of `rest` have all reached across it from there, or that side itself where
+    /// together they don't span it. So one that grows across from beside it trims nothing above or below it, and a
+    /// stack growing over it as one, such as a column of rows, trims it as a single neighbor would. Each stretch of the
+    /// side has reached as far as the farthest neighbor there. A point at either end of the side, or a divider's gap
+    /// between two neighbors, needs no neighbor. One that starts at or before the leading side, or the top, trims only
+    /// from there.
+    private static func reach(of neighbors: [CGRect], across rest: CGRect, from side: SplitTree.Direction) -> CGFloat {
+        let edge = rest.edge(side), far = side.opposite, along = rest.span(along: side)
+        func depth(_ neighbor: CGRect) -> CGFloat {
+            side.isTrailing ? edge - neighbor.edge(far) : neighbor.edge(far) - edge
+        }
+        func meets(_ neighbor: CGRect, from start: CGFloat, to end: CGFloat) -> Bool {
+            let span = neighbor.span(along: side)
+            return span.lowerBound < end && span.upperBound > start
+        }
+        let over = neighbors.filter {
+            $0.overhang(at: side, of: rest) >= -1 && depth($0) >= -SplitsView.spacing - 1
+                && meets($0, from: along.lowerBound, to: along.upperBound)
+                && !(side.isTrailing && $0.overhang(at: far, of: rest) >= -1)
+        }
+        let ends = over.map { $0.span(along: side) }.flatMap { [$0.lowerBound, $0.upperBound] }.filter(along.contains)
+        let stretches = Set(ends + [along.lowerBound, along.upperBound]).sorted()
+        var least: CGRect?
+        for (start, end) in zip(stretches, stretches.dropFirst()) {
+            let isEnd = start == along.lowerBound || end == along.upperBound
+            guard end - start > (isEnd ? 1 : SplitsView.spacing + 0.01) else { continue }
+            guard let farthest = over.filter({ meets($0, from: start, to: end) }).max(by: { depth($0) < depth($1) })
+            else { return edge }
+            if least.map({ depth(farthest) < depth($0) }) ?? true { least = farthest }
+        }
+        return least.flatMap { depth($0) > 0 ? $0.edge(far) : nil } ?? edge
     }
 
     /// Whether a handle's menu of both kinds is open, which keeps the handle open under it, though the pointer has left
