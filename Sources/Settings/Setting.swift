@@ -157,7 +157,7 @@ enum Setting: String, CaseIterable {
             let other = "Other…"
             let choices: [Choice] = [("", Self.loginShellTitle, nil)] + (shells + [other]).map { ($0, $0, nil) }
             return list(choices, inUse: settings.shell) {
-                if $0 == other { Self.chooseShell() } else { settings.shell = $0 }
+                if $0 == other { TerminalSettings.chooseShell() } else { settings.shell = $0 }
             }
         case .fontSize, .hotkey, .menuBarItem, .showsSize, .asksBeforeClosing, .asksBeforePasting: return nil
         }
@@ -191,38 +191,5 @@ enum Setting: String, CaseIterable {
 
     private static var loginShellTitle: String {
         "Login Shell (\(URL(filePath: TerminalSettings.loginShell).lastPathComponent))"
-    }
-
-    /// Picks any shell that runs in the system's open panel, as a sheet on the key window, starting where Homebrew puts
-    /// the shells it installs. It's AppKit's panel because SwiftUI's file importer has no way to keep a link's path, as
-    /// `resolvesAliases` does below.
-    @MainActor private static func chooseShell() {
-        let panel = NSOpenPanel()
-        panel.message = "Choose the shell new terminals start."
-        panel.prompt = "Choose"
-        panel.showsHiddenFiles = true
-        panel.treatsFilePackagesAsDirectories = true
-        // A shell Homebrew links keeps its link's path, which an upgrade doesn't move.
-        panel.resolvesAliases = false
-        panel.delegate = ShellPanel.shared
-        let folder = ["/opt/homebrew/bin", "/usr/local/bin"].first { FileManager.default.fileExists(atPath: $0) }
-        panel.directoryURL = URL(filePath: folder ?? "/bin", directoryHint: .isDirectory)
-        let chosen = { (response: NSApplication.ModalResponse) in
-            if response == .OK, let url = panel.url { TerminalSettings().shell = url.path(percentEncoded: false) }
-        }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: chosen) }
-        else { panel.begin(completionHandler: chosen) }
-    }
-}
-
-/// Lets the shell's open panel go into any folder and choose only a file that runs.
-@MainActor private final class ShellPanel: NSObject, NSOpenSavePanelDelegate {
-    static let shared = ShellPanel()
-
-    func panel(_ sender: Any, shouldEnable url: URL) -> Bool {
-        var isFolder: ObjCBool = false
-        let path = url.path(percentEncoded: false)
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
-            || TerminalSettings.runs(path)
     }
 }
