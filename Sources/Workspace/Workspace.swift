@@ -73,14 +73,12 @@ import Thrush
     /// A new terminal, started in `folder` when there is one, that types `command` at its shell's first prompt. Its
     /// shell is the one Settings names as it's made, which the server starts only for a shell it doesn't already run.
     func makeTerminal(id: UUID = UUID(), in folder: URL? = nil, command: String? = nil) -> Split {
-        var url = URLComponents(url: server, resolvingAgainstBaseURL: false)!
+        var url = server
         if let folder {
-            url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "directory", value: folder.path(percentEncoded: false))]
+            url.append(queryItems: [URLQueryItem(name: "directory", value: folder.path(percentEncoded: false))])
         }
-        if let shell = TerminalSettings.namedShell {
-            url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "shell", value: shell)]
-        }
-        let client = TerminalClient(url: url.url!, id: id.uuidString, command: command)
+        if let shell = TerminalSettings.namedShell { url.append(queryItems: [URLQueryItem(name: "shell", value: shell)]) }
+        let client = TerminalClient(url: url, id: id.uuidString, command: command)
         let split = Split(id: id, content: .terminal(client), in: folder)
         Notifications.shared.listen(to: split)
         return split
