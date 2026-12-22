@@ -34,11 +34,7 @@ import Observation
     private(set) var appearance = SpringValue(0)
     @ObservationIgnored private var panel: ReleaseNotesPanel?
     @ObservationIgnored private var loading: Task<Void, Never>?
-    @ObservationIgnored private var clock: FrameClock!
-
-    private init() {
-        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
-    }
+    @ObservationIgnored private lazy var clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
 
     /// Shows an update's notes: the one Check for Updates found, or the one that's ready.
     func showUpdate(_ release: Updater.Release? = nil) {
