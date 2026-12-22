@@ -269,10 +269,7 @@ import Thrush
 
     /// Moves the selection a number of rows, stopping at either end.
     func move(by offset: Int) {
-        let rows = rows
-        guard !rows.isEmpty else { return }
-        let index = rows.firstIndex { $0.id == selection } ?? 0
-        select(rows[min(max(index + offset, 0), rows.count - 1)].id)
+        select(rows.map(\.id).step(from: selection, by: offset))
     }
 
     /// Lists the rows for what's typed, and selects a row, or the first.

@@ -177,12 +177,11 @@ import Thrush
     }
 
     /// A click in another window closes the palette as a click outside it does, so a theme it previews doesn't outlast
-    /// it, and closes New Tab's list and Settings. The title card goes at once, and the tabs take back the width a
-    /// close kept.
+    /// it, and closes the list under the strip. The title card goes at once, and the tabs take back the width a close
+    /// kept.
     package func windowDidResignKey(_ notification: Notification) {
         palette.cancel()
-        closeNewTabList(refocus: true)
-        closeSettings(refocus: true)
+        closeList()
         strip.dismissCard()
         strip.stopKeepingWidths()
     }
@@ -193,7 +192,7 @@ import Thrush
         keyboard.attach(to: nil)
         palette.cancel()
         palette.attach(to: nil)
-        closeSettings(refocus: false)
+        closeList(refocus: false)
         strip.onCard = nil
         overlay.close()
         Workspace.shared.windowWillClose(model)
@@ -203,32 +202,23 @@ import Thrush
         window?.contentView = nil
     }
 
-    /// Closes New Tab's list, and gives the keyboard back to the focused split unless something else is taking it.
-    func closeNewTabList(refocus: Bool) {
-        guard strip.showsNewTabList else { return }
-        strip.showsNewTabList = false
+    /// Opens Settings, with its first row selected for ⌘,, or closes it. It takes the place of the palette, the location
+    /// field and New Tab's list, which hang there too.
+    func toggleSettings(selectingFirst: Bool) {
+        guard strip.list != .settings else { return closeList() }
+        palette.cancel()
+        if model.isLocating { model.isLocating = false }
+        strip.listSelectsFirst = selectingFirst
+        strip.list = .settings
+    }
+
+    /// Closes the list under the strip, and gives the keyboard back to the focused split unless something else is
+    /// taking it.
+    func closeList(refocus: Bool = true) {
+        guard strip.list != nil else { return }
+        strip.list = nil
         guard refocus else { return }
         // The list's view lets the keyboard go now, while it fades out, rather than when it leaves the window.
-        window?.makeFirstResponder(nil)
-        keyboard.focus()
-    }
-
-    /// Opens Settings, with its first row selected for ⌘,, or closes it. It closes the palette and New Tab's list,
-    /// which hang in the same place.
-    func toggleSettings(selectingFirst: Bool) {
-        guard !strip.showsSettings else { return closeSettings(refocus: true) }
-        palette.cancel()
-        closeNewTabList(refocus: false)
-        if model.isLocating { model.isLocating = false }
-        strip.settingsSelectsFirst = selectingFirst
-        strip.showsSettings = true
-    }
-
-    /// Closes Settings, and gives the keyboard back to the focused split unless something else is taking it.
-    func closeSettings(refocus: Bool) {
-        guard strip.showsSettings else { return }
-        strip.showsSettings = false
-        guard refocus else { return }
         window?.makeFirstResponder(nil)
         keyboard.focus()
     }

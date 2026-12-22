@@ -33,23 +33,22 @@ struct Strip: View {
         }
         // New Tab's list and Settings hang below the row, so they're overlays, which leave the row's height as it is.
         .overlay(alignment: .topLeading) {
-            if motion.showsNewTabList {
-                NewTabList(window: window, motion: motion, controller: controller)
-                    .padding(.leading, NewTabList.x(in: motion))
-                    .padding(.top, NewTabList.y)
-                    .transition(.opacity)
+            Group {
+                switch motion.list {
+                case .newTab:
+                    NewTabList(window: window, motion: motion, controller: controller)
+                        .padding(.leading, NewTabList.x(in: motion))
+                case .settings:
+                    SettingsList(motion: motion, controller: controller)
+                        .padding(.leading, SettingsList.x(in: motion))
+                case nil:
+                    EmptyView()
+                }
             }
+            .padding(.top, NewTabList.y)
+            .transition(.opacity)
         }
-        .overlay(alignment: .topLeading) {
-            if motion.showsSettings {
-                SettingsList(motion: motion, controller: controller)
-                    .padding(.leading, SettingsList.x(in: motion))
-                    .padding(.top, NewTabList.y)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.12), value: motion.showsNewTabList)
-        .animation(.easeOut(duration: 0.12), value: motion.showsSettings)
+        .animation(.easeOut(duration: 0.12), value: motion.list)
         .coordinateSpace(.named(Strip.space))
         // The window's view gives the strip a new width before SwiftUI lays the window out for it, so this follows
         // only the window's tabs.
@@ -768,7 +767,7 @@ private struct NewTabButton: View {
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { if hovered == .newTabList || motion.showsNewTabList { HoverFill(inset: .all) } }
+                .background { if hovered == .newTabList || motion.list == .newTab { HoverFill(inset: .all) } }
         }
         .frame(width: StripMotion.newTabWidth, height: StripMotion.capsuleHeight)
         // The line after the pinned tabs, which says the halves do different things.
@@ -783,7 +782,7 @@ private struct NewTabButton: View {
         .accessibilityLabel("New Tab")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { Workspace.shared.newTab(in: window) }
-        .accessibilityAction(.showMenu) { motion.showsNewTabList = true }
+        .accessibilityAction(.showMenu) { motion.list = .newTab }
         .offset(x: motion.newTabX, y: StripMotion.capsuleY)
     }
 }
@@ -803,7 +802,7 @@ private struct CornerButton: View {
             half(Symbol.palette, size: 13, isOpen: palette.isOpen, isHovered: hovered == .palette)
                 .accessibilityLabel("Command Palette")
                 .accessibilityAction { palette.toggle() }
-            half(Symbol.settings, size: 13.5, isOpen: motion.showsSettings, isHovered: hovered == .settings)
+            half(Symbol.settings, size: 13.5, isOpen: motion.list == .settings, isHovered: hovered == .settings)
                 .accessibilityLabel("Settings")
                 .accessibilityAction { controller.toggleSettings(selectingFirst: true) }
         }

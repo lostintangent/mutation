@@ -86,7 +86,7 @@ struct StripControl: NSViewRepresentable {
                 // The chevron opens New Tab's list as it's pressed, as a menu's button does, and so does a
                 // Control-click on New Tab, as a secondary click does.
                 if button == .newTabList || button == .newTab && event.modifierFlags.contains(.control) {
-                    motion.showsNewTabList = true
+                    motion.list = .newTab
                 } else {
                     pressed = button
                 }
@@ -215,10 +215,8 @@ struct StripControl: NSViewRepresentable {
 
         /// A secondary click on New Tab opens its list, as its chevron does.
         override func rightMouseDown(with event: NSEvent) {
-            guard let button = motion.button(at: location(event)), button == .newTab || button == .newTabList else {
-                return super.rightMouseDown(with: event)
-            }
-            motion.showsNewTabList = true
+            guard motion.button(at: location(event))?.list == .newTab else { return super.rightMouseDown(with: event) }
+            motion.list = .newTab
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {

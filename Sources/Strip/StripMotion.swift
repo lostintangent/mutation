@@ -106,12 +106,10 @@ import SwiftUI
     private(set) var hoversSound = false
     /// The button under the pointer, which shows a hovered tab's fill.
     private(set) var hoveredButton: Button?
-    /// Whether New Tab's list is open under it.
-    var showsNewTabList = false
-    /// Whether Settings' list is open under the corner's capsule, and whether it opened on its first row, as ⌘, opens
-    /// it, rather than on none, as the gear does.
-    var showsSettings = false
-    var settingsSelectsFirst = false
+    /// The list open under the strip.
+    var list: List?
+    /// Whether Settings opened on its first row, as ⌘, opens it, rather than on none, as the gear does.
+    var listSelectsFirst = false
     /// The tab a person is dragging, and where.
     private(set) var held: UUID?
     private(set) var heldX: Double = 0
@@ -159,7 +157,21 @@ import SwiftUI
 
     /// What the strip's buttons do: New Tab's `plus` opens a terminal, its chevron opens New Tab's list, and the
     /// corner's `gearshape` and `command` open and close Settings and the palette.
-    enum Button { case newTab, newTabList, settings, palette }
+    enum Button {
+        case newTab, newTabList, settings, palette
+
+        /// The list that hangs under it.
+        var list: List? {
+            switch self {
+            case .newTab, .newTabList: .newTab
+            case .settings: .settings
+            case .palette: nil
+            }
+        }
+    }
+
+    /// The lists that hang under the strip, one at a time: New Tab's, and Settings under the corner's capsule.
+    enum List { case newTab, settings }
 
     /// A gap for a tab in hand, before the tab at `index` among the ones the strip shows, and where it's going.
     struct Gap {

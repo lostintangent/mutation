@@ -138,8 +138,8 @@ import SwiftUI
     /// which float over the splits. While the keyboard is on its way to another split, only a click takes it elsewhere,
     /// since AppKit hands it on by itself as views come and go.
     func follow(onClick: Bool) {
-        guard !controller.palette.isOpen, !controller.strip.showsNewTabList, !controller.strip.showsSettings,
-              let view = window?.firstResponder as? NSView, let split = split(holding: view)
+        guard !controller.palette.isOpen, controller.strip.list == nil, let view = window?.firstResponder as? NSView,
+              let split = split(holding: view)
         else { return }
         if let pending, pending != split {
             guard onClick else { return }

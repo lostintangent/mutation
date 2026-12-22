@@ -9,7 +9,7 @@ struct NewTabList: View {
     let window: Window
     let motion: StripMotion
     let controller: WindowController
-    @State fileprivate var selection: Row?
+    @State private var selection: Row?
 
     enum Row: Hashable {
         case terminal, page, location(URL), clearRecents
@@ -19,8 +19,8 @@ struct NewTabList: View {
         let workspace = Workspace.shared
         let locations = workspace.favorites + workspace.lastOpened
         VStack(spacing: 0) {
-            command(.terminal, "New Terminal Tab", Symbol.newTab, shortcut: "⌘T")
-            command(.page, "New Web Tab", Symbol.page)
+            action(.terminal, "New Terminal Tab", Symbol.newTab, shortcut: "⌘T")
+            action(.page, "New Web Tab", Symbol.page)
             if !locations.isEmpty {
                 Hairline()
                 ForEach(locations, id: \.url) { location in
@@ -35,11 +35,11 @@ struct NewTabList: View {
             }
             if !workspace.recents.isEmpty {
                 Hairline()
-                command(.clearRecents, "Clear Recents", Symbol.clearRecents)
+                action(.clearRecents, "Clear Recents", Symbol.clearRecents)
             }
         }
         .glassList()
-        .background(ListKeyboard(list: self))
+        .background(ListKeyboard(list: .newTab, controller: controller, command: command))
     }
 
     /// Every row, in order.
@@ -49,7 +49,7 @@ struct NewTabList: View {
         return [.terminal, .page] + locations + (workspace.recents.isEmpty ? [] : [.clearRecents])
     }
 
-    private func command(_ row: Row, _ title: String, _ symbol: String, shortcut: String? = nil) -> some View {
+    private func action(_ row: Row, _ title: String, _ symbol: String, shortcut: String? = nil) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .frame(width: 16)
@@ -77,22 +77,22 @@ struct NewTabList: View {
         }
     }
 
-    /// Moves the selection up or down, stopping at the ends. With nothing selected, Down starts at the top and Up at
-    /// the bottom.
-    fileprivate func move(_ step: Int) {
-        let rows = rows
-        guard let current = selection.flatMap(rows.firstIndex) else {
-            selection = step > 0 ? rows.first : rows.last
-            return
+    private func command(_ selector: Selector) {
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)): selection = rows.step(from: selection, by: -1)
+        case #selector(NSResponder.moveDown(_:)): selection = rows.step(from: selection, by: 1)
+        case #selector(NSResponder.insertNewline(_:)): open(selection, inSplit: false)
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): open(selection, inSplit: true)
+        case #selector(NSResponder.cancelOperation(_:)): controller.closeList()
+        default: break
         }
-        selection = rows[min(max(current + step, 0), rows.count - 1)]
     }
 
     /// Opens a row in a tab, or a location in a split beside the focused one with ⌥.
-    fileprivate func open(_ row: Row?, inSplit: Bool = NSEvent.modifierFlags.contains(.option)) {
+    private func open(_ row: Row?, inSplit: Bool = NSEvent.modifierFlags.contains(.option)) {
         guard let row else { return }
         let workspace = Workspace.shared
-        controller.closeNewTabList(refocus: true)
+        controller.closeList()
         switch row {
         case .terminal: workspace.newTab(in: window)
         case .page: workspace.newPage(in: window, splitting: inSplit ? .horizontal : nil)
@@ -149,82 +149,5 @@ struct Hairline: View {
             .frame(height: 1)
             .padding(.horizontal, 8)
             .padding(.vertical, (Self.height - 1) / 2)
-    }
-}
-
-/// Holds the keyboard while the list is open, for Up, Down, Return and Esc, and closes the list on a click outside it
-/// or once something else takes the keyboard. A click on New Tab only closes it, so the chevron opens and closes it.
-///
-/// It's an AppKit responder rather than SwiftUI focus state, though a focusable view gets every key the list takes on
-/// macOS 27.2, ⌃P and ⌃N included. `FocusState` makes the window's whole hosting view the first responder, so the
-/// palette, which gives the keyboard back to what had it, would give it to that view rather than the focused split.
-/// It also hands over the keyboard a frame after the list appears, where `makeFirstResponder` does it in the same one.
-private struct ListKeyboard: NSViewRepresentable {
-    let list: NewTabList
-
-    func makeNSView(context: Context) -> Responder { Responder(list: list) }
-
-    func updateNSView(_ view: Responder, context: Context) { view.list = list }
-
-    final class Responder: NSView {
-        var list: NewTabList
-        private var monitor: Any?
-
-        init(list: NewTabList) {
-            self.list = list
-            super.init(frame: .zero)
-        }
-
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-        override var isFlipped: Bool { true }
-        override var acceptsFirstResponder: Bool { true }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard let window else { return }
-            list.controller.keyboard.cancel()
-            window.makeFirstResponder(self)
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
-                [weak self] event in
-                let consumed = MainActor.assumeIsolated { self?.consumes(event) ?? false }
-                return consumed ? nil : event
-            }
-        }
-
-        /// Closes the list on a press outside it, and keeps the press when it's on New Tab.
-        private func consumes(_ event: NSEvent) -> Bool {
-            guard event.window === window, list.motion.showsNewTabList else { return false }
-            let point = convert(event.locationInWindow, from: nil)
-            guard !bounds.contains(point) else { return false }
-            list.controller.closeNewTabList(refocus: true)
-            let motion = list.motion
-            let button = motion.button(at: CGPoint(x: NewTabList.x(in: motion) + point.x, y: NewTabList.y + point.y))
-            return button == .newTab || button == .newTabList
-        }
-
-        override func mouseDown(with event: NSEvent) {}
-
-        override func keyDown(with event: NSEvent) { interpretKeyEvents([event]) }
-
-        override func insertText(_ insertString: Any) {}
-
-        override func doCommand(by selector: Selector) {
-            switch selector {
-            case #selector(moveUp(_:)): list.move(-1)
-            case #selector(moveDown(_:)): list.move(1)
-            case #selector(insertNewline(_:)): list.open(list.selection, inSplit: false)
-            case #selector(insertNewlineIgnoringFieldEditor(_:)): list.open(list.selection, inSplit: true)
-            case #selector(cancelOperation(_:)): list.controller.closeNewTabList(refocus: true)
-            default: break
-            }
-        }
-
-        override func resignFirstResponder() -> Bool {
-            list.controller.closeNewTabList(refocus: false)
-            return super.resignFirstResponder()
-        }
     }
 }

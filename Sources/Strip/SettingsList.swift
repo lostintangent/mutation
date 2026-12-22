@@ -8,8 +8,8 @@ import SwiftUI
 struct SettingsList: View {
     let motion: StripMotion
     let controller: WindowController
-    @State fileprivate var selection: Setting?
-    @State fileprivate var page: Page?
+    @State private var selection: Setting?
+    @State private var page: Page?
     /// The height of the note under a page's choices.
     @State private var noteHeight: CGFloat = 0
     /// Where the pointer was when the rows or a page came in under it, so it selects nothing until it moves.
@@ -20,7 +20,7 @@ struct SettingsList: View {
     @State private var typed = (text: "", at: Date.distantPast)
 
     /// A choice's page: its setting, its list of choices and the one selected.
-    fileprivate struct Page {
+    private struct Page {
         let setting: Setting
         let list: Palette.List
         let rows: [Palette.Row]
@@ -49,12 +49,14 @@ struct SettingsList: View {
         .glassList(width: Self.width)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Settings")
-        .background(ListKeyboard(list: self))
+        .background(ListKeyboard(list: .settings, controller: controller, command: command, type: type))
         .onAppear {
-            selection = motion.settingsSelectsFirst ? Setting.allCases.first : nil
+            selection = motion.listSelectsFirst ? Setting.allCases.first : nil
             stillPoint = NSEvent.mouseLocation
         }
         .onDisappear(perform: cancelPage)
+        // A font a page shows is saved as it's shown, so quitting with the page open puts back the one in use.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in cancelPage() }
     }
 
     // MARK: The rows
@@ -94,7 +96,7 @@ struct SettingsList: View {
         + CGFloat(Setting.allCases.filter(\.startsGroup).count) * Hairline.height
 
     /// Acts on a row, and shows a choice's page.
-    fileprivate func act(_ setting: Setting?) {
+    private func act(_ setting: Setting?) {
         guard let setting else { return }
         selection = setting
         setting.act(in: controller.window) { open($0, for: setting) }
@@ -102,23 +104,46 @@ struct SettingsList: View {
 
     /// Moves the selection up or down, stopping at the ends. With nothing selected, Down starts at the top and Up at
     /// the bottom. On a page the terminals show the choice it lands on at once.
-    fileprivate func move(_ step: Int) {
+    private func move(_ step: Int) {
         if var page {
-            page.selection = moved(page.selection, step, in: page.rows.map(\.id))
+            page.selection = page.rows.map(\.id).step(from: page.selection, by: step)
             self.page = page
             preview(page.selection)
         } else {
-            selection = moved(selection, step, in: Setting.allCases)
+            selection = Setting.allCases.step(from: selection, by: step)
         }
     }
 
-    private func moved<ID: Equatable>(_ current: ID?, _ step: Int, in ids: [ID]) -> ID? {
-        guard let index = current.flatMap(ids.firstIndex) else { return step > 0 ? ids.first : ids.last }
-        return ids[min(max(index + step, 0), ids.count - 1)]
+    private func command(_ selector: Selector) {
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)): move(-1)
+        case #selector(NSResponder.moveDown(_:)): move(1)
+        case #selector(NSResponder.moveRight(_:)): if page == nil, selection?.kind == .choice { act(selection) }
+        case #selector(NSResponder.moveLeft(_:)): back(keeping: nil)
+        case #selector(NSResponder.insertNewline(_:)): activate()
+        case #selector(NSResponder.cancelOperation(_:)): if page == nil { controller.closeList() } else { back(keeping: nil) }
+        default: break
+        }
+    }
+
+    /// Return or Space: keeps the selected choice on a page, and acts on the selected row otherwise.
+    private func activate() {
+        if page != nil { back(keeping: selectedChoice) } else { act(selection) }
+    }
+
+    /// Steps Font Size with a key such as `+`, acts with Space, and selects a row by its name otherwise.
+    private func type(_ text: String) {
+        if page == nil, selection == .fontSize, text.count == 1, let step = text.first.flatMap({ Setting.steps[$0] }) {
+            Setting.fontSize.step(by: step)
+        } else if text == " ", !isTyping {
+            activate()
+        } else {
+            select(typing: text)
+        }
     }
 
     /// Selects the first row whose name starts with what's been typed in the last second, as a menu does.
-    fileprivate func type(_ text: String) {
+    private func select(typing text: String) {
         let now = Date.now
         typed = (now.timeIntervalSince(typed.at) < 1 ? typed.text + text : text, now)
         let prefix = typed.text.lowercased()
@@ -133,7 +158,7 @@ struct SettingsList: View {
     }
 
     /// Whether Space is part of a name being typed, rather than acting on the selected row.
-    fileprivate var isTyping: Bool { Date.now.timeIntervalSince(typed.at) < 1 }
+    private var isTyping: Bool { Date.now.timeIntervalSince(typed.at) < 1 }
 
     /// Whether the pointer has moved since the rows or a page came in under it.
     private func pointerMoved() -> Bool {
@@ -245,7 +270,7 @@ struct SettingsList: View {
     }
 
     /// Goes back to the rows, keeping a choice, or putting back the one in use.
-    fileprivate func back(keeping row: Palette.Row?) {
+    private func back(keeping row: Palette.Row?) {
         guard let page else { return }
         rest?.cancel()
         if let row { row.perform(false) } else { page.list.cancel?() }
@@ -255,7 +280,7 @@ struct SettingsList: View {
     }
 
     /// The selected choice, which Return keeps.
-    fileprivate var selectedChoice: Palette.Row? {
+    private var selectedChoice: Palette.Row? {
         page.flatMap { page in page.rows.first { $0.id == page.selection } }
     }
 
@@ -275,7 +300,7 @@ struct SettingsList: View {
     }
 
     /// Puts back what a page shows if the list closes before a choice is kept. Saying it again changes nothing.
-    fileprivate func cancelPage() {
+    private func cancelPage() {
         rest?.cancel()
         page?.list.cancel?()
     }
@@ -307,104 +332,5 @@ struct SettingsList: View {
     /// and 8 pt inside the window.
     static func x(in motion: StripMotion) -> CGFloat {
         max(motion.cornerFrame.maxX - width, StripMotion.spacing)
-    }
-}
-
-/// Holds the keyboard while the list is open, and closes the list on a click outside it or once something else takes
-/// the keyboard. A click on the gear only closes it, so the gear opens and closes it. It's an AppKit responder rather
-/// than SwiftUI focus state for the reasons New Tab's list's is.
-private struct ListKeyboard: NSViewRepresentable {
-    let list: SettingsList
-
-    func makeNSView(context: Context) -> Responder { Responder(list: list) }
-
-    func updateNSView(_ view: Responder, context: Context) { view.list = list }
-
-    final class Responder: NSView {
-        var list: SettingsList
-        private var monitor: Any?
-        private var quitting: NSObjectProtocol?
-
-        init(list: SettingsList) {
-            self.list = list
-            super.init(frame: .zero)
-        }
-
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-        override var isFlipped: Bool { true }
-        override var acceptsFirstResponder: Bool { true }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            if let quitting { NotificationCenter.default.removeObserver(quitting) }
-            quitting = nil
-            guard let window else { return }
-            list.controller.keyboard.cancel()
-            window.makeFirstResponder(self)
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
-                [weak self] event in
-                let consumed = MainActor.assumeIsolated { self?.consumes(event) ?? false }
-                return consumed ? nil : event
-            }
-            // A font a page shows is saved as it's shown, so quitting with the page open puts back the one in use.
-            quitting = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
-                                                              object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.list.cancelPage() }
-            }
-        }
-
-        /// Closes the list on a press outside it, and keeps the press when it's on the gear.
-        private func consumes(_ event: NSEvent) -> Bool {
-            guard event.window === window, list.motion.showsSettings else { return false }
-            let point = convert(event.locationInWindow, from: nil)
-            guard !bounds.contains(point) else { return false }
-            list.controller.closeSettings(refocus: true)
-            let motion = list.motion
-            return motion.button(at: CGPoint(x: SettingsList.x(in: motion) + point.x, y: NewTabList.y + point.y))
-                == .settings
-        }
-
-        override func mouseDown(with event: NSEvent) {}
-
-        override func keyDown(with event: NSEvent) { interpretKeyEvents([event]) }
-
-        override func insertText(_ insertString: Any) {
-            guard let text = insertString as? String, !text.isEmpty else { return }
-            if list.page == nil, list.selection == .fontSize, text.count == 1,
-               let step = text.first.flatMap({ Setting.steps[$0] }) {
-                Setting.fontSize.step(by: step)
-            } else if text == " ", !list.isTyping {
-                activate()
-            } else {
-                list.type(text)
-            }
-        }
-
-        override func doCommand(by selector: Selector) {
-            switch selector {
-            case #selector(moveUp(_:)): list.move(-1)
-            case #selector(moveDown(_:)): list.move(1)
-            case #selector(moveRight(_:)):
-                if list.page == nil, list.selection?.kind == .choice { list.act(list.selection) }
-            case #selector(moveLeft(_:)): list.back(keeping: nil)
-            case #selector(insertNewline(_:)): activate()
-            case #selector(cancelOperation(_:)):
-                if list.page == nil { list.controller.closeSettings(refocus: true) } else { list.back(keeping: nil) }
-            default: break
-            }
-        }
-
-        /// Return or Space: keeps the selected choice on a page, and acts on the selected row otherwise.
-        private func activate() {
-            if list.page != nil { list.back(keeping: list.selectedChoice) } else { list.act(list.selection) }
-        }
-
-        override func resignFirstResponder() -> Bool {
-            list.controller.closeSettings(refocus: false)
-            return super.resignFirstResponder()
-        }
     }
 }
