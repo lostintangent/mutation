@@ -86,9 +86,7 @@ import Thrush
         defer { defaults.removePersistentDomain(forName: "PaletteTests.window") }
         let gallery = Gallery(defaults: defaults)
         defer { NSApplication.shared.appearance = nil }
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let controller = WindowController(window: Window(tabs: [Tab(Split(id: id, content: .terminal(client)))]))
+        let controller = WindowController(window: Window(tabs: [Tab(.terminal())]))
         let window = try #require(controller.window)
 
         controller.palette.show(gallery.list)
@@ -110,9 +108,7 @@ import Thrush
         let saved = defaults.object(forKey: "asksBeforePasting")
         defer { defaults.set(saved, forKey: "asksBeforePasting") }
         defaults.removeObject(forKey: "asksBeforePasting")
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let model = Window(tabs: [Tab(Split(id: id, content: .terminal(client)))])
+        let model = Window(tabs: [Tab(.terminal())])
         let controller = WindowController(window: model)
         let window = try #require(controller.window)
         defer { window.close() }
@@ -127,9 +123,7 @@ import Thrush
     /// The palette makes its panel ahead of time only once the app has gone a second without a key, click or scroll,
     /// which the window's event monitor notes as the app takes each one.
     @Test func keysAndScrollsHoldOffMakingThePanelAheadOfTime() throws {
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let controller = WindowController(window: Window(tabs: [Tab(Split(id: id, content: .terminal(client)))]))
+        let controller = WindowController(window: Window(tabs: [Tab(.terminal())]))
         let window = try #require(controller.window)
         defer { window.close() }
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
@@ -147,9 +141,7 @@ import Thrush
     /// A closed palette keeps its size as the window resizes, so a resize lays out nothing in it, and it takes the
     /// window's size as it opens.
     @Test func aClosedPaletteKeepsItsSizeAsTheWindowResizes() throws {
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let controller = WindowController(window: Window(tabs: [Tab(Split(id: id, content: .terminal(client)))]))
+        let controller = WindowController(window: Window(tabs: [Tab(.terminal())]))
         let window = try #require(controller.window)
         defer { window.close() }
         let content = try #require(window.contentView)
@@ -165,17 +157,11 @@ import Thrush
 
     /// The field stays in the window while the palette is away, out of sight, where Tab from ⌘L's field passes over it.
     @Test func tabFromTheLocationFieldPassesOverTheHiddenField() async throws {
-        let id = UUID()
-        let client = TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)
-        let model = Window(tabs: [Tab(Split(id: id, content: .terminal(client)))])
+        let model = Window(tabs: [Tab(.terminal())])
         let controller = WindowController(window: model)
         let window = try #require(controller.window)
         defer { window.close() }
         let palette = controller.palette
-        func settles(_ condition: () -> Bool) async -> Bool {
-            for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-            return condition()
-        }
         palette.toggle()
         #expect(await settles { palette.hasKeyboard })
         palette.cancel()

@@ -11,12 +11,12 @@ struct SplitsMotionTests {
                                   backing: .buffered, defer: true)
 
     @Test func aNewSplitsDividerUncoversItsTerminalAtItsFinalSize() throws {
-        let first = Self.split()
+        let first = Split.terminal()
         let tab = Tab(first)
         let motion = SplitsMotion()
         motion.attach(to: window.contentView)
         motion.follow(tab, in: bounds, animated: true)
-        let second = Self.split()
+        let second = Split.terminal()
         tab.insert(second, beside: first.id, on: .horizontal)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -36,7 +36,7 @@ struct SplitsMotionTests {
     }
 
     @Test func aClosingSplitsCanvasStaysUntilItsNeighborHasCrossedIt() {
-        let first = Self.split(), second = Self.split()
+        let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: .vertical)
         let motion = SplitsMotion()
@@ -64,7 +64,7 @@ struct SplitsMotionTests {
     /// dissolves short of the window's edge, or lands on the divider it reaches and merges with it, as the middle of
     /// three columns does, and goes once the neighbor settles.
     @Test(arguments: [0, 1, 2]) func aClosingSplitsDividerRidesItsNeighborsEdge(closing index: Int) throws {
-        let splits = [Self.split(), Self.split(), Self.split()]
+        let splits = [Split.terminal(), Split.terminal(), Split.terminal()]
         let tab = Tab(splits[0])
         tab.insert(splits[1], beside: splits[0].id, on: .horizontal)
         tab.insert(splits[2], beside: splits[1].id, on: .horizontal)
@@ -93,7 +93,7 @@ struct SplitsMotionTests {
     }
 
     @Test(arguments: [false, true]) func aColumnGrowingAcrossTwoClosingSplitsLeavesNoGap(aFrameApart: Bool) {
-        let left = Self.split(), top = Self.split(), bottom = Self.split(), right = Self.split()
+        let left = Split.terminal(), top = Split.terminal(), bottom = Split.terminal(), right = Split.terminal()
         let tab = Tab(left)
         tab.insert(top, beside: left.id, on: .horizontal)
         tab.insert(right, beside: top.id, on: .horizontal)
@@ -113,7 +113,7 @@ struct SplitsMotionTests {
 
     /// A column of rows growing over a closing split trims it as one neighbor would, so none of it stays under them.
     @Test func aStackGrowingAcrossAClosingSplitLeavesNothingUnderIt() {
-        let top = Self.split(), bottom = Self.split(), right = Self.split()
+        let top = Split.terminal(), bottom = Split.terminal(), right = Split.terminal()
         let tab = Tab(top)
         tab.insert(right, beside: top.id, on: .horizontal)
         tab.insert(bottom, beside: top.id, on: .vertical)
@@ -128,7 +128,7 @@ struct SplitsMotionTests {
     }
 
     @Test func closingAMaximizedSplitShowsOnlyWhatItsNeighborHasntCrossed() {
-        let first = Self.split(), second = Self.split()
+        let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: .horizontal)
         tab.isMaximized = true
@@ -143,7 +143,7 @@ struct SplitsMotionTests {
     }
 
     @Test(arguments: [false, true]) func aMovedSplitLandsAtItsFinalSizeAndLeavesAnEmptyCanvas(acrossColumns: Bool) throws {
-        let left = Self.split(), top = Self.split(), bottom = Self.split()
+        let left = Split.terminal(), top = Split.terminal(), bottom = Split.terminal()
         let tab = Tab(left)
         tab.insert(top, beside: left.id, on: .horizontal)
         tab.insert(bottom, beside: top.id, on: .vertical)
@@ -168,7 +168,7 @@ struct SplitsMotionTests {
 
     @Test(arguments: [SplitTree.Direction.left, .right, .up, .down])
     func aSplitMovedAcrossTheAxisLeavesNoOverlap(edge: SplitTree.Direction) {
-        let first = Self.split(), second = Self.split()
+        let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: edge == .left || edge == .right ? .vertical : .horizontal)
         let motion = SplitsMotion()
@@ -199,11 +199,6 @@ struct SplitsMotionTests {
             }
         } while motion.step(1.0 / 120)
     }
-
-    private static func split() -> Split {
-        let id = UUID()
-        return Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
-    }
 }
 
 /// A split's handle shows once the pointer has stayed in the split, goes from the focused split once the pointer rests
@@ -212,9 +207,8 @@ struct SplitsMotionTests {
 @MainActor struct SplitHandleTests {
     /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
     @Test func aLandedSlabGoesOnceItHasFaded() async throws {
-        let id = UUID(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let split = Split.terminal(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
         let motion = SplitsMotion()
-        let split = Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
         motion.showSlab(split, over: frame)
         motion.landSlab()
         #expect(motion.slab?.isLanding == true)
@@ -318,10 +312,5 @@ struct SplitsMotionTests {
         handles.open(split)
         handles.hide(pressing: false)
         #expect(handles.opened == nil, "A hidden handle should come back as the grip.")
-    }
-
-    private func settles(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-        return condition()
     }
 }

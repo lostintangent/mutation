@@ -96,9 +96,7 @@ struct SplitTreeTests {
     }
 
     @MainActor @Test func reopeningASplitBringsBackTheTreeItClosedFromUnlessTheTabChanged() {
-        let splits = [a, b, c, d].map { id in
-            Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
-        }
+        let splits = [a, b, c, d].map { Split.terminal($0) }
         let tab = Tab(splits[0])
         tab.insert(splits[1], beside: a, on: .horizontal)
         tab.insert(splits[2], beside: b, on: .vertical)

@@ -5,11 +5,7 @@ import Thrush
 
 /// The chip rides a panel of its own over every window, where the pointer holds it.
 @MainActor struct ChipPanelTests {
-    private let split: Split = {
-        let id = UUID()
-        return Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!,
-                                                              id: id.uuidString)))
-    }()
+    private let split = Split.terminal()
 
     /// A torn off tab's chip is the tab it was in the strip, however far it had lifted, keeps the point it was grabbed
     /// by, and opens a window whose first tab is where the chip is, so it never jumps, inside the screen's visible part.

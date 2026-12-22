@@ -6,7 +6,7 @@ import Thrush
 /// A window lays out only the tab that shows, and a hidden tab catches up as it shows.
 @MainActor struct WindowContentTests {
     @Test func aHiddenTabKeepsItsSizeUntilItShows() async throws {
-        let tab = Tab(terminal()), hidden = Tab(terminal())
+        let tab = Tab(.terminal()), hidden = Tab(.terminal())
         let window = Window(tabs: [tab, hidden])
         window.selection = tab.id
         let controller = WindowController(window: window)
@@ -28,7 +28,7 @@ import Thrush
     /// A terminal's grid starts right under the strip in every frame of a motion that carries its canvas up under the
     /// strip, as maximizing the split below another does, rather than running up under the strip and back.
     @Test func aGridStaysUnderTheStripAsItsCanvasRisesUnderIt() async throws {
-        let top = terminal(), bottom = terminal()
+        let top = Split.terminal(), bottom = Split.terminal()
         let tab = Tab(top)
         tab.insert(bottom, beside: top.id, on: .vertical)
         let controller = WindowController(window: Window(tabs: [tab]))
@@ -49,15 +49,5 @@ import Thrush
         }
         #expect(highest >= StripMotion.height - 0.5, "A grid ran \(StripMotion.height - highest) pt up under the strip.")
         nsWindow.close()
-    }
-
-    private func terminal() -> Split {
-        let id = UUID()
-        return Split(id: id, content: .terminal(TerminalClient(url: URL(string: "ws://127.0.0.1:1")!, id: id.uuidString)))
-    }
-
-    private func settles(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
-        return condition()
     }
 }
