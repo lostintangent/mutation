@@ -100,18 +100,10 @@ final class UpdateTests: AppTestCase {
         XCTAssertTrue(app.buttons["Restart"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
     }
 
-    /// The terminal's shell, from the number it prints after `label`. The typed line has `$$` there, so it never
-    /// matches.
+    /// The terminal's shell, from the number it prints after `label`.
     private func process(after label: String) throws -> String {
         app.typeText("echo \(label)=$$.\n")
-        var shell = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            guard let start = text.range(of: "\(label)=", options: .backwards)?.upperBound else { return false }
-            shell = String(text[start...].prefix(while: \.isNumber))
-            return !shell.isEmpty
-        }, app.debugDescription)
-        return try XCTUnwrap(shell.isEmpty ? nil : shell)
+        return try XCTUnwrap(printed(label), app.debugDescription)
     }
 
     /// The app's own server, as its file records it: the process and the inode of the executable it runs. The runner's

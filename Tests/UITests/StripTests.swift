@@ -321,15 +321,7 @@ final class StripTests: AppTestCase {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
-        // The test server's shells have a home of their own, so the folders are named from the root.
-        app.typeText("mkdir -p cards/alpha cards/beta; echo \"folder=$(pwd -P)/cards.\"\n")
-        var folder = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            guard let match = text.firstMatch(of: /folder=(\/\S+)\./) else { return false }
-            folder = String(match.1).replacing(/^\/private\/var\//, with: "/var/")
-            return true
-        }, app.debugDescription)
+        let folder = try makeFolders("cards", ["alpha", "beta"])
         open(folder + "/alpha")
         open(folder + "/beta")
         let alpha = tabs("alpha", in: window).firstMatch

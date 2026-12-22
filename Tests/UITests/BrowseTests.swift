@@ -48,22 +48,8 @@ final class BrowseTests: AppTestCase {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
-
-        // The terminal serves the site on a free port, with http.server skipping the name lookup it makes as it binds,
-        // which can raise macOS's local network prompt.
-        let files = Self.site.map { name, html in "echo \(Data(html.utf8).base64EncodedString()) | base64 -d > $site/\(name); " }
-        app.typeText("site=$(mktemp -d); " + files.joined() +
-                     "port=$(python3 -c 'import socket; s = socket.socket(); s.bind((\"127.0.0.1\", 0)); " +
-                     "print(s.getsockname()[1])'); " +
-                     "python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
-                     "runpy.run_module(\"http.server\", run_name=\"__main__\")' $port --bind 127.0.0.1 --directory $site 2> /dev/null & " +
-                     "echo \"port=$port.\"\n")
-        var port = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            port = text.firstMatch(of: /port=(\d+)\./).map { String($0.1) } ?? ""
-            return !port.isEmpty
-        }, "The shell should serve the site. \(app.debugDescription)")
+        let port = try makeSite(Self.site.mapValues { Data($0.utf8) })
+        serveSite()
         open("http://127.0.0.1:\(port)/")
         let link = app.webViews.links["Open a tab"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 30), app.debugDescription)
@@ -102,13 +88,7 @@ final class BrowseTests: AppTestCase {
         // The output is spelled through a variable, so the typed command itself never matches.
         app.typeText("f=/Users/$(id -un)/Downloads/notes.txt; q=quarantine; for i in $(seq 20); do [ -f \"$f\" ] && break; " +
                      "sleep 0.5; done; xattr -p com.apple.$q \"$f\" > /dev/null 2>&1 && echo \"$q=yes.\" || echo \"$q=no.\"\n")
-        var quarantined = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            quarantined = text.firstMatch(of: /quarantine=(yes|no)\./).map { String($0.1) } ?? ""
-            return !quarantined.isEmpty
-        }, app.debugDescription)
-        XCTAssertEqual(quarantined, "yes", "A download should land in Downloads with Gatekeeper's quarantine.")
+        XCTAssertEqual(printed("quarantine"), "yes", "A download should land in Downloads with Gatekeeper's quarantine.")
         app.typeKey("2", modifierFlags: .command)
 
         // Protected media can play: WebKit offers FairPlay to the page.

@@ -15,28 +15,16 @@ final class PageTests: AppTestCase {
 
         // A local address waits for its server, here a dev server the terminal starts once the page's tab is open,
         // and loads once the server answers.
-        app.typeText("port=$(python3 -c 'import socket; s = socket.socket(); s.bind((\"127.0.0.1\", 0)); " +
-                     "print(s.getsockname()[1])'); site=$(mktemp -d); " +
-                     "echo '<title>Late page</title><link rel=icon href=icon.png><h1>Late page</h1>" +
-                     "<p>A word to find: findable.</p><script>const kept = document.cookie.includes(\"thrush=kept\"); " +
-                     "document.cookie = \"thrush=kept; max-age=86400\"; " +
-                     "document.write(kept ? \"Signed in\" : \"New visitor\")</script>' > $site/index.html; " +
-                     "echo \(Self.icon) | base64 -d > $site/icon.png; " +
-                     "echo \"port=$port.\"\n")
-        var port = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            port = text.firstMatch(of: /port=(\d+)\./).map { String($0.1) } ?? ""
-            return !port.isEmpty
-        }, "The shell should print a free port. \(app.debugDescription)")
+        let page = "<title>Late page</title><link rel=icon href=icon.png><h1>Late page</h1>"
+            + "<p>A word to find: findable.</p><script>const kept = document.cookie.includes('thrush=kept'); "
+            + "document.cookie = 'thrush=kept; max-age=86400'; document.write(kept ? 'Signed in' : 'New visitor')</script>"
+        let port = try makeSite(["index.html": Data(page.utf8), "icon.png": try XCTUnwrap(Data(base64Encoded: Self.icon))])
         open("http://127.0.0.1:\(port)/")
         let waiting = app.staticTexts["Waiting for 127.0.0.1:\(port)"]
         XCTAssertTrue(waiting.waitForExistence(timeout: 20), app.debugDescription)
         save("waiting")
         app.typeKey("1", modifierFlags: .command)
-        // http.server without the name lookup it makes as it binds, which can raise macOS's local network prompt.
-        app.typeText("python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
-                     "runpy.run_module(\"http.server\", run_name=\"__main__\")' $port --bind 127.0.0.1 --directory $site 2> /dev/null &\n")
+        serveSite()
         app.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Late page"].waitForExistence(timeout: 30), "The page should load once its server answers.")
         XCTAssertFalse(waiting.exists, "Waiting should end once the page loads.")

@@ -9,16 +9,7 @@ final class LocationTests: AppTestCase {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
-        // The test server's shells have a home of their own, so the folder is named from the root.
-        app.typeText("mkdir -p project/alpha project/beta; echo \"folder=$(pwd -P)/project.\"\n")
-        var folder = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            guard let match = text.firstMatch(of: /folder=(\/\S+)\./) else { return false }
-            // The app shows a path in /private/var as the system names it, from /var.
-            folder = String(match.1).replacing(/^\/private\/var\//, with: "/var/")
-            return true
-        }, app.debugDescription)
+        let folder = try makeFolders("project", ["alpha", "beta"])
         let folderTabs = tabs("project", in: window)
 
         // Opening a folder and a page from the field makes them recents, the latest first.
@@ -112,19 +103,9 @@ final class LocationTests: AppTestCase {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
-        // The terminal serves a page on a free port, in the foreground so Control-C stops it, with http.server skipping
-        // the name lookup it makes as it binds, which can raise macOS's local network prompt.
-        app.typeText("port=$(python3 -c 'import socket; s = socket.socket(); s.bind((\"127.0.0.1\", 0)); " +
-                     "print(s.getsockname()[1])'); site=$(mktemp -d); " +
-                     "echo '<title>Local page</title><h1>Local page</h1>' > $site/index.html; echo \"port=$port.\"; " +
-                     "python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
-                     "runpy.run_module(\"http.server\", run_name=\"__main__\")' $port --bind 127.0.0.1 --directory $site 2> /dev/null\n")
-        var port = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            port = text.firstMatch(of: /port=(\d+)\./).map { String($0.1) } ?? ""
-            return !port.isEmpty
-        }, "The shell should print a free port. \(app.debugDescription)")
+        // The terminal serves a page in the foreground, so Control-C stops it.
+        let port = try makeSite(["index.html": Data("<title>Local page</title><h1>Local page</h1>".utf8)])
+        serveSite(inBackground: false)
         let address = "127.0.0.1:\(port)"
         let button = window.buttons[address]
 

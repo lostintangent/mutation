@@ -9,7 +9,8 @@ final class PageUnderStripTests: AppTestCase {
         try launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
-        app.typeText("site=$(mktemp -d); python3 - $site <<'EOF'\n")
+        let port = try makeSite()
+        app.typeText("python3 - $site <<'EOF'\n")
         for line in [
             "import sys",
             "lines = ''.join(f'<p>Line {i}, long enough to scroll.</p>' for i in range(80))",
@@ -21,17 +22,7 @@ final class PageUnderStripTests: AppTestCase {
             "for name, body in pages.items(): open(f'{sys.argv[1]}/{name}.html', 'w').write(f'<!doctype html><meta charset=utf-8><title>{name}</title>{style}{body}')",
             "EOF",
         ] { app.typeText(line + "\n") }
-        // http.server without the name lookup it makes as it binds, which can raise macOS's local network prompt.
-        app.typeText("port=$(python3 -c 'import socket; s = socket.socket(); s.bind((\"127.0.0.1\", 0)); " +
-                     "print(s.getsockname()[1])'); python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; " +
-                     "runpy.run_module(\"http.server\", run_name=\"__main__\")' $port --bind 127.0.0.1 --directory $site " +
-                     "2> /dev/null & echo \"port=$port.\"\n")
-        var port = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.firstMatch.value as? String ?? ""
-            port = text.firstMatch(of: /port=(\d+)\./).map { String($0.1) } ?? ""
-            return !port.isEmpty
-        }, "The shell should print a free port. \(app.debugDescription)")
+        serveSite()
         Thread.sleep(forTimeInterval: 1)
         for (index, name) in ["Dark", "Bare", "Inner", "Sticky"].enumerated() {
             app.typeKey("l", modifierFlags: .command)

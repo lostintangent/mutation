@@ -21,14 +21,8 @@ final class SecureKeyboardEntryTests: AppTestCase {
         app.typeKey(.escape, modifierFlags: [])
 
         // TextEdit comes forward with a new document and takes the keys.
-        let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
-        textEdit.launchArguments = ["-NSShowAppCentricOpenPanelInsteadOfUntitledFile", "NO",
-                                    "-ApplePersistenceIgnoreState", "YES"]
-        textEdit.launch()
+        let textEdit = openTextEdit()
         defer { textEdit.terminate() }
-        let document = textEdit.textViews.firstMatch
-        XCTAssertTrue(document.waitForExistence(timeout: 20), textEdit.debugDescription)
-        document.typeText("Front")
         XCTAssertTrue(wait { !IsSecureEventInputEnabled() }, "It should turn off while another app has the keys.")
 
         // The quick terminal's sheet takes the keys without bringing Mutation in front of TextEdit.

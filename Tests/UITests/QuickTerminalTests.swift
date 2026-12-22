@@ -7,8 +7,6 @@ import XCTest
 /// back with its text, its bottom edge resizes it, a click in another window and ⌘W send it away, and `exit` leaves it
 /// to start a new terminal. Last, the app quits and opens again to find the same terminal.
 final class QuickTerminalTests: AppTestCase {
-    private var textEdit: XCUIApplication!
-
     func testTheQuickTerminalComesAndGoesOverAnotherApp() throws {
         try launch()
         defer { app.terminate() }
@@ -25,14 +23,9 @@ final class QuickTerminalTests: AppTestCase {
         closeSettings()
 
         // TextEdit comes forward with a new document.
-        textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
-        textEdit.launchArguments = ["-NSShowAppCentricOpenPanelInsteadOfUntitledFile", "NO",
-                                    "-ApplePersistenceIgnoreState", "YES"]
-        textEdit.launch()
+        let textEdit = openTextEdit()
         defer { textEdit.terminate() }
         let document = textEdit.textViews.firstMatch
-        XCTAssertTrue(document.waitForExistence(timeout: 20), textEdit.debugDescription)
-        document.typeText("Front")
         XCTAssertTrue(wait { self.frontmost == "com.apple.TextEdit" })
 
         // The hotkey brings the sheet under the menu bar, and TextEdit stays the app in front. The sheet is a panel,

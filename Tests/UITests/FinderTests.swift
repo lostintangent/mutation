@@ -18,7 +18,7 @@ final class FinderTests: AppTestCase {
         for folder in folders { try files.createDirectory(at: folder, withIntermediateDirectories: true) }
         defer { try? files.removeItem(at: root) }
 
-        let home = output(of: "pwd")
+        let home = folder()
         // A link to a folder opens it. LaunchServices may hand Mutation the folder the link names rather than the link.
         let linked = root.appending(path: "linked", directoryHint: .isDirectory)
         try files.createSymbolicLink(at: linked, withDestinationURL: folders[1])
@@ -27,10 +27,7 @@ final class FinderTests: AppTestCase {
         try files.createDirectory(at: package.appending(path: "Contents"), withIntermediateDirectories: true)
 
         // TextEdit's in front, as Finder would be, when the folders arrive.
-        let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
-        textEdit.launchArguments = ["-NSShowAppCentricOpenPanelInsteadOfUntitledFile", "NO",
-                                    "-ApplePersistenceIgnoreState", "YES"]
-        textEdit.launch()
+        let textEdit = openTextEdit()
         defer { textEdit.terminate() }
         XCTAssertTrue(wait { self.frontmost == "com.apple.TextEdit" })
 
@@ -41,14 +38,14 @@ final class FinderTests: AppTestCase {
         XCTAssertTrue(wait { self.frontmost == mutation },
                       "Mutation should come forward. \(frontmost ?? "")")
         XCTAssertTrue(wait(timeout: 20) {
-            let folder = self.output(of: "pwd")
+            let folder = self.folder()
             return folder.hasSuffix("/linked") || folder.hasSuffix("/beta")
         }, "The last folder's tab should be selected.")
         save("dropped")
         app.typeKey("[", modifierFlags: [.command, .shift])
-        XCTAssertTrue(output(of: "pwd").hasSuffix("/alpha"), "The first folder should open in the tab before it.")
+        XCTAssertTrue(folder().hasSuffix("/alpha"), "The first folder should open in the tab before it.")
         app.typeKey("[", modifierFlags: [.command, .shift])
-        XCTAssertEqual(output(of: "pwd"), home, "The folders' tabs should follow the tab that was open.")
+        XCTAssertEqual(folder(), home, "The folders' tabs should follow the tab that was open.")
 
         // New Mutation Tab Here, with a package, opens a tab in the package's folder.
         NSUpdateDynamicServices()
@@ -56,7 +53,7 @@ final class FinderTests: AppTestCase {
         pasteboard.writeObjects([package as NSURL])
         XCTAssertTrue(wait { NSPerformService("New Mutation Tab Here", pasteboard) },
                       "The Services menu should offer New Mutation Tab Here.")
-        XCTAssertTrue(wait(timeout: 20) { self.output(of: "pwd").hasSuffix("/gamma") }, "The package's folder should open.")
+        XCTAssertTrue(wait(timeout: 20) { self.folder().hasSuffix("/gamma") }, "The package's folder should open.")
         save("service")
     }
 
@@ -68,19 +65,12 @@ final class FinderTests: AppTestCase {
         wait(for: [done], timeout: 20)
     }
 
-    /// Runs a command in the terminal that has the keyboard, and returns what it printed. Each run has its own marker,
-    /// so an earlier run's line never answers.
-    private func output(of command: String) -> String {
-        let marker = "out-\(UUID().uuidString.prefix(6))"
-        app.typeText("echo \(marker) $(\(command))\n")
-        var line = ""
-        XCTAssertTrue(wait(timeout: 20) {
-            let text = self.app.textViews.allElementsBoundByIndex.filter(\.isHittable)
-                .map { $0.value as? String ?? "" }.joined(separator: "\n")
-            guard let found = text.split(separator: "\n").last(where: { $0.hasPrefix(marker) }) else { return false }
-            line = found.dropFirst(marker.count + 1).trimmingCharacters(in: .whitespaces)
-            return true
-        }, "The terminal should print \(marker). \(app.debugDescription)")
-        return line
+    /// The folder of the terminal that has the keyboard. Each ask has its own name, so an earlier answer never answers.
+    private func folder() -> String {
+        step += 1
+        app.typeText("echo \"folder-\(step)=$(pwd).\"\n")
+        let folder = printed("folder-\(step)")
+        XCTAssertNotNil(folder, "The terminal should print its folder. \(app.debugDescription)")
+        return folder ?? ""
     }
 }

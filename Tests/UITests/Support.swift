@@ -55,6 +55,55 @@ import XCTest
         app.textViews.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
     }
 
+    /// The latest value a terminal on screen printed as `name=value.`, once one has. A command puts `$` right after the
+    /// name, as in `echo "port=$port."`, so the line as typed never answers.
+    func printed(_ name: String, timeout: TimeInterval = 20) -> String? {
+        let line = try! Regex("\(name)=([^\\s$]\\S*)\\.")
+        var value: String?
+        _ = wait(timeout: timeout) {
+            let text = self.visibleTerminals().map { $0.value as? String ?? "" }.joined(separator: "\n")
+            value = text.matches(of: line).last?.output[1].substring.map(String.init)
+            return value != nil
+        }
+        return value
+    }
+
+    /// Makes `children` in a folder `name` in the shell's home, which the test's server keeps apart from the person's,
+    /// and returns the folder's path as the app shows it, from /var where the system says /private/var.
+    func makeFolders(_ name: String, _ children: [String]) throws -> String {
+        app.typeText("mkdir -p \(children.map { "\(name)/\($0)" }.joined(separator: " ")); "
+            + "echo \"folder=$(pwd -P)/\(name).\"\n")
+        return try XCTUnwrap(printed("folder"), app.debugDescription).replacing(/^\/private\/var\//, with: "/var/")
+    }
+
+    /// Writes `files` to a new folder, `$site`, and picks a free port, `$port`, in the shell, and returns the port.
+    func makeSite(_ files: [String: Data] = [:]) throws -> String {
+        let writes = files.map { name, data in "echo \(data.base64EncodedString()) | base64 -d > $site/\(name); " }
+        app.typeText("site=$(mktemp -d); " + writes.joined() + "port=$(python3 -c 'import socket; s = socket.socket(); "
+            + "s.bind((\"127.0.0.1\", 0)); print(s.getsockname()[1])'); echo \"port=$port.\"\n")
+        return try XCTUnwrap(printed("port"), "The shell should print a free port. \(app.debugDescription)")
+    }
+
+    /// Serves `$site` on `$port` from the shell, in the background unless the test stops it with Control-C. It's
+    /// http.server without the name lookup it makes as it binds, which can raise macOS's local network prompt.
+    func serveSite(inBackground: Bool = true) {
+        app.typeText("python3 -c 'import runpy, socket; socket.getfqdn = lambda name: name; "
+            + "runpy.run_module(\"http.server\", run_name=\"__main__\")' $port --bind 127.0.0.1 --directory $site "
+            + "2> /dev/null\(inBackground ? " &" : "")\n")
+    }
+
+    /// Brings TextEdit forward with a new document that reads "Front", as the app a person was working in.
+    func openTextEdit() -> XCUIApplication {
+        let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
+        textEdit.launchArguments = ["-NSShowAppCentricOpenPanelInsteadOfUntitledFile", "NO",
+                                    "-ApplePersistenceIgnoreState", "YES"]
+        textEdit.launch()
+        let document = textEdit.textViews.firstMatch
+        XCTAssertTrue(document.waitForExistence(timeout: 20), textEdit.debugDescription)
+        document.typeText("Front")
+        return textEdit
+    }
+
     /// Opens a page or folder from ⌘L's field, in a new tab beside the selected one.
     func open(_ entry: String) {
         app.typeKey("l", modifierFlags: .command)
