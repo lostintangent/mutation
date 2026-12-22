@@ -112,9 +112,7 @@ struct LocationTests {
         let list = Location.list(for: base + "AL", favorites: [], recents: [])
         #expect(list.first?.completes(base + "AL") == true)
     }
-}
 
-@MainActor struct LocationFieldTests {
     @Test func theFieldReadsAFolderAnAddressOrACommand() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         #expect(Location.Entry("  ~  ") == .location(Location(URL(filePath: home, directoryHint: .isDirectory))))

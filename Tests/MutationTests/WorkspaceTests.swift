@@ -154,7 +154,6 @@ import Testing
     @Test func aNewWebTabOpensTheFieldOnABlankPageAtTheEnd() throws {
         let workspace = Workspace()
         let window = Window(tabs: [Tab(workspace.makeTerminal()), Tab(workspace.makeTerminal())])
-        window.selection = window.tabs[0].id
         workspace.newPage(in: window)
         #expect(window.tabs.count == 3)
         #expect(window.selection == window.tabs[2].id)
