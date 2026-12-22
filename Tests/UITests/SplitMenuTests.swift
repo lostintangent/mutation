@@ -77,14 +77,14 @@ final class SplitMenuTests: AppTestCase {
         save("page-handle")
         press(maximize)
         XCTAssertTrue(wait { self.visibleTerminals().isEmpty }, "Maximize Split should fill the tab with the page.")
-        grow(page.frame)
+        grow(restingFrame(of: page))
         let restore = window.buttons["Restore Split"]
         XCTAssertTrue(wait { restore.exists && restore.isHittable }, app.debugDescription)
         press(restore)
         XCTAssertTrue(wait { self.visibleTerminals().count == 1 }, "Restore Split should bring the terminal back.")
 
         // Split Down in the page's handle opens more of its kind, an empty page with the field open on it.
-        grow(page.frame)
+        grow(restingFrame(of: page))
         let splitDown = window.buttons["Split Down"]
         XCTAssertTrue(wait { splitDown.exists && splitDown.isHittable }, app.debugDescription)
         press(splitDown)

@@ -131,6 +131,18 @@ import XCTest
         return grip
     }
 
+    /// Where an element comes to rest, as a split does once Maximize or Restore has moved it, which a query during the
+    /// move would miss.
+    func restingFrame(of element: XCUIElement) -> CGRect {
+        var last = CGRect.null
+        _ = wait {
+            let frame = element.frame
+            defer { last = frame }
+            return frame == last
+        }
+        return last
+    }
+
     /// Rests the pointer on a grown handle's button until the handle knows it's there, and presses it.
     func press(_ button: XCUIElement) {
         button.hover()
