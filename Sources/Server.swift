@@ -172,11 +172,19 @@ package enum Server {
 
     // MARK: The server
 
-    /// Serves terminals at the app's address until the system ends the server.
+    /// Serves terminals at the app's address until the system ends the server. Each shell has the `mutation` command,
+    /// in a folder last on its PATH, and the ID of its split in `MUTATION_SPLIT`.
     package static func serve() {
         // The server leaves the app's process group, so it outlives the app that started it.
         setsid()
-        do { try TerminalServer(file: file, limit: limit, historyLimit: historyLimit).run() } catch {
+        let path = "/usr/bin:/bin:/usr/sbin:/sbin:" + CLI.folder.path(percentEncoded: false)
+        do {
+            try TerminalServer(file: file, limit: limit, historyLimit: historyLimit) { id in
+                var variables = ["PATH": path]
+                variables[CLI.split] = id
+                return variables
+            }.run()
+        } catch {
             FileHandle.standardError.write(Data("Mutation's server stopped: \(error)\n".utf8))
             exit(EXIT_FAILURE)
         }

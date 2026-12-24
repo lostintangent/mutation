@@ -523,6 +523,14 @@ import Thrush
         return true
     }
 
+    /// Opens a page in a web split beside a split, as `mutation open` does from the split's terminal. Without a split in
+    /// a tab, it opens as a link does.
+    func open(_ url: URL, beside split: Split?) {
+        guard let split, let tab = tab(of: split) else { return open(Location(url), in: lastUsed) }
+        recents = Location.remembering(Location(url), in: recents)
+        tab.insert(makeSplit(at: Location(url)), beside: split.id, on: .horizontal)
+    }
+
     // MARK: Saving
 
     struct Saved: Codable, Equatable {

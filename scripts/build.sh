@@ -46,6 +46,9 @@ app="$stage/Mutation.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
 cp "$bin/$product" "$app/Contents/MacOS/Mutation"
 cp -R Bundle/Resources/. "$app/Contents/Resources/"
+# Each shell has the app's executable as the `mutation` command, from this folder on its PATH.
+mkdir "$app/Contents/Resources/bin"
+ln -s ../../MacOS/Mutation "$app/Contents/Resources/bin/mutation"
 cp Bundle/dev.thrush.mutation.server.plist "$app/Contents/Library/LaunchAgents/"
 # actool turns the layered icon into Assets.car, which draws it in each of macOS's icon styles, and an .icns for
 # older readers. It finds a layered icon only by its absolute path.

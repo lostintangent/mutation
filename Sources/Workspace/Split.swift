@@ -70,6 +70,8 @@ import Thrush
     }
     /// When the command running in the split started.
     @ObservationIgnored var commandStart: ContinuousClock.Instant?
+    /// How many of its shell's commands the split has heard end, which `mutation run` and `wait` watch.
+    var endedCommands = 0
     /// The folder a terminal opened in, or nil for the home folder. It stands for the folder the terminal is in until
     /// its shell reports one, so a new terminal is named for its folder from its first frame.
     private let openedIn: URL?

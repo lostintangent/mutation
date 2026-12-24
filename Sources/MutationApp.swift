@@ -15,14 +15,17 @@ package struct MutationApp: App {
 
     /// The folder in Application Support where the app saves its windows and the server its address. Only the user
     /// can open it, since the address holds the server's secret.
-    nonisolated static let folder: URL = {
+    nonisolated static let folder = folder(named: Bundle.main.bundleIdentifier)
+
+    /// The folder of the app with a bundle identifier, which the `mutation` command finds from outside the app.
+    nonisolated static func folder(named identifier: String?) -> URL {
         let folder = URL.applicationSupportDirectory
-            .appending(path: Bundle.main.bundleIdentifier ?? "Mutation", directoryHint: .isDirectory)
+            .appending(path: identifier ?? "Mutation", directoryHint: .isDirectory)
         let files = FileManager.default
         try? files.createDirectory(at: folder, withIntermediateDirectories: true)
         try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
         return folder
-    }()
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -42,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SecureKeyboardEntry.shared.start()
         MenuKeys.watch()
         Server.start()
+        CLI.listen()
         Updater.shared.start()
         NSApp.servicesProvider = self
     }

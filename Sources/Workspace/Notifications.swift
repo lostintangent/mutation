@@ -44,7 +44,11 @@ import UserNotifications
         client.onBell = { [weak split] in if let split { self.ring(in: split) } }
         client.onNotification = { [weak split] notification in if let split { self.post(notification, from: split) } }
         client.onCommandStart = { [weak split] in split?.commandStart = .now }
-        client.onCommandEnd = { [weak split] status in if let split { self.endCommand(in: split, status: status) } }
+        client.onCommandEnd = { [weak split] status in
+            guard let split else { return }
+            split.endedCommands += 1
+            self.endCommand(in: split, status: status)
+        }
     }
 
     func ring(in split: Split) {
