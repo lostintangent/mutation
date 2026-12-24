@@ -101,7 +101,8 @@ extension CLI {
             case "run" where arguments.count >= 2:
                 let split = try terminal(arguments.removeFirst(), in: workspace)
                 let timeout = try timeout(from: &arguments)
-                guard arguments.popFirst() == "--", !arguments.isEmpty else { throw usage }
+                // A blank command starts nothing, so nothing would end for `run` to wait for.
+                guard arguments.popFirst() == "--", !arguments.joined().allSatisfy(\.isWhitespace) else { throw usage }
                 return try await run(arguments.joined(separator: " "), in: split, timeout: timeout)
             case "wait" where arguments.count >= 1:
                 let split = try terminal(arguments.removeFirst(), in: workspace)
