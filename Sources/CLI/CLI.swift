@@ -17,8 +17,15 @@ package enum CLI {
     /// The exit status when the command can't do what it's asked, as `timeout` exits when it fails.
     static let failed: Int32 = 125
 
-    /// The folder in the app that holds the command, which the server puts last on each shell's PATH.
-    static var folder: URL { Bundle.main.bundleURL.appending(path: "Contents/Resources/bin") }
+    /// The app the executable is in, whichever link it runs from.
+    static var app: URL {
+        let executable = Bundle.main.executableURL!.resolvingSymlinksInPath()
+        return executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// The folder in the app that holds the command and each tool's stand-in, which the server puts last on each
+    /// shell's PATH.
+    static var folder: URL { app.appending(path: "Contents/Resources/bin") }
 
     /// Where the app listens for the command, in the app's folder.
     static func socket(in folder: URL) -> URL { folder.appending(path: "CLI.socket") }
@@ -52,9 +59,6 @@ package enum CLI {
     /// Sends a request to the app and returns its reply. When the app isn't running, it opens in the background,
     /// without coming forward, and the request waits up to 10 s for it.
     private static func ask(_ request: Request) -> Reply? {
-        // The command runs from a link, so the app is the bundle its executable resolves into.
-        guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return nil }
-        let app = executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let socket = socket(in: MutationApp.folder(named: Bundle(url: app)?.bundleIdentifier))
         var connection = connect(to: socket)
         if connection == nil {

@@ -627,6 +627,14 @@ A split goes by its ID, or by any start of it that no other split's ID shares, i
 
 **How it reaches the app.** The CLI is Mutation's own executable, reached through a link at `Contents/Resources/bin/mutation`. The server puts that folder last on each shell's PATH, so a `mutation` installed anywhere else comes first, and gives each shell its split's ID in `MUTATION_SPLIT`. A shell an earlier version started has neither. The CLI sends its arguments to the app as JSON over a Unix socket in the app's folder in Application Support, which only you can open, and prints the reply. When the app isn't running, as when you quit it and its terminals kept running, the CLI opens it in the background, without bringing it forward, and waits up to 10 s for it.
 
+## Tools
+
+Every shell has the team's command line tools, [`tern`](https://github.com/lostintangent/tern) and [`toy`](https://github.com/lostintangent/toy-box-cli), before they're installed. Each name is a stand-in, a link to the app's executable beside `mutation`, so a copy installed anywhere earlier on PATH comes first.
+
+The first time one runs, it says on stderr that Mutation is installing it from its GitHub repository, runs that repository's `scripts/install.sh` once, with nothing on stdin and its output on stderr, and then runs the tool with the same arguments. Nothing asks first, since running the tool is asking for it. Both scripts install into `~/.local/bin`, which the server puts on each shell's PATH just before Mutation's folder, so from then on the shell finds the tool itself. A shell that remembers the stand-in's path from before the install reaches the tool through it, without installing it again.
+
+The stand-in downloads the whole script before it runs it, so a failed download never runs half of one. When the download or the script fails, or the script ends without the tool on PATH, it says so and exits with that status, or 1, and never retries.
+
 ## Settings
 
 Settings is a list in the window, with no window of its own. `gearshape` in [the corner's capsule](#the-strip) opens it, and so do ⌘,, Settings in the Mutation menu, Settings in the menu bar item's menu and Settings in the palette. It's the app's glass list, the one New Tab's chevron opens, at the strip's other end. It hangs 6 pt under the capsule with their trailing edges together, 340 pt wide, and stays 8 pt inside the window, scrolling when the window is shorter than it. It sits in the window's corner so the terminals it changes stay in view beside it.

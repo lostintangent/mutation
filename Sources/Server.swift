@@ -172,12 +172,14 @@ package enum Server {
 
     // MARK: The server
 
-    /// Serves terminals at the app's address until the system ends the server. Each shell has the `mutation` command,
-    /// in a folder last on its PATH, and the ID of its split in `MUTATION_SPLIT`.
+    /// Serves terminals at the app's address until the system ends the server. Each shell has the `mutation` command
+    /// and the tools' stand-ins, in a folder last on its PATH after `~/.local/bin`, where the tools install, and the ID
+    /// of its split in `MUTATION_SPLIT`.
     package static func serve() {
         // The server leaves the app's process group, so it outlives the app that started it.
         setsid()
-        let path = "/usr/bin:/bin:/usr/sbin:/sbin:" + CLI.folder.path(percentEncoded: false)
+        let tools = URL.homeDirectory.appending(path: ".local/bin").path(percentEncoded: false)
+        let path = "/usr/bin:/bin:/usr/sbin:/sbin:\(tools):" + CLI.folder.path(percentEncoded: false)
         do {
             try TerminalServer(file: file, limit: limit, historyLimit: historyLimit) { id in
                 var variables = ["PATH": path]
