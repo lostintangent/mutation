@@ -51,8 +51,9 @@ package enum CLI {
         let request = Request(arguments: Array(CommandLine.arguments.dropFirst()),
                               caller: ProcessInfo.processInfo.environment[split])
         let reply = ask(request) ?? Reply(error: "mutation: Mutation didn't answer\n", status: failed)
-        FileHandle.standardOutput.write(Data(reply.output.utf8))
-        FileHandle.standardError.write(Data((reply.error ?? "").utf8))
+        // A reader that stops early, as `head` does, ends the output without the error a FileHandle would throw.
+        _ = write(Data(reply.output.utf8), to: STDOUT_FILENO)
+        _ = write(Data((reply.error ?? "").utf8), to: STDERR_FILENO)
         exit(reply.status)
     }
 
@@ -119,12 +120,12 @@ package enum CLI {
         }
     }
 
-    /// Writes all of `data` to a socket, and says whether it could.
-    static func write(_ data: Data, to socket: Int32) -> Bool {
+    /// Writes all of `data` to a socket or file, and says whether it could.
+    static func write(_ data: Data, to file: Int32) -> Bool {
         data.withUnsafeBytes { bytes in
             var written = 0
             while written < bytes.count, let start = bytes.baseAddress {
-                let count = Darwin.write(socket, start + written, bytes.count - written)
+                let count = Darwin.write(file, start + written, bytes.count - written)
                 if count < 0, errno == EINTR { continue }
                 guard count > 0 else { return false }
                 written += count
