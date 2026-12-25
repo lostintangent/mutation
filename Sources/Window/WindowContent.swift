@@ -54,12 +54,25 @@ struct WindowContent: View {
     }
 
     /// Joins the waiting tabs on the display's next frames, one a frame. A window no one can see draws no frames, so
-    /// its tabs join a turn apart instead.
+    /// its tabs join a turn apart instead. One behind the lock screen is still ordered in, so its tabs wait a moment
+    /// for a frame before they join without one, and a split the CLI opens there while no one's at the Mac starts its
+    /// shell.
     private func startJoining() {
         if clock == nil { clock = FrameClock { _ in joinNext() } }
         guard let clock, !clock.isRunning else { return }
         if !clock.isAttached { clock.attach(to: controller.window?.contentView) }
-        if clock.isAttached, controller.window?.isVisible == true { return clock.start() }
+        guard clock.isAttached, controller.window?.isVisible == true else { return joinApart() }
+        clock.start()
+        let waiting = joined.count
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard clock.isRunning, joined.count == waiting else { return }
+            clock.attach(to: nil)
+            joinApart()
+        }
+    }
+
+    private func joinApart() {
         Task { while (try? await Task.sleep(for: .milliseconds(1))) != nil, joinNext() {} }
     }
 
