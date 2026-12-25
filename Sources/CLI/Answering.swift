@@ -60,15 +60,35 @@ extension CLI {
     private static func answer(_ connection: Int32) {
         let request = try? JSONDecoder().decode(Request.self, from: read(connection))
         Task { @MainActor in
-            let reply = if let request {
-                await answer(request, in: Workspace.shared)
-            } else {
-                Reply(error: Refusal("Mutation couldn't read the request").message, status: failed)
+            await reply(on: connection) {
+                guard let request else {
+                    return Reply(error: Refusal("Mutation couldn't read the request").message, status: failed)
+                }
+                return await answer(request, in: Workspace.shared)
             }
-            DispatchQueue.global().async {
-                if let body = try? JSONEncoder().encode(reply) { _ = write(body, to: connection) }
-                close(connection)
-            }
+        }
+    }
+
+    /// Writes the reply `answer` gives on a request's connection, then closes it. The command keeps the connection
+    /// open until the reply and sends nothing after its request, so the connection's end means it went away, as when a
+    /// harness kills one waiting on a dev server. The answer is cancelled then, rather than hold the connection until
+    /// the command it waits for ends.
+    @MainActor static func reply(on connection: Int32, with answer: @escaping @MainActor () async -> Reply) async {
+        let answering = Task { await answer() }
+        let queue = DispatchQueue(label: "CLI connection")
+        let hangup = DispatchSource.makeReadSource(fileDescriptor: connection, queue: queue)
+        // The handlers run on the queue, not the main actor.
+        hangup.setEventHandler { @Sendable in
+            answering.cancel()
+            hangup.cancel()
+        }
+        hangup.setCancelHandler { @Sendable in close(connection) }
+        hangup.resume()
+        let reply = await answering.value
+        queue.async {
+            guard !hangup.isCancelled else { return }
+            if let body = try? JSONEncoder().encode(reply) { _ = write(body, to: connection) }
+            hangup.cancel()
         }
     }
 

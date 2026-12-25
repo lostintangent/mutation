@@ -14,4 +14,19 @@ import Testing
             #expect(reply.error == CLI.usage.message && reply.status == CLI.failed)
         }
     }
+
+    /// A command that goes away, as one a harness's timeout kills does, cancels its request's answer, so the app
+    /// doesn't hold its connection until the command it waits for ends.
+    @Test func aHungUpRequestStopsBeingAnswered() async throws {
+        var ends: [Int32] = [0, 0]
+        #expect(socketpair(AF_UNIX, SOCK_STREAM, 0, &ends) == 0)
+        close(ends[1])
+        let replying = await ContinuousClock().measure {
+            await CLI.reply(on: ends[0]) {
+                try? await Task.sleep(for: .seconds(60))
+                return CLI.Reply()
+            }
+        }
+        #expect(replying < .seconds(30))
+    }
 }

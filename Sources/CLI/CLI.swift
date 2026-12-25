@@ -75,8 +75,8 @@ package enum CLI {
         }
         guard let connection, let body = try? JSONEncoder().encode(request) else { return nil }
         defer { close(connection) }
-        guard write(body, to: connection) else { return nil }
-        shutdown(connection, SHUT_WR)
+        // The connection stays open until the reply, so the app stops answering if this command is stopped first.
+        guard write(body + Data("\n".utf8), to: connection) else { return nil }
         return try? JSONDecoder().decode(Reply.self, from: read(connection))
     }
 
@@ -107,7 +107,8 @@ package enum CLI {
         return address
     }
 
-    /// Reads a socket until the other end stops writing.
+    /// Reads a socket through a line break, as a request ends with, or until the other end stops writing, as it does
+    /// after a reply. JSON as the encoder writes it holds no line break of its own.
     static func read(_ socket: Int32) -> Data {
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 65_536)
@@ -116,6 +117,7 @@ package enum CLI {
             if count < 0, errno == EINTR { continue }
             guard count > 0 else { return data }
             data.append(contentsOf: buffer[..<count])
+            if data.last == UInt8(ascii: "\n") { return data }
         }
     }
 
