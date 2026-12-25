@@ -608,22 +608,22 @@ The tab arrives as any new tab does, at the end of the capsule. The Dock icon's 
 
 ## The CLI
 
-Every shell in Mutation has `mutation`, the app's CLI, so a script or an agent in one split can find the others, run a command in one and read what it printed, or open a page beside itself. It's made for programs, so it prints plain text, never asks anything, and says on stderr why it refused.
+Every shell in Mutation has `mutation`, the app's CLI, so a script or an agent in one split can find the others, run a command in one and get back what it printed, see what one shows and type into it, or open a page beside itself. It's made for programs, so it prints plain text, never asks anything, and says on stderr why it refused.
 
 | Command | What it does |
 | --- | --- |
 | `mutation list` | One row per split, in window and tab order and then the quick terminal's: its ID, its tab's title, its folder or page, the program it's running or `-` at a prompt, and its title. `*` marks the split it ran in. |
-| `mutation run <split> [--timeout <seconds>] -- <command>` | Types the command and Return at the split's prompt, waits for it to end, prints what it printed and exits with its status |
-| `mutation wait <split> [--timeout <seconds>]` | The same for the command running there now, or the last command's result when none is |
-| `mutation read <split> [<count>]` | Prints what the last command printed, or the last few |
+| `mutation run <split> <command>` | Types the command and Return at the split's prompt, waits for it to end, prints what it printed and exits with its status |
+| `mutation wait <split>` | The same for the command running there now, or the last command's result when none is |
+| `mutation read <split>` | Prints what the split shows now, a line for each row down to the last that holds text: a program's screen such as Vim's, or the shell's with what's typed at its prompt. It leaves out the history above and wherever you've scrolled. |
 | `mutation send <split> <text>` | Types the text and returns at once. Nothing presses Return unless the text holds one. |
 | `mutation open <url>` | Opens an http or https page in a web split beside the split it ran in, or in a tab as a link would from anywhere else |
 
 A split goes by its ID, or by any start of it that no other split's ID shares, in upper or lower case, so the 8 characters `list` shows are enough.
 
-**What it refuses.** `run` types only at a prompt it can see. It refuses a split that's running something, and names the program. It refuses one whose shell hasn't marked a command yet, or that hasn't shown since Mutation started, and says `mutation send` types into it anyway. zsh, bash 4.4 and later, and fish 4 once it has run a command mark their commands. `read` and `wait` refuse a split with no commands for the same reasons, and every command that names a split refuses a web split. `run` can't see text already on the prompt's line and types after it, so send ⌃U, `$'\x15'`, first if something might be there.
+**What it refuses.** `run` types only at a prompt it can see. It refuses a split that's running something, and names the program. It refuses one whose shell hasn't marked a command yet, or that hasn't shown since Mutation started, and says `mutation send` types into it anyway. zsh, bash 4.4 and later, and fish 4 once it has run a command mark their commands. `wait` refuses a split with no commands for the same reasons, `read` refuses one that hasn't shown since Mutation started, which has no screen yet, and every command that names a split refuses a web split. `run` can't see text already on the prompt's line and types after it, so send ⌃U, `$'\x15'`, first if something might be there.
 
-**Its exit status** is the command's for `run` and `wait`. Its own are `timeout`'s: 124 when the timeout passes first, after it prints what the command has printed so far and leaves it running, and 125 for anything else, such as a refusal, a command that ended without a status or an app that didn't answer.
+**Its exit status** is the command's for `run` and `wait`. Its own is 125, as `timeout` exits when it fails itself, for a refusal, a command that ended without a status or an app that didn't answer. Nothing in it times out. Stopping `run` or `wait`, as an agent's own timeout does, leaves the command running, and `read` shows how far it's got.
 
 **How it reaches the app.** The CLI is Mutation's own executable, reached through a link at `Contents/Resources/bin/mutation`. The server puts that folder last on each shell's PATH, so a `mutation` installed anywhere else comes first, and gives each shell its split's ID in `MUTATION_SPLIT`. A shell an earlier version started has neither. The CLI sends its arguments to the app as JSON over a Unix socket in the app's folder in Application Support, which only you can open, and prints the reply. When the app isn't running, as when you quit it and its terminals kept running, the CLI opens it in the background, without bringing it forward, and waits up to 10 s for it.
 

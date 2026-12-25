@@ -19,7 +19,7 @@ Mutation is a beautifully-native macOS app, that allows you to organize your wor
 - **Web pages beside your terminals.** When a dev server prints its address, the strip offers it as a button, and a link a program prints opens in a tab beside it. ⌘L takes an address, a folder or a command, and lists your favorites and recents as you type. Pages work as they do in Safari, with sign-ins that last, downloads, the camera and the Web Inspector.
 - **Terminals that outlive the app.** A server inside Mutation keeps every terminal running when you quit, when the app crashes and when it updates. Open it again and every window, tab and split comes back with its program still running. Close a tab by mistake, and for 30 seconds ⇧⌘T brings it back still running.
 - **It knows your commands.** In zsh, bash and fish, with nothing to set up, ⌘↑ and ⌘↓ jump between commands, a click selects a command's output, a failed command is marked beside its prompt, and a long build that finishes while you're in another tab or app sends a notification.
-- **Agents can drive it.** Every shell has the `mutation` command, so an agent can list your splits, run a command in one and read what it printed, or open its dev server's page beside itself.
+- **Agents can drive it.** Every shell has the `mutation` command, so an agent can list your splits, run a command in one and get back what it printed, see what another shows and type into it, or open its dev server's page beside itself.
 - **Fast and beautiful.** Mutation is as fast as any terminal you've used. A hidden tab draws nothing, and at rest the app all but sleeps. Its motion is buttery smooth, with copied text that glows and a find match that pops, and a theme gallery lets you match your style.
 
 ## 🤔 Why Mutation?

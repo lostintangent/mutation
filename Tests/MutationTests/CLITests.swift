@@ -9,7 +9,7 @@ import Testing
         let tab = Workspace.Saved.Tab(id: UUID(), focus: split, tree: SplitTree(split), splits: [])
         let workspace = try Workspace(opening: .init(windows: [.init(id: UUID(), tabs: [tab], selection: tab.id)]))
         for command in [[], [""], ["  ", "\t"]] {
-            let request = CLI.Request(arguments: ["run", split.uuidString, "--"] + command)
+            let request = CLI.Request(arguments: ["run", split.uuidString] + command)
             let reply = await CLI.answer(request, in: workspace)
             #expect(reply.error == CLI.usage.message && reply.status == CLI.failed)
         }

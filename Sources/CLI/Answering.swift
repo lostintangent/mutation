@@ -8,9 +8,9 @@ import Thrush
 extension CLI {
     static let usage = Refusal(message: """
         usage: mutation list
-               mutation run <split> [--timeout <seconds>] -- <command>
-               mutation wait <split> [--timeout <seconds>]
-               mutation read <split> [<count>]
+               mutation run <split> <command>
+               mutation wait <split>
+               mutation read <split>
                mutation send <split> <text>
                mutation open <url>
 
@@ -93,22 +93,19 @@ extension CLI {
                 let split = try terminal(arguments.removeFirst(), in: workspace)
                 await split.client?.send(arguments.joined(separator: " "))
                 return Reply()
-            case "read" where arguments.count == 1 || arguments.count == 2:
+            case "read" where arguments.count == 1:
                 let split = try terminal(arguments.removeFirst(), in: workspace)
-                let count = arguments.isEmpty ? 1 : Int(arguments.first!)
-                guard let count, count > 0 else { throw usage }
-                return Reply(output: try await commands(last: count, in: split).map(printed).joined())
+                guard split.client!.size != nil else {
+                    throw Refusal("\(name(of: split)) hasn't shown since Mutation started, so it has no screen to read")
+                }
+                return Reply(output: await split.client!.screenText())
             case "run" where arguments.count >= 2:
                 let split = try terminal(arguments.removeFirst(), in: workspace)
-                let timeout = try timeout(from: &arguments)
                 // A blank command starts nothing, so nothing would end for `run` to wait for.
-                guard arguments.popFirst() == "--", !arguments.joined().allSatisfy(\.isWhitespace) else { throw usage }
-                return try await run(arguments.joined(separator: " "), in: split, timeout: timeout)
-            case "wait" where arguments.count >= 1:
-                let split = try terminal(arguments.removeFirst(), in: workspace)
-                let timeout = try timeout(from: &arguments)
-                guard arguments.isEmpty else { throw usage }
-                return try await wait(for: split, timeout: timeout)
+                guard !arguments.joined().allSatisfy(\.isWhitespace) else { throw usage }
+                return try await run(arguments.joined(separator: " "), in: split)
+            case "wait" where arguments.count == 1:
+                return try await wait(for: try terminal(arguments.removeFirst(), in: workspace))
             case "--help", "-h", "help":
                 return Reply(output: usage.message)
             default:
@@ -140,8 +137,7 @@ extension CLI {
     }
 
     /// Types a command and Return at the split's prompt, and waits for it to end.
-    @MainActor private static func run(_ command: String, in split: Split, timeout: Duration?) async throws(Refusal)
-        -> Reply {
+    @MainActor private static func run(_ command: String, in split: Split) async throws(Refusal) -> Reply {
         let client = split.client!
         guard client.isAtPrompt else {
             if let program = split.program { throw Refusal("\(name(of: split)) is running \(program)") }
@@ -150,29 +146,24 @@ extension CLI {
         }
         let ended = split.endedCommands
         await client.send(command + "\r")
-        let hasEnded = await until(timeout) { split.endedCommands > ended || split.hasEnded }
-        return try await result(in: split, hasEnded: hasEnded)
+        await until { split.endedCommands > ended || split.hasEnded }
+        return try await result(in: split)
     }
 
     /// Waits for the command running in the split to end, and gives its result as `run` does. With none running, it's
     /// the last command's.
-    @MainActor private static func wait(for split: Split, timeout: Duration?) async throws(Refusal) -> Reply {
+    @MainActor private static func wait(for split: Split) async throws(Refusal) -> Reply {
         let ended = split.endedCommands
-        var hasEnded = true
-        if try await commands(last: 1, in: split).last?.isRunning == true {
-            hasEnded = await until(timeout) { split.endedCommands > ended || split.hasEnded }
+        if try await lastCommand(in: split).isRunning {
+            await until { split.endedCommands > ended || split.hasEnded }
         }
-        return try await result(in: split, hasEnded: hasEnded)
+        return try await result(in: split)
     }
 
-    /// What the split's last command printed, with its exit status, or so far when a timeout passed while it ran.
-    @MainActor private static func result(in split: Split, hasEnded: Bool) async throws(Refusal) -> Reply {
+    /// What the split's last command printed, with its exit status.
+    @MainActor private static func result(in split: Split) async throws(Refusal) -> Reply {
         guard !split.hasEnded else { throw Refusal("\(name(of: split))'s shell ended") }
-        let command = try await commands(last: 1, in: split)[0]
-        if !hasEnded {
-            let error = Refusal("timed out, and the command is still running").message
-            return Reply(output: printed(command), error: error, status: timedOut)
-        }
+        let command = try await lastCommand(in: split)
         guard let status = command.status else {
             let error = Refusal("the command ended without an exit status").message
             return Reply(output: printed(command), error: error, status: failed)
@@ -195,36 +186,17 @@ extension CLI {
         return named[0]
     }
 
-    @MainActor private static func commands(last count: Int, in split: Split) async throws(Refusal)
-        -> [TerminalCommand] {
-        let commands = await split.client!.commands(last: count)
-        guard commands.isEmpty else { return commands }
-        throw Refusal("\(name(of: split)) has no commands yet. Its shell hasn't marked one, or the split hasn't shown "
-            + "since Mutation started.")
+    @MainActor private static func lastCommand(in split: Split) async throws(Refusal) -> TerminalCommand {
+        guard let command = await split.client!.commands(last: 1).last else {
+            throw Refusal("\(name(of: split)) has no commands yet. Its shell hasn't marked one, or the split hasn't "
+                + "shown since Mutation started.")
+        }
+        return command
     }
 
-    private static func timeout(from arguments: inout ArraySlice<String>) throws(Refusal) -> Duration? {
-        guard arguments.first == "--timeout" else { return nil }
-        guard arguments.count >= 2, let seconds = Double(arguments[arguments.startIndex + 1]), seconds > 0 else {
-            throw usage
-        }
-        arguments.removeFirst(2)
-        return .seconds(seconds)
-    }
-
-    /// Waits until `done` holds, or `timeout` passes first, and says whether it holds.
-    @MainActor private static func until(_ timeout: Duration?, _ done: @escaping @MainActor @Sendable () -> Bool) async
-        -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                for await isDone in Observations(done) { if isDone { return true } }
-                return false
-            }
-            if let timeout { group.addTask { try? await Task.sleep(for: timeout); return false } }
-            let isDone = await group.next() ?? false
-            group.cancelAll()
-            return isDone
-        }
+    /// Waits until `done` holds.
+    @MainActor private static func until(_ done: @escaping @MainActor @Sendable () -> Bool) async {
+        for await isDone in Observations(done) where isDone { return }
     }
 
     @MainActor private static func name(of split: Split) -> String { String(split.id.uuidString.prefix(8)) }

@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 
 /// The `mutation` command, which a person or an agent in any of the app's terminals runs to list the app's splits, run
-/// a command in one and read what it printed, wait for one, type into one or open a page beside their own.
+/// a command in one and get back what it printed, wait for one, read what one shows, type into one or open a page
+/// beside their own.
 ///
 /// It's the app's executable under another name, linked from a folder the server puts on each shell's PATH. It sends
 /// its arguments to the app over a Unix socket in the app's folder, which only the user can open, and prints what the
@@ -12,9 +13,7 @@ package enum CLI {
     package static let name = "mutation"
     /// The variable that holds the ID of each shell's split.
     static let split = "MUTATION_SPLIT"
-    /// The exit status when a timeout passes first, as `timeout` exits.
-    static let timedOut: Int32 = 124
-    /// The exit status when the command can't do what it's asked, as `timeout` exits when it fails.
+    /// The exit status when the command can't do what it's asked, as `timeout` exits when it fails itself.
     static let failed: Int32 = 125
 
     /// The app the executable is in, whichever link it runs from.

@@ -2,10 +2,11 @@ import XCTest
 
 /// The `mutation` command, as an agent in one split would use it. The app runs its own server here, as it does for a
 /// person, since only its shells have the command on their PATH and their split's ID, and zsh, which marks its
-/// commands, whatever the Mac's login shell is. `list` marks the split it runs in, and `run` in a second split types a
-/// command at the first one's prompt and gives back what it printed and its exit status.
+/// commands, whatever the Mac's login shell is. `list` marks the split it runs in, `run` in a second split types a
+/// command at the first one's prompt and gives back what it printed and its exit status, and `read` gives back the
+/// first one's screen, the command as it was typed included.
 final class CLITests: AppTestCase {
-    func testListAndRunReachAnotherSplit() throws {
+    func testListRunAndReadReachAnotherSplit() throws {
         let env = ProcessInfo.processInfo.environment
         app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(env["MUTATION_APP"])))
         app.launchArguments = ["-shell", "/bin/zsh"]
@@ -20,9 +21,13 @@ final class CLITests: AppTestCase {
 
         app.typeKey("d", modifierFlags: .command)
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, app.debugDescription)
-        app.typeText("out=$(mutation run \(split) -- 'echo hello; (exit 3)'); echo \"ran=$out-$?.\"\n")
+        app.typeText("out=$(mutation run \(split) 'echo hello; (exit 3)'); echo \"ran=$out-$?.\"\n")
         XCTAssertEqual(printed("ran"), "hello-3", "run should give back the command's output and status. "
             + app.debugDescription)
-        save("ran")
+
+        app.typeText("echo \"read=$(mutation read \(split) | grep -c 'echo hello; (exit 3)').\"\n")
+        XCTAssertEqual(printed("read"), "1", "read should give back what the first split shows. "
+            + app.debugDescription)
+        save("read")
     }
 }
