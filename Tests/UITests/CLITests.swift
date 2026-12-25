@@ -4,7 +4,7 @@ import XCTest
 /// person, since only its shells have the command on their PATH and their split's ID, and zsh, which marks its
 /// commands, whatever the Mac's login shell is. `list` marks the split it runs in, `run` in a second split types a
 /// command at the first one's prompt and gives back what it printed and its exit status, and `read` gives back the
-/// first one's screen, the command as it was typed included.
+/// first one's screen, the command as it was typed included. `clear` erases its own rows and still gives its status.
 final class CLITests: AppTestCase {
     func testListRunAndReadReachAnotherSplit() throws {
         let env = ProcessInfo.processInfo.environment
@@ -29,5 +29,9 @@ final class CLITests: AppTestCase {
         XCTAssertEqual(printed("read"), "1", "read should give back what the first split shows. "
             + app.debugDescription)
         save("read")
+
+        app.typeText("out=$(mutation run \(split) clear); echo \"cleared=$out-$?.\"\n")
+        XCTAssertEqual(printed("cleared"), "-0", "run should give back the status of a command that erased itself. "
+            + app.debugDescription)
     }
 }

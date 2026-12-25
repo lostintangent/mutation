@@ -166,29 +166,33 @@ extension CLI {
         }
         let ended = split.endedCommands
         await client.send(command + "\r")
-        await until { split.endedCommands > ended || split.hasEnded }
-        return try await result(in: split)
+        return try await result(in: split, after: ended)
     }
 
     /// Waits for the command running in the split to end, and gives its result as `run` does. With none running, it's
     /// the last command's.
     @MainActor private static func wait(for split: Split) async throws(Refusal) -> Reply {
         let ended = split.endedCommands
-        if try await lastCommand(in: split).isRunning {
-            await until { split.endedCommands > ended || split.hasEnded }
-        }
-        return try await result(in: split)
+        let command = try await lastCommand(in: split)
+        if command.isRunning || split.hasEnded { return try await result(in: split, after: ended) }
+        return reply(printed(command), status: command.status)
     }
 
-    /// What the split's last command printed, with its exit status.
-    @MainActor private static func result(in split: Split) async throws(Refusal) -> Reply {
+    /// Waits for the split's shell to end a command after the `ended` it had, and gives what the command printed with
+    /// the exit status the shell gave as it ended. A command that leaves no rows, as `clear` does, printed nothing.
+    @MainActor private static func result(in split: Split, after ended: Int) async throws(Refusal) -> Reply {
+        await until { split.endedCommands > ended || split.hasEnded }
         guard !split.hasEnded else { throw Refusal("\(name(of: split))'s shell ended") }
-        let command = try await lastCommand(in: split)
-        guard let status = command.status else {
-            let error = Refusal("the command ended without an exit status").message
-            return Reply(output: printed(command), error: error, status: failed)
+        let command = await split.client!.commands(last: 1).last
+        return reply(command.map(printed) ?? "", status: split.endedStatus)
+    }
+
+    private static func reply(_ output: String, status: Int32?) -> Reply {
+        guard let status else {
+            return Reply(output: output, error: Refusal("the command ended without an exit status").message,
+                         status: failed)
         }
-        return Reply(output: printed(command), status: status)
+        return Reply(output: output, status: status)
     }
 
     // MARK: Parts

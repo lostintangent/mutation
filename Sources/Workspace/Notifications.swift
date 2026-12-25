@@ -46,6 +46,7 @@ import UserNotifications
         client.onCommandStart = { [weak split] in split?.commandStart = .now }
         client.onCommandEnd = { [weak split] status in
             guard let split else { return }
+            split.endedStatus = status
             split.endedCommands += 1
             self.endCommand(in: split, status: status)
         }
