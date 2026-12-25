@@ -8,6 +8,7 @@ import Thrush
 extension CLI {
     static let usage = Refusal(message: """
         usage: mutation list
+               mutation split
                mutation run <split> <command>
                mutation wait <split>
                mutation read <split>
@@ -109,6 +110,8 @@ extension CLI {
                 }
                 workspace.open(url, beside: caller)
                 return Reply()
+            case "split" where arguments.isEmpty:
+                return try await prompted(workspace.openTerminal(beside: caller))
             case "send" where arguments.count >= 2:
                 let split = try await terminal(arguments.removeFirst(), in: workspace)
                 await split.client?.send(arguments.joined(separator: " "))
@@ -193,6 +196,22 @@ extension CLI {
                          status: failed)
         }
         return Reply(output: output, status: status)
+    }
+
+    /// A new split's ID, once its shell marks its first prompt so `run` can use it. A shell that never does, as fish
+    /// doesn't before its first command, or that's slow to, still leaves the split open, so its ID comes with why `run`
+    /// can't use it yet.
+    @MainActor private static func prompted(_ split: Split) async throws(Refusal) -> Reply {
+        let client = split.client!
+        await until(.seconds(10)) { client.isAtPrompt || client.status == .closed }
+        guard client.status != .closed else { throw Refusal("\(name(of: split))'s shell ended") }
+        let id = name(of: split) + "\n"
+        guard client.isAtPrompt else {
+            let why = client.status == .connected ? "its shell hasn't marked a prompt" : "it hasn't reached its shell"
+            return Reply(output: id, error: Refusal("\(name(of: split)) opened, but \(why) after 10 s, so `run` can't "
+                + "use it yet. `mutation send` types into it anyway.").message, status: failed)
+        }
+        return Reply(output: id)
     }
 
     // MARK: Parts

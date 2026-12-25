@@ -5,6 +5,7 @@ import XCTest
 /// commands, whatever the Mac's login shell is. `list` marks the split it runs in, `run` in a second split types a
 /// command at the first one's prompt and gives back what it printed and its exit status, and `read` gives back the
 /// first one's screen, the command as it was typed included. `clear` erases its own rows and still gives its status.
+/// `split` opens a third split in the second's folder, whose shell `run` can use as soon as `split` answers.
 final class CLITests: AppTestCase {
     func testListRunAndReadReachAnotherSplit() throws {
         let env = ProcessInfo.processInfo.environment
@@ -32,6 +33,10 @@ final class CLITests: AppTestCase {
 
         app.typeText("out=$(mutation run \(split) clear); echo \"cleared=$out-$?.\"\n")
         XCTAssertEqual(printed("cleared"), "-0", "run should give back the status of a command that erased itself. "
+            + app.debugDescription)
+
+        app.typeText("echo \"split=$(mutation run \"$(mutation split)\" 'pwd -P' | grep -cxF \"$(pwd -P)\").\"\n")
+        XCTAssertEqual(printed("split"), "1", "split should give back a split in its folder that run can use. "
             + app.debugDescription)
     }
 }

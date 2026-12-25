@@ -185,6 +185,29 @@ import Testing
         #expect(tab.splits.count == 5 && tab.focused.page == nil)
     }
 
+    /// `mutation split` opens a terminal beside the split it ran in, in that split's tab even while another tab shows,
+    /// in its folder and at its zoom. From the quick terminal it splits the focused split of the window used last.
+    @Test func theCLIOpensATerminalBesideTheSplitItRanIn() throws {
+        let folder = URL(filePath: "/tmp/", directoryHint: .isDirectory)
+        let (caller, shown) = (UUID(), UUID())
+        let tabs = [UUID(), UUID()]
+        let window = Workspace.Saved.Window(id: UUID(), tabs: [
+            Workspace.Saved.Tab(id: tabs[0], focus: caller, tree: SplitTree(caller),
+                                splits: [Workspace.Saved.Split(id: caller, location: folder, zoom: 2)]),
+            Workspace.Saved.Tab(id: tabs[1], focus: shown, tree: SplitTree(shown), splits: []),
+        ], selection: tabs[1])
+        let workspace = try Workspace(opening: Workspace.Saved(windows: [window], front: window.id))
+        let (hidden, selected) = (workspace.windows[0].tabs[0], workspace.windows[0].tabs[1])
+
+        let new = workspace.openTerminal(beside: hidden.splits[caller])
+        #expect(hidden.tree.splits == [caller, new.id] && workspace.windows[0].selection == tabs[1])
+        #expect(new.folder == folder && new.zoom == 2)
+
+        workspace.quick = workspace.makeTerminal(in: folder)
+        let fromQuick = workspace.openTerminal(beside: workspace.quick)
+        #expect(selected.tree.splits == [shown, fromQuick.id] && fromQuick.folder == folder)
+    }
+
     /// A recent's xmark forgets it, and the next recent comes in at the foot of the five opened last.
     @Test func forgettingARecentBringsTheNextOneInAndKeepsTheFavorites() throws {
         let pages = (0..<7).map { Location(URL(string: "https://site\($0).example/")!) }

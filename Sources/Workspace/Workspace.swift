@@ -319,9 +319,28 @@ import Thrush
     package func split(_ window: Window, on axis: SplitTree.Axis, opening kind: Split.Kind? = nil) {
         let focused = window.selectedTab.focused
         if kind ?? focused.kind == .web { return newPage(in: window, splitting: axis) }
-        let new = makeTerminal(in: focused.folder)
-        if focused.kind == .terminal { new.zoom = focused.zoom }
-        open(new, in: window, inSplit: true, on: axis)
+        open(makeTerminal(like: focused), in: window, inSplit: true, on: axis)
+    }
+
+    /// Opens a terminal beside a split, as ⌘D does from it and `mutation split` from its terminal, and returns it.
+    /// Without a split in a tab, as from the quick terminal, it splits the focused split of the window used last, or
+    /// opens in a window of its own, in the caller's folder either way.
+    func openTerminal(beside split: Split?) -> Split {
+        if let split, let tab = tab(of: split) {
+            let new = makeTerminal(like: split)
+            tab.insert(new, beside: split.id, on: .horizontal)
+            return new
+        }
+        let new = makeTerminal(like: split ?? lastUsed?.selectedTab.focused)
+        if let window = lastUsed { open(new, in: window, inSplit: true) } else { newWindow(with: Tab(new)) }
+        return new
+    }
+
+    /// A terminal in a split's folder, at its font size when it's a terminal.
+    private func makeTerminal(like split: Split?) -> Split {
+        let new = makeTerminal(in: split?.folder)
+        if let split, split.kind == .terminal { new.zoom = split.zoom }
+        return new
     }
 
     /// Closes the focused split, or its tab when it's the tab's only one, or the window with its last tab.
