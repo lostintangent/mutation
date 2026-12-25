@@ -90,22 +90,22 @@ extension CLI {
                 workspace.open(url, beside: caller)
                 return Reply()
             case "send" where arguments.count >= 2:
-                let split = try terminal(arguments.removeFirst(), in: workspace)
+                let split = try await terminal(arguments.removeFirst(), in: workspace)
                 await split.client?.send(arguments.joined(separator: " "))
                 return Reply()
             case "read" where arguments.count == 1:
-                let split = try terminal(arguments.removeFirst(), in: workspace)
+                let split = try await terminal(arguments.removeFirst(), in: workspace)
                 guard split.client!.size != nil else {
                     throw Refusal("\(name(of: split)) hasn't shown since Mutation started, so it has no screen to read")
                 }
                 return Reply(output: await split.client!.screenText())
             case "run" where arguments.count >= 2:
-                let split = try terminal(arguments.removeFirst(), in: workspace)
+                let name = arguments.removeFirst()
                 // A blank command starts nothing, so nothing would end for `run` to wait for.
                 guard !arguments.joined().allSatisfy(\.isWhitespace) else { throw usage }
-                return try await run(arguments.joined(separator: " "), in: split)
+                return try await run(arguments.joined(separator: " "), in: try await terminal(name, in: workspace))
             case "wait" where arguments.count == 1:
-                return try await wait(for: try terminal(arguments.removeFirst(), in: workspace))
+                return try await wait(for: try await terminal(arguments.removeFirst(), in: workspace))
             case "--help", "-h", "help":
                 return Reply(output: usage.message)
             default:
@@ -174,15 +174,17 @@ extension CLI {
     // MARK: Parts
 
     /// The terminal a split's name names: its ID, or the start of it that no other split's has, as `list` shows 8
-    /// characters.
-    @MainActor private static func terminal(_ name: String, in workspace: Workspace) throws(Refusal) -> Split {
+    /// characters. Its client connects a moment after the app opens, as when this request opened it, so the request
+    /// gives it up to a second. One in a tab that hasn't shown since Mutation started doesn't connect until it shows.
+    @MainActor private static func terminal(_ name: String, in workspace: Workspace) async throws(Refusal) -> Split {
         let splits = workspace.windows.flatMap { $0.tabs.flatMap(\.orderedSplits) }
             + [workspace.quick].compactMap(\.self)
         let named = splits.filter { !name.isEmpty && $0.id.uuidString.hasPrefix(name.uppercased()) }
         guard named.count == 1 else {
             throw Refusal(named.isEmpty ? "no split is \(name)" : "more than one split's ID starts with \(name)")
         }
-        guard named[0].client != nil else { throw Refusal("\(Self.name(of: named[0])) is a web split") }
+        guard let client = named[0].client else { throw Refusal("\(Self.name(of: named[0])) is a web split") }
+        if client.status == .disconnected { await until(.seconds(1)) { client.status != .disconnected } }
         return named[0]
     }
 
@@ -194,9 +196,15 @@ extension CLI {
         return command
     }
 
-    /// Waits until `done` holds.
-    @MainActor private static func until(_ done: @escaping @MainActor @Sendable () -> Bool) async {
-        for await isDone in Observations(done) where isDone { return }
+    /// Waits until `done` holds, or `timeout` passes first.
+    @MainActor private static func until(_ timeout: Duration? = nil, _ done: @escaping @MainActor @Sendable () -> Bool)
+        async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { for await isDone in Observations(done) { if isDone { return } } }
+            if let timeout { group.addTask { try? await Task.sleep(for: timeout) } }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     @MainActor private static func name(of split: Split) -> String { String(split.id.uuidString.prefix(8)) }
