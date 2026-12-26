@@ -352,7 +352,12 @@ import Testing
         #expect(FloatMotion.size(nil, in: small) == CGSize(width: 300, height: (400 - StripMotion.height) / 2))
         #expect(FloatMotion.size(CGSize(width: 10, height: 10), in: window) == least)
         #expect(FloatMotion.size(CGSize(width: 5000, height: 5000), in: window)
-            == CGSize(width: 1200 - 16, height: 800 - StripMotion.height - 8))
+            == CGSize(width: 600, height: (800 - StripMotion.height) / 2))
+        // A short window shrinks the float no further than its least, and growing again gives back its size.
+        let given = CGSize(width: 500, height: 300)
+        let short = CGSize(width: 420, height: 200)
+        #expect(FloatMotion.size(given, in: short) == CGSize(width: 210, height: least.height))
+        #expect(FloatMotion.size(given, in: window) == given)
         let tucked = FloatMotion.frame(at: .bottomLeading, isTucked: true, in: window)
         #expect(tucked.maxX == FloatMotion.sliver)
     }

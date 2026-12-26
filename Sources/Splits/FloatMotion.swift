@@ -111,17 +111,15 @@ import SwiftUI
         CGRect(x: frame.minX, y: frame.minY + row, width: frame.width, height: frame.height - row)
     }
 
-    /// The float's size in a window of `size`: the one the window keeps from the last resize, or 400 × 260 pt or half
-    /// the window below the strip where that's less, from 20 columns by 4 rows under its row up to the window less its
-    /// margins.
+    /// The float's size in a window of `size`: the one the window keeps from the last resize, or 400 × 260 pt, up to
+    /// half the window below the strip and down to 20 columns by 4 rows under its row, which wins in a short window. So
+    /// a window that shrinks takes the float down with it, and growing again gives back the size it was given.
     static func size(_ kept: CGSize?, in size: CGSize) -> CGSize {
         let least = CGSize(width: SplitsView.minimum(on: .horizontal), height: SplitsView.minimum(on: .vertical) + row)
-        let most = CGSize(width: max(least.width, size.width - 2 * margin),
-                          height: max(least.height, size.height - StripMotion.height - margin))
-        let wanted = kept ?? CGSize(width: min(Self.size.width, size.width / 2),
-                                    height: min(Self.size.height, (size.height - StripMotion.height) / 2))
-        return CGSize(width: min(max(wanted.width, least.width), most.width),
-                      height: min(max(wanted.height, least.height), most.height))
+        let half = CGSize(width: size.width / 2, height: (size.height - StripMotion.height) / 2)
+        let wanted = kept ?? Self.size
+        return CGSize(width: max(min(wanted.width, half.width), least.width),
+                      height: max(min(wanted.height, half.height), least.height))
     }
 
     /// Where a float rests in a window of `size`: in `corner`, 8 pt inside the window's sides and bottom and 8 pt below
