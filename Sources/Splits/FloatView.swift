@@ -43,7 +43,10 @@ struct FloatView: View {
     func gesture(onClick click: @escaping () -> Void) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { drag in
-                if motion.grabbed == nil { motion.hold() }
+                if motion.grabbed == nil {
+                    controller.strip.card.dismiss()
+                    motion.hold()
+                }
                 motion.drag(by: drag.translation)
             }
             .onEnded { drag in
@@ -118,8 +121,9 @@ private struct InnerEdges: View {
     }
 }
 
-/// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with its tab's
-/// icon or mark at the middle. A click on it, or a drag out of it, brings the float back.
+/// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with a chevron at
+/// the middle pointing back into the window, or its tab's mark while it has one. Resting on it shows its tab's title
+/// card beside it, and a click on it, or a drag out of it, brings the float back.
 private struct Sliver: View {
     let sheet: FloatMotion.Sheet
     let frame: CGRect
@@ -132,21 +136,36 @@ private struct Sliver: View {
                                            bottomLeadingRadius: isLeading ? 0 : radius,
                                            bottomTrailingRadius: isLeading ? radius : 0,
                                            topTrailingRadius: isLeading ? radius : 0, style: .continuous)
-        TabIcon(tab: sheet.float.tab)
-            .frame(width: frame.width, height: frame.height)
-            .surface(shape)
-            .contentShape(shape)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Show")
-            .accessibilityValue(sheet.float.tab.shownTitle)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { sheet.float.isTucked = false }
-            .accessibilityHidden(!sheet.isTucked)
-            .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
-            .opacity(sheet.sliver.value)
-            .padding(.leading, frame.minX)
-            .padding(.top, frame.minY)
-            .allowsHitTesting(sheet.isTucked)
+        let tab = sheet.float.tab, mark = tab.mark, card = controller.strip.card
+        ZStack {
+            if let mark {
+                MarkIcon(mark: mark).id(mark)
+            } else {
+                Image(systemName: isLeading ? "chevron.compact.right" : "chevron.compact.left")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.7))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: mark)
+        .frame(width: frame.width, height: frame.height)
+        .surface(shape)
+        .contentShape(shape)
+        .onContinuousHover { phase in
+            if case .active = phase { card.point(atSliver: tab.id) } else { card.point(atSliver: nil) }
+        }
+        .onChange(of: sheet.isTucked) { _, isTucked in if !isTucked { card.leaveSliver() } }
+        .onDisappear { card.leaveSliver() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Show")
+        .accessibilityValue(sheet.float.tab.shownTitle)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { sheet.float.isTucked = false }
+        .accessibilityHidden(!sheet.isTucked)
+        .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
+        .opacity(sheet.sliver.value)
+        .padding(.leading, frame.minX)
+        .padding(.top, frame.minY)
+        .allowsHitTesting(sheet.isTucked)
     }
 }
 

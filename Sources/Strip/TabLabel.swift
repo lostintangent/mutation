@@ -155,7 +155,7 @@ private struct ProgressRing: View {
 
 /// What happened in a tab nobody was looking at, in its icon's place: a failed command, the bell or a long command that
 /// finished. It grows in as it arrives, and a bell swings twice. With Reduce Motion it fades in and the bell holds still.
-private struct MarkIcon: View {
+struct MarkIcon: View {
     let mark: Split.Mark
     @State private var swings = 0
     @Environment(\.colorScheme) private var scheme

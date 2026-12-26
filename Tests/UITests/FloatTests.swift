@@ -44,8 +44,9 @@ final class FloatTests: AppTestCase {
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertTrue(wait { self.terminal(first) != nil }, app.debugDescription)
 
-        // Dragged by its row past the window's trailing edge, the float tucks away until its 24 pt sliver shows there,
-        // and a click on the sliver shows it in its corner again.
+        // Dragged by its row past the window's trailing edge, the float tucks away until its 24 pt sliver shows there.
+        // A rest on the sliver hangs its tab's title card beside it, and a click on it shows the float in its corner
+        // again.
         let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
         let row = window.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
@@ -55,6 +56,12 @@ final class FloatTests: AppTestCase {
         XCTAssertTrue(wait { show.exists && abs(show.frame.maxX - window.frame.maxX) <= 1 },
                       "A float dragged past the edge should tuck away. \(app.debugDescription)")
         XCTAssertEqual(show.frame.width, 24, accuracy: 1, "The tucked float should leave a 24 pt sliver.")
+        show.hover()
+        let card = app.helpTags.firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10),
+                      "A rest on the sliver should show its card. \(app.debugDescription)")
+        XCTAssertEqual(card.frame.maxX, show.frame.minX - 6, accuracy: 1, "The card should hang beside the sliver.")
+        XCTAssertEqual(card.frame.midY, show.frame.midY, accuracy: 2, "The card should hang by the sliver's middle.")
         save("float-tucked")
         show.click()
         XCTAssertTrue(wait { !show.exists }, "A click on the sliver should show the float. \(app.debugDescription)")

@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// The card of glass that hangs under a tab once the pointer has rested on it, with the tab's whole title over its
-/// terminal's folder or its page's address. ``Timing`` says which tab's card shows, and this shows it on the
-/// window's overlay, so the card fading in, gliding between tabs and fading out never lays out the window's own views.
+/// The card of glass that hangs under a tab once the pointer has rested on it, or beside a tucked float's sliver, with
+/// the tab's whole title over its terminal's folder or its page's address. ``Timing`` says which tab's card shows, and
+/// this shows it on the window's overlay, so the card fading in, gliding between tabs and fading out never lays out
+/// the window's own views.
 /// It's the tab's tooltip, so accessibility finds it as a help tag, as it would the system's, and VoiceOver reads the
 /// tab.
 ///
@@ -23,6 +24,7 @@ import SwiftUI
     }
 
     private let strip: StripMotion
+    private let float: FloatMotion
     /// Two cards, so with Reduce Motion one fades out under the tab it leaves as the other fades in under the next.
     private let views: [View]
     private var current = 0
@@ -30,8 +32,9 @@ import SwiftUI
     private var shown: UUID?
     private var observed: UUID?
 
-    init(strip: StripMotion, in overlay: NSView) {
+    init(strip: StripMotion, float: FloatMotion, in overlay: NSView) {
         self.strip = strip
+        self.float = float
         views = [View(), View()]
         for view in views {
             overlay.addSubview(view)
@@ -42,36 +45,55 @@ import SwiftUI
     /// Where the card shows now, if it does, in the overlay's points from its top leading corner.
     var frame: CGRect? { views.first { $0.isShowing }?.frame }
 
-    /// Shows the card the strip says under its tab, where the tab is going, or lets it go, at once or fading out. The
-    /// first show fades in as it drops 4 pt from under the capsule. Once it shows, it glides to the next tab, or with
-    /// Reduce Motion cross-fades there.
+    /// Shows the card the strip says under its tab or beside the float's sliver, where it's going, or lets it go, at
+    /// once or fading out. The first show fades in as it drops 4 pt from under the capsule, or slides 4 pt out of the
+    /// sliver. Once it shows, it glides to the next tab, or with Reduce Motion cross-fades there.
     func update(atOnce: Bool = false) {
         let view = views[current]
-        guard let id = strip.card.tab, !strip.hoversSound, let slot = strip.slot(id), let overlay = view.superview else {
+        guard let id = strip.card.tab, !strip.hoversSound, let overlay = view.superview,
+              let (tab, anchor, isSliver) = anchor(of: id, in: overlay.bounds.width) else {
             return hide(atOnce: atOnce)
         }
         let reduces = Motion.reducesMotion
-        let (title, place) = follow(slot.tab)
-        // A tab the capsule's end cuts off hangs its card from the part that shows.
-        let tab = strip.frame(of: slot).intersection(strip.capsuleFrame.insetBy(dx: StripMotion.inset, dy: 0))
-        guard !tab.isNull else { return hide(atOnce: atOnce) }
+        let (title, place) = follow(tab)
         let leaving = shown != nil && shown != id
         if reduces, leaving {
             view.fadeOut()
             current = 1 - current
         }
         let card = views[current]
-        let size = card.set(title: title, place: place, least: tab.width, crossFading: !card.isHidden && !reduces)
-        let frame = CGRect(x: max(Self.margin, min(tab.minX, overlay.bounds.width - Self.margin - size.width)),
-                           y: StripMotion.capsuleY + StripMotion.capsuleHeight + Self.gap,
-                           width: size.width, height: size.height)
+        let size = card.set(title: title, place: place, least: isSliver ? 0 : anchor.width,
+                            crossFading: !card.isHidden && !reduces)
+        let bounds = overlay.bounds.insetBy(dx: Self.margin, dy: Self.margin)
+        let isLeading = anchor.minX == 0
+        let frame = if isSliver {
+            CGRect(x: isLeading ? anchor.maxX + Self.gap : anchor.minX - Self.gap - size.width,
+                   y: max(bounds.minY, min(anchor.midY - size.height / 2, bounds.maxY - size.height)),
+                   width: size.width, height: size.height)
+        } else {
+            CGRect(x: max(bounds.minX, min(anchor.minX, bounds.maxX - size.width)),
+                   y: StripMotion.capsuleY + StripMotion.capsuleHeight + Self.gap,
+                   width: size.width, height: size.height)
+        }
         if card.isShowing {
             card.move(to: frame, gliding: !reduces)
         } else {
             // With Reduce Motion the card cross-fades from tab to tab in 0.15 s.
-            card.fadeIn(at: frame, over: reduces && leaving ? 0.15 : 0.12)
+            let offset = isSliver ? CGSize(width: isLeading ? -4 : 4, height: 0) : CGSize(width: 0, height: -4)
+            card.fadeIn(at: frame, from: offset, over: reduces && leaving ? 0.15 : 0.12)
         }
         shown = id
+    }
+
+    /// The tab whose card shows and what the card hangs from: the tab in the strip, or the part of it the capsule
+    /// shows when the capsule's end cuts it off, or the float's sliver in a window `width` wide while it's tucked.
+    private func anchor(of id: UUID, in width: CGFloat) -> (tab: Tab, frame: CGRect, isSliver: Bool)? {
+        if let slot = strip.slot(id) {
+            let frame = strip.frame(of: slot).intersection(strip.capsuleFrame.insetBy(dx: StripMotion.inset, dy: 0))
+            return frame.isNull ? nil : (slot.tab, frame, false)
+        }
+        guard let sheet = float.current, sheet.isTucked, sheet.float.tab.id == id else { return nil }
+        return (sheet.float.tab, sheet.sliverFrame(in: width), true)
     }
 
     private func hide(atOnce: Bool) {
@@ -201,9 +223,9 @@ import SwiftUI
             return CGSize(width: width, height: height)
         }
 
-        /// Fades in at `frame` over `duration`, dropping 4 pt into it from under the capsule, or with Reduce Motion where
-        /// it hangs. A card still fading out fades back in from where it is, and glides to `frame`.
-        func fadeIn(at frame: CGRect, over duration: Double) {
+        /// Fades in at `frame` over `duration`, moving into it from `offset` away, or with Reduce Motion where it
+        /// hangs. A card still fading out fades back in from where it is, and glides to `frame`.
+        func fadeIn(at frame: CGRect, from offset: CGSize, over duration: Double) {
             // Drawn once out of sight, the card has no opacity yet and nothing to fade back from.
             let reduces = Motion.reducesMotion, fadingOut = !isHidden && alphaValue > 0
             if !fadingOut {
@@ -211,7 +233,9 @@ import SwiftUI
                 alphaValue = 0
                 isHidden = false
             }
-            if !fadingOut || reduces { self.frame = reduces ? frame : frame.offsetBy(dx: 0, dy: -4) }
+            if !fadingOut || reduces {
+                self.frame = reduces ? frame : frame.offsetBy(dx: offset.width, dy: offset.height)
+            }
             isShowing = true
             NSAnimationContext.animate(.easeOut(duration: duration)) {
                 animator().alphaValue = 1
@@ -288,9 +312,10 @@ import SwiftUI
 }
 
 extension TitleCard {
-    /// Which tab's card shows as the pointer moves over the strip. A rest on a tab brings its card, and while one shows
-    /// the pointer on another tab sends it there at once. It goes once the pointer has been off the tabs' row a moment,
-    /// or at once with a press, a keystroke, a scroll or the window losing focus.
+    /// Which tab's card shows as the pointer moves over the strip, or onto a tucked float's sliver, which is a row of
+    /// its own with one tab. A rest on a tab brings its card, and while one shows the pointer on another tab sends it
+    /// there at once. It goes once the pointer has been off the tabs' row a moment, or at once with a press, a
+    /// keystroke, a scroll or the window losing focus.
     @MainActor package final class Timing {
         /// How long the pointer rests on a tab before its card shows, and how long the card waits once the pointer
         /// leaves the tabs' row, so a slip past the edge doesn't lose it.
@@ -302,6 +327,8 @@ extension TitleCard {
         var onChange: ((_ atOnce: Bool) -> Void)?
         /// The tab under the pointer.
         private var pointed: UUID?
+        /// The float's tab while the pointer is on its sliver.
+        private var sliver: UUID?
         /// The tab the card was dismissed from, which brings it back only once the pointer has left it.
         private var dismissed: UUID?
         /// Brings the card once the pointer has rested on a tab, or takes it away once it has stayed off the row.
@@ -309,6 +336,8 @@ extension TitleCard {
 
         /// Follows the pointer to a tab, to a gap or the hairline on the tabs' row, which keep the card, or off the row.
         func point(at pointed: UUID?, onRow: Bool, moved: Bool, isPressed: Bool) {
+            // The strip finds a pointer on the sliver off its row, and leaves the card to the sliver.
+            guard sliver == nil || pointed != nil || onRow else { return }
             self.pointed = pointed
             if !isPressed, pointed != dismissed { dismissed = nil }
             let next = pointed == dismissed ? nil : pointed
@@ -324,6 +353,22 @@ extension TitleCard {
             } else {
                 stop()
             }
+        }
+
+        /// Follows the pointer onto a tucked float's sliver, whose tab is `tab`, or off it.
+        func point(atSliver tab: UUID?) {
+            sliver = tab
+            point(at: tab, onRow: tab != nil, moved: true, isPressed: false)
+        }
+
+        /// Takes the card away as the float's sliver goes, if the pointer was on it.
+        func leaveSliver() {
+            guard let sliver else { return }
+            self.sliver = nil
+            pointed = nil
+            dismissed = nil
+            stop()
+            if tab == sliver { show(nil) }
         }
 
         /// Has the card follow its tab, which moved.

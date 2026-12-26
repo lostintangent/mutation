@@ -61,7 +61,7 @@ import Thrush
         panel.contentView = content
         self.panel = panel
         window.addChildWindow(panel, ordered: .above)
-        titleCard = TitleCard(strip: controller.strip, in: content)
+        titleCard = TitleCard(strip: controller.strip, float: controller.floatMotion, in: content)
         for _ in 0..<4 { makeBadge(in: content) }
     }
 
