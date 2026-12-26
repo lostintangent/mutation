@@ -214,12 +214,6 @@ import SwiftUI
 
     // MARK: In hand
 
-    /// Lets the sheet go at once as the chip lands its split somewhere else, since the chip carried the split there.
-    func carryAway() {
-        sheets.removeAll { !$0.isLeaving }
-        frames &+= 1
-    }
-
     /// Takes hold of the sheet as a press lands on its row or its sliver, lifting it to 102% on Lift, or without the
     /// lift with Reduce Motion. A float pulled out of its sliver shows as it comes.
     func hold() {
@@ -290,7 +284,8 @@ import SwiftUI
         grabbed = nil
     }
 
-    /// Takes the float's sheet away at once, as its split flies on from there into its tab.
+    /// Takes the float's sheet away at once, as its split flies on from there into its tab, or lands where the chip
+    /// carried it.
     func handOff() {
         sheets.removeAll { !$0.isLeaving }
     }

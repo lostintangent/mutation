@@ -156,6 +156,7 @@ private struct FloatSheet: View {
     let sheet: FloatMotion.Sheet
     let controller: WindowController
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isOpaque) private var isOpaque
     @GestureState private var isMoving = false
 
     private var float: Window.Float { sheet.float }
@@ -172,8 +173,9 @@ private struct FloatSheet: View {
                                               dy: -0.01 * lift * sheet.frame.value.height)
         let grid = FloatMotion.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
-        // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty.
-        let showsSplit = !sheet.isLeaving || split.isClosed
+        // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Tucked
+        // away, its output is out of sight, so its tab marks what arrives as a hidden tab's does.
+        let showsSplit = (!sheet.isLeaving || split.isClosed) && (!sheet.isTucked || sheet.sliver.value < 1)
         let shape = RoundedRectangle(cornerRadius: FloatMotion.cornerRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
             WindowMaterial()
@@ -202,6 +204,11 @@ private struct FloatSheet: View {
             }
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Float")
+        .accessibilityValue(float.tab.shownTitle)
+        .accessibilityActions { actions }
+        .accessibilityHidden(sheet.isLeaving || sheet.isTucked)
         .clipShape(shape)
         .overlay { rim(shape).opacity(sheet.chrome.value) }
         .background { shadow(shape, in: frame.size, lift: lift).opacity(sheet.chrome.value) }
@@ -227,6 +234,8 @@ private struct FloatSheet: View {
     /// title fading out before the grip.
     private func row(width: CGFloat, hasKeyboard: Bool) -> some View {
         TabLabel(tab: float.tab, isPinned: false, isSelected: hasKeyboard, showsClose: false)
+            // VoiceOver reads the title with the float's name.
+            .accessibilityHidden(true)
             .frame(maxWidth: max(0, width / 2 - SplitHandle.grip.width / 2 - 3 - 4), alignment: .leading)
             .padding(.leading, 3)
             .frame(width: width, height: Self.row, alignment: .leading)
@@ -270,14 +279,28 @@ private struct FloatSheet: View {
         move.cancel()
     }
 
+    /// What VoiceOver offers on the float: its handle's buttons, the other corners and Tuck Away.
+    @ViewBuilder private var actions: some View {
+        ForEach(Split.Action.floated, id: \.self) { action in
+            Button(action.title(in: float.tab)) { action.perform(on: split, in: float.tab, controller: controller) }
+        }
+        ForEach(Window.Float.Corner.allCases.filter { $0 != controller.model.floatCorner }, id: \.self) { corner in
+            Button(corner.name) { controller.model.floatCorner = corner }
+        }
+        Button("Tuck Away") { float.isTucked = true }
+    }
+
     private func takeKeyboard() {
         if !float.hasKeyboard { float.hasKeyboard = true }
     }
 
     /// The window's rim: in Dark a light line just inside the sheet's edge and a dark outline just outside it, and in
-    /// Light the outline alone.
+    /// Light the outline alone. With Reduce Transparency or Increase Contrast it's the theme's outline, as on opaque
+    /// glass.
     @ViewBuilder private func rim(_ shape: RoundedRectangle) -> some View {
-        if scheme == .dark {
+        if isOpaque {
+            shape.stroke(Color(nsColor: Gallery.shared.inUse.outline(scheme)), lineWidth: 1)
+        } else if scheme == .dark {
             ZStack {
                 shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
                 shape.inset(by: -0.3).stroke(Color.black.opacity(0.95), lineWidth: 0.6)
@@ -300,5 +323,17 @@ private struct FloatSheet: View {
             }
             .padding(-Self.reach)
             .allowsHitTesting(false)
+    }
+}
+
+private extension Window.Float.Corner {
+    /// What VoiceOver calls moving the float here.
+    var name: String {
+        switch self {
+        case .topLeading: "Move to Top Left"
+        case .topTrailing: "Move to Top Right"
+        case .bottomLeading: "Move to Bottom Left"
+        case .bottomTrailing: "Move to Bottom Right"
+        }
     }
 }

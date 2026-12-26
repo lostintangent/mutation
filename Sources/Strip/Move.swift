@@ -128,7 +128,7 @@ import SwiftUI
             chip.settle(into: Self.screen(gap, in: window), sliding: true) {
                 if let split {
                     handles.held = nil
-                    sheet?.carryAway()
+                    sheet?.handOff()
                     Workspace.shared.moveToNewTab(split.id, from: tab, in: target.model, at: index)
                 } else {
                     Workspace.shared.move(tab, from: source.model, to: target.model, at: index)
@@ -148,7 +148,7 @@ import SwiftUI
                 // The handle is the chip until now, so letting it go shows nothing new. SwiftUI updates the window
                 // once for each animation a change brings, so with none of its own it goes in the move's update.
                 handles.held = nil
-                sheet?.carryAway()
+                sheet?.handOff()
                 Workspace.shared.move(split.id, from: tab, beside: group, at: edge, in: over)
             } else {
                 Workspace.shared.move(tab, from: source.model, beside: group, at: edge, in: over)
@@ -161,7 +161,7 @@ import SwiftUI
             chip.open(split == nil ? window.frame.size : splitSize) { frame in
                 if let split {
                     handles.held = nil
-                    sheet?.carryAway()
+                    sheet?.handOff()
                     Workspace.shared.moveToNewWindow(split.id, from: tab, frame: frame)
                     Self.fadeIn(Self.window(holding: split.id))
                 } else if source.model.tabs.count > 1 {
