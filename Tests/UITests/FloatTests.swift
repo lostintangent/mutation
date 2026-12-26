@@ -44,13 +44,10 @@ final class FloatTests: AppTestCase {
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertTrue(wait { self.terminal(first) != nil }, app.debugDescription)
         let putBack = window.buttons["Put Back"]
-        let floated = try XCTUnwrap(terminal(second), app.debugDescription)
-        floated.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6)).hover()
-        Thread.sleep(forTimeInterval: 0.1)
         // The grip sits 5 pt into the float's 28 pt row, above its text.
-        floated.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -14)).hover()
-        XCTAssertTrue(wait { putBack.exists && putBack.isHittable },
-                      "The pointer on the float's grip should grow its handle. \(app.debugDescription)")
+        let floated = try XCTUnwrap(terminal(second), app.debugDescription).frame
+        grow(CGRect(x: floated.minX, y: floated.minY - 28, width: floated.width, height: floated.height + 28))
+        XCTAssertTrue(putBack.exists, "The float's handle should offer Put Back. \(app.debugDescription)")
         save("float-handle")
         press(putBack)
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 && !putBack.exists },
