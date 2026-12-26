@@ -8,6 +8,9 @@ struct SplitHandle: View {
     let tab: Tab
     let split: Split
     let controller: WindowController
+    /// What the split offers, and which split's handle shows, its tab's or the float's.
+    let actions: [Split.Action]
+    let handles: Handles
     let isGrip: Bool
     /// The button under the pointer, which shows a faint circle.
     @State private var hovered: Int?
@@ -22,7 +25,7 @@ struct SplitHandle: View {
     private static let circle: CGFloat = 22
     /// The glass before the first button and after the last, which centers each end's circle on the capsule's end.
     private static let end = height / 2 - button / 2
-    /// The room the hairline before Maximize or Close takes.
+    /// The room the hairline before Maximize, Float or Close takes.
     private static let hairline: CGFloat = 13
 
     /// How wide a handle with `count` buttons is.
@@ -36,15 +39,20 @@ struct SplitHandle: View {
     /// Where the other kind's badge sits from the middle of a split button's glyph, over its bottom trailing corner.
     private static let badge = CGSize(width: 6, height: 4.5)
 
-    /// Which of `count` buttons a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
+    /// How many of `actions` come before the hairline: the split buttons, or Put Back.
+    static func hairline(in actions: [Split.Action]) -> Int {
+        actions.firstIndex { ![.splitRight, .splitDown, .putBack].contains($0) } ?? actions.count
+    }
+
+    /// Which of `actions` a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
     /// belongs to the button beside it.
-    static func button(at point: CGPoint, of count: Int) -> Int? {
-        guard (0..<height).contains(point.y), (0..<width(of: count)).contains(point.x) else { return nil }
-        let x = point.x - end
-        if x < 2 * button { return max(0, Int(x / button)) }
-        let rest = x - 2 * button - hairline
+    static func button(at point: CGPoint, in actions: [Split.Action]) -> Int? {
+        guard (0..<height).contains(point.y), (0..<width(of: actions.count)).contains(point.x) else { return nil }
+        let x = point.x - end, before = hairline(in: actions)
+        if x < CGFloat(before) * button { return max(0, Int(x / button)) }
+        let rest = x - CGFloat(before) * button - hairline
         guard rest >= 0 else { return nil }
-        return min(count - 1, 2 + Int(rest / button))
+        return min(actions.count - 1, before + Int(rest / button))
     }
 
     /// How the ellipsis and the buttons cross-fade as the grip grows or shrinks, in the first part of Grow, so the
@@ -52,7 +60,6 @@ struct SplitHandle: View {
     private static let fade = AnyTransition.opacity.animation(.easeInOut(duration: 0.12))
 
     var body: some View {
-        let actions = Split.Action.offered(in: tab)
         let size = isGrip ? Self.grip : CGSize(width: Self.width(of: actions.count), height: Self.height)
         // Both hang from the top, so the grip grows downward from under the strip.
         ZStack(alignment: .top) {
@@ -75,9 +82,9 @@ struct SplitHandle: View {
             guard case .active(let point) = phase else { return hovered = nil }
             // The handle takes the pointer from the splits under it, so it tells their motion the pointer's on it,
             // which keeps it and grows the grip.
-            if controller.move == nil { controller.motion(of: tab).handles.pointer(reaching: split.id, onHandle: true) }
+            if controller.move == nil { handles.pointer(reaching: split.id, onHandle: true) }
             guard !isGrip else { return }
-            let index = Self.button(at: point, of: actions.count)
+            let index = Self.button(at: point, in: actions)
             if index != hovered { hovered = index }
         }
         .surface(Capsule())
@@ -90,9 +97,10 @@ struct SplitHandle: View {
     }
 
     private func buttons(_ actions: [Split.Action]) -> some View {
-        HStack(spacing: 0) {
+        let hairline = Self.hairline(in: actions)
+        return HStack(spacing: 0) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
-                if index == 2 {
+                if index == hairline {
                     Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
@@ -132,7 +140,7 @@ struct SplitHandle: View {
         let transition = Motion.reducesMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.appear))
         return ZStack {
             Image(systemName: action.symbol(in: tab))
-                .font(.system(size: action.axis == nil ? 10.5 : 11.5, weight: .medium))
+                .font(.system(size: [.maximize, .close].contains(action) ? 10.5 : 11.5, weight: .medium))
                 .mask { Cutout(diameter: badge == nil ? 0 : size + 3, center: Self.badge).fill(style: .init(eoFill: true)) }
             if let badge {
                 Image(systemName: badge)

@@ -260,7 +260,7 @@ import Thrush
         // A split the tab no longer focuses, as when it closed or a new tab opened just before the palette, leaves the
         // keyboard to the one the tab focuses now.
         if let view = keyboard as? NSView, view.window === window,
-           split == nil || split == controller.model.selectedTab.focus {
+           split == nil || split == controller.model.focused.id {
             controller.keyboard.giveBack(to: view, in: split)
         } else {
             controller.keyboard.returnToSplit()

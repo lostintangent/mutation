@@ -15,6 +15,9 @@ import SwiftUI
         var frame: SpringRect
         /// Where a new split's grid sits at its final size while its canvas grows to uncover it, until they meet.
         var grid: CGRect?
+        /// Whether the canvas flies into its place from the float, its grid at its final size riding its top leading
+        /// corner, until it lands.
+        var flies = false
         /// How much of the split's text shows, which fades as it closes while its canvas stays.
         var ink = SpringValue(1)
         var isClosing = false
@@ -48,6 +51,8 @@ import SwiftUI
     /// Counts the frames the springs have moved, so a view that follows them draws each one.
     private var frames = 0
     @ObservationIgnored private var layout: Layout?
+    /// Where splits coming back from the float start, which the next layout takes up.
+    @ObservationIgnored private var arrivals: [UUID: CGRect] = [:]
     /// The size the splits were last placed in, which a hidden tab keeps until it shows.
     var size: CGSize? { layout?.bounds.size }
     /// Which split's handle shows.
@@ -69,6 +74,12 @@ import SwiftUI
         clock.attach(to: view)
     }
 
+    /// Has a split the next layout brings in fly from `frame`, where the float showed it, rather than enter beside its
+    /// neighbor.
+    func arrive(_ id: UUID, from frame: CGRect) {
+        arrivals[id] = frame
+    }
+
     /// Sends every split and divider to where the tab's tree puts them in `bounds` when that has changed, on Settle
     /// when `animated`. A view calls it as it draws, so a change moves in the frame that made it, where a change
     /// made from `onChange` would draw a frame later.
@@ -77,9 +88,11 @@ import SwiftUI
     /// canvas stays until its neighbors have crossed it, as does the empty canvas a moved split leaves. The divider
     /// between a closing split and the neighbor taking its room rides that neighbor's edge across. The first layout, a
     /// new size and Reduce Motion put everything in place at once, with nothing fading, since a canvas fading in or out
-    /// would show the bare material behind it.
+    /// would show the bare material behind it. A split coming back from the float flies from where the float showed it,
+    /// over its neighbors.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
         _ = frames
+        defer { arrivals = [:] }
         let layout = Layout(tree: tab.tree, maximized: tab.isMaximized ? tab.focus : nil, bounds: bounds)
         guard layout != self.layout else { return }
         let before = self.layout
@@ -106,9 +119,16 @@ import SwiftUI
                 continue
             }
             if canvases[index].isClosing {
-                // ⇧⌘T brings back a split that's still fading.
+                // ⇧⌘T brings back a split that's still fading, as Put Back does one that has just floated.
                 canvases[index].isClosing = false
                 canvases[index].ink.move(to: 1, on: spring == nil ? nil : Motion.fade(0.15))
+                if spring != nil, let start = arrivals[canvases[index].id] {
+                    canvases[index].frame = SpringRect(start)
+                    canvases[index].grid = frame
+                    canvases[index].flies = true
+                    canvases[index].ink = SpringValue(1)
+                    covering = canvases[index].id
+                }
             }
             if canvases[index].grid != nil { canvases[index].grid = spring == nil ? nil : frame }
             if canvases[index].id == moved {
@@ -120,13 +140,21 @@ import SwiftUI
             canvases[index].frame.move(to: frame, on: spring)
         }
         if spring == nil { canvases.removeAll(where: \.isClosing) }
+        // Where each new split enters, which a split flying in from the float leaves its dividers to enter from.
+        var entries: [UUID: CGRect] = [:]
         for split in tab.orderedSplits where !canvases.contains(where: { $0.id == split.id }) {
             let frame = targets.splits[split.id] ?? .zero
             var canvas = Canvas(id: split.id, split: split, frame: SpringRect(frame))
             if let spring {
-                canvas.frame = SpringRect(arrival(at: frame, of: split.id, in: canvases, targets))
+                let entry = arrival(at: frame, of: split.id, in: canvases, targets)
+                entries[split.id] = entry
+                canvas.frame = SpringRect(arrivals[split.id] ?? entry)
                 canvas.frame.move(to: frame, on: spring)
                 canvas.grid = frame
+                if arrivals[split.id] != nil {
+                    canvas.flies = true
+                    covering = split.id
+                }
             }
             canvases.append(canvas)
         }
@@ -152,7 +180,7 @@ import SwiftUI
         }
         closingDividers = closing
         dividers = targets.dividers.reduce(into: [:]) { dividers, divider in
-            var rect = previous[divider.key] ?? SpringRect(entrance(of: divider.key, at: divider.value))
+            var rect = previous[divider.key] ?? SpringRect(entrance(of: divider.key, at: divider.value, entries))
             rect.move(to: divider.value, on: spring)
             dividers[divider.key] = rect
         }
@@ -214,9 +242,10 @@ import SwiftUI
         return min(max((abs(side - now) - DividerView.short) / DividerView.fade, 0), 1)
     }
 
-    /// Where a new divider starts: against the canvas after it, so the two travel together.
-    private func entrance(of divider: SplitTree.Divider, at frame: CGRect) -> CGRect {
-        guard let canvas = canvases.first(where: { $0.id == divider.next })?.frame.value else { return frame }
+    /// Where a new divider starts: against the canvas after it as it enters, so the two travel together.
+    private func entrance(of divider: SplitTree.Divider, at frame: CGRect, _ entries: [UUID: CGRect]) -> CGRect {
+        guard let canvas = entries[divider.next] ?? canvases.first(where: { $0.id == divider.next })?.frame.value
+        else { return frame }
         return frame.against(divider.axis.leading, of: canvas)
     }
 
@@ -326,7 +355,10 @@ import SwiftUI
         for index in canvases.indices {
             canvases[index].frame.step(seconds)
             canvases[index].ink.step(seconds)
-            if !canvases[index].frame.isMoving { canvases[index].grid = nil }
+            if !canvases[index].frame.isMoving {
+                canvases[index].grid = nil
+                canvases[index].flies = false
+            }
         }
         // A closing split's canvas goes once its text has faded and its neighbors have settled over it.
         let isSettling = canvases.contains { !$0.isClosing && $0.frame.isMoving }

@@ -55,7 +55,7 @@ import Thrush
             switch item {
             case .split(let split, _, _): [split]
             case .tab(let tab, _, _): Array(tab.splits.values)
-            case .window(let window): window.tabs.flatMap { $0.splits.values }
+            case .window(let window): window.tabs.flatMap { $0.splits.values } + (window.float.map { [$0.split] } ?? [])
             }
         }
     }
@@ -90,24 +90,30 @@ import Thrush
     /// The split with an ID, in any window or the quick terminal.
     func split(_ id: UUID) -> Split? { quick?.id == id ? quick : find { $0.id == id }?.split }
 
-    /// The split that fits, with its tab and window. The quick terminal's is in neither.
+    /// The split that fits, with its tab and window. A float's tab is its own, and the quick terminal's split is in no
+    /// tab or window.
     private func find(_ fits: (Split) -> Bool) -> (window: Window, tab: Tab, split: Split)? {
         for window in windows {
             for tab in window.tabs { if let split = tab.splits.values.first(where: fits) { return (window, tab, split) } }
+            if let float = window.float, fits(float.split) { return (window, float.tab, float.split) }
         }
         return nil
     }
 
     /// Brings a split in front of a person, as a click on its notification does: its window comes forward with Mutation
-    /// active, its tab is selected, a maximized split over it is restored and it takes the keyboard. The quick
-    /// terminal's sheet comes down instead.
+    /// active, its tab is selected, a maximized split over it is restored and it takes the keyboard. A float takes the
+    /// keyboard over whichever tab shows. The quick terminal's sheet comes down instead.
     func show(_ split: Split) {
         if split === quick { return QuickTerminal.shared.summon() }
         guard let (window, tab, _) = find({ $0 === split }) else { return }
-        window.selection = tab.id
-        if tab.focus != split.id {
-            tab.isMaximized = false
-            tab.focus = split.id
+        if let float = window.float, float.split === split {
+            float.hasKeyboard = true
+        } else {
+            window.selection = tab.id
+            if tab.focus != split.id {
+                tab.isMaximized = false
+                tab.focus = split.id
+            }
         }
         show(window)
         NSApp.activate()
@@ -290,6 +296,53 @@ import Thrush
         newWindow(with: Tab(split, from: tab), frame: frame)
     }
 
+    // MARK: Floating
+
+    /// Floats a split over its window's tabs, putting back the one floating there first. A tab's only split takes its
+    /// tab along, and the tab beside it is selected. A split that had the keyboard gives it to the neighbor that takes
+    /// its room, so a float starts out being watched.
+    func float(_ split: Split) {
+        guard let (window, tab, _) = find({ $0 === split }), window.float?.split !== split, window.canFloat(from: tab)
+        else { return }
+        putBack(in: window)
+        let tree = tab.tree
+        if tab.remove(split.id) != nil {
+            window.float = Window.Float(tab: Tab(split, from: tab), origin: .split(tab: tab.id, tree: tree))
+        } else if let index = window.remove(tab) {
+            window.float = Window.Float(tab: tab, origin: .tab(index: index))
+        }
+    }
+
+    /// Puts a window's float back where it came from without changing tabs: beside the split it left, or the one that
+    /// took that one's place, or as the tab it took along, at its place in the strip. When its tab has closed it
+    /// becomes a tab of its own after the selected one. It keeps the keyboard if it had it and its tab shows.
+    func putBack(in window: Window) {
+        guard let float = window.float else { return }
+        window.float = nil
+        switch float.origin {
+        case .split(let id, let tree):
+            let tab = window.tabs.first { $0.id == id }
+            let focus = tab?.focus
+            if let tab, let focus, tab.reopen(float.split, from: tree) {
+                if !(float.hasKeyboard && tab.isSelected) { tab.focus = focus }
+            } else {
+                window.insert(float.tab, selecting: false)
+            }
+        case .tab(let index):
+            window.insert(float.tab, at: index, selecting: false)
+        }
+    }
+
+    /// Closes a window's float, which ⇧⌘T brings back where it came from.
+    func closeFloat(in window: Window) {
+        guard let float = window.float else { return }
+        window.float = nil
+        switch float.origin {
+        case .split(let tab, let tree): bury(.split(float.split, tab: tab, tree: tree))
+        case .tab(let index): bury(.tab(float.tab, window: window.id, index: index))
+        }
+    }
+
     /// Closes every tab but this one and the pinned ones.
     func closeOthers(_ tab: Tab, in window: Window) {
         window.selection = tab.id
@@ -299,11 +352,16 @@ import Thrush
     }
 
     /// Closes a terminal whose program ended, with its tab when it's the tab's last split, and its window with the
-    /// window's last tab. Nothing is left for ⇧⌘T to bring back. Terminals that end as the app quits stay saved.
+    /// window's last tab, or the float it is. Nothing is left for ⇧⌘T to bring back. Terminals that end as the app quits
+    /// stay saved.
     func close(ended split: Split) {
         guard !isQuitting, let (window, tab, _) = find({ $0 === split }) else { return }
         split.isClosed = true
-        if tab.remove(split.id) == nil { remove(tab, from: window) }
+        if window.float?.split === split {
+            window.float = nil
+        } else if tab.remove(split.id) == nil {
+            remove(tab, from: window)
+        }
     }
 
     /// Zooms a split by `step`, a point for a terminal or one of Safari's levels for a page, or back to its own size
@@ -324,11 +382,16 @@ import Thrush
 
     /// Opens a terminal beside a split, as ⌘D does from it and `mutation split` from its terminal, and returns it.
     /// Without a split in a tab, as from the quick terminal, it splits the focused split of the window used last, or
-    /// opens in a window of its own, in the caller's folder either way.
+    /// opens in a window of its own, in the caller's folder either way. A float holds one split, so beside it means
+    /// beside the selected tab's focused split.
     func openTerminal(beside split: Split?) -> Split {
-        if let split, let tab = tab(of: split) {
+        if let split, let (window, tab, _) = find({ $0 === split }) {
             let new = makeTerminal(like: split)
-            tab.insert(new, beside: split.id, on: .horizontal)
+            if window.float?.split === split {
+                open(new, in: window, inSplit: true)
+            } else {
+                tab.insert(new, beside: split.id, on: .horizontal)
+            }
             return new
         }
         let new = makeTerminal(like: split ?? lastUsed?.selectedTab.focused)
@@ -503,26 +566,30 @@ import Thrush
         }
     }
 
-    /// Opens a new split in a tab beside the selected one, or beside the focused split on `axis`.
+    /// Opens a new split in a tab beside the selected one, or beside the focused split on `axis`. Either takes the
+    /// keyboard, from the float too.
     func open(_ split: Split, in window: Window, inSplit: Bool, on axis: SplitTree.Axis = .horizontal) {
         let tab = window.selectedTab
         if inSplit {
             tab.insert(split, beside: tab.focus, on: axis)
+            window.float?.hasKeyboard = false
         } else {
             window.insert(Tab(split, from: tab))
         }
     }
 
-    /// Opens a page another page opened as a window, in a tab right after the opener's, as Safari does.
+    /// Opens a page another page opened as a window, in a tab right after the opener's, as Safari does. A floated
+    /// opener's tab is the selected one.
     func open(_ page: Page, besideTabOf opener: Page) {
-        guard let (window, beside, _) = find({ $0.page === opener }),
-              let index = window.tabs.firstIndex(where: { $0 === beside }) else { return }
+        guard let (window, opening, _) = find({ $0.page === opener }) else { return }
+        let beside = window.float?.tab === opening ? window.selectedTab : opening
+        guard let index = window.tabs.firstIndex(where: { $0 === beside }) else { return }
         window.insert(Tab(Split(id: UUID(), content: .page(page)), from: beside), at: index + 1)
     }
 
-    /// Whether a page is in the tab its window shows, and no maximized split covers it.
+    /// Whether a page floats or is in the tab its window shows, and no maximized split covers it.
     func shows(_ page: Page) -> Bool {
-        windows.contains { $0.selectedTab.shows(page) }
+        windows.contains { $0.float?.split.page === page || $0.selectedTab.shows(page) }
     }
 
     /// Closes the split a page is in, as its own script closing its window does.
@@ -545,9 +612,13 @@ import Thrush
     /// Opens a page in a web split beside a split, as `mutation open` does from the split's terminal. Without a split in
     /// a tab, it opens as a link does.
     func open(_ url: URL, beside split: Split?) {
-        guard let split, let tab = tab(of: split) else { return open(Location(url), in: lastUsed) }
+        guard let split, let (window, tab, _) = find({ $0 === split }) else { return open(Location(url), in: lastUsed) }
         recents = Location.remembering(Location(url), in: recents)
-        tab.insert(makeSplit(at: Location(url)), beside: split.id, on: .horizontal)
+        if window.float?.split === split {
+            open(makeSplit(at: Location(url)), in: window, inSplit: true)
+        } else {
+            tab.insert(makeSplit(at: Location(url)), beside: split.id, on: .horizontal)
+        }
     }
 
     // MARK: Saving
@@ -557,6 +628,16 @@ import Thrush
             var id: UUID
             var tabs: [Tab]
             var selection: UUID
+            var float: Float?
+            var floatCorner: Mutation.Window.Float.Corner?
+        }
+        /// A window's float in its tab of one split, with where it came from: the tab it left and that tab's tree
+        /// then, or the place in the strip of the tab it took along.
+        struct Float: Codable, Equatable {
+            var tab: Tab
+            var origin: UUID?
+            var tree: SplitTree?
+            var index: Int?
         }
         struct Tab: Codable, Equatable {
             var id: UUID
@@ -602,11 +683,20 @@ import Thrush
             Saved.Split(id: split.id, location: split.location?.url,
                         zoom: split.zoom == 0 ? nil : split.zoom, muted: split.isMuted ? true : nil)
         }
+        func saved(_ tab: Tab) -> Saved.Tab {
+            Saved.Tab(id: tab.id, title: tab.title, color: tab.tint, pinned: tab.isPinned ? true : nil,
+                      focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
+        }
+        func saved(_ float: Window.Float) -> Saved.Float {
+            switch float.origin {
+            case .split(let tab, let tree): Saved.Float(tab: saved(float.tab), origin: tab, tree: tree)
+            case .tab(let index): Saved.Float(tab: saved(float.tab), index: index)
+            }
+        }
         return Saved(windows: windows.map { window in
-            Saved.Window(id: window.id, tabs: window.tabs.map { tab in
-                Saved.Tab(id: tab.id, title: tab.title, color: tab.tint, pinned: tab.isPinned ? true : nil,
-                          focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
-            }, selection: window.selection)
+            Saved.Window(id: window.id, tabs: window.tabs.map(saved), selection: window.selection,
+                         float: window.float.map(saved),
+                         floatCorner: window.floatCorner == .bottomTrailing ? nil : window.floatCorner)
         }, front: front?.id, favorites: favorites, recents: recents, quick: quick.map(saved))
     }
 
@@ -636,21 +726,35 @@ import Thrush
     private func restore() {
         guard let data = try? Data(contentsOf: file),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
-        windows = saved.windows.compactMap { window in
-            let tabs = window.tabs.map { saved in
-                let tab = Tab(id: saved.id, tree: saved.tree, splits: saved.tree.splits.map { id in
-                    let savedSplit = saved.splits.first { $0.id == id }
-                    let split = makeSplit(id: id, at: savedSplit?.location.map { Location($0) })
-                    split.zoom = savedSplit?.zoom ?? 0
-                    if savedSplit?.muted == true { split.isMuted = true }
-                    return split
-                }, focus: saved.focus)
-                tab.isPinned = saved.pinned ?? false
-                tab.title = saved.title
-                tab.tint = saved.color
-                return tab
+        func restored(_ saved: Saved.Tab) -> Tab {
+            let tab = Tab(id: saved.id, tree: saved.tree, splits: saved.tree.splits.map { id in
+                let savedSplit = saved.splits.first { $0.id == id }
+                let split = makeSplit(id: id, at: savedSplit?.location.map { Location($0) })
+                split.zoom = savedSplit?.zoom ?? 0
+                if savedSplit?.muted == true { split.isMuted = true }
+                return split
+            }, focus: saved.focus)
+            tab.isPinned = saved.pinned ?? false
+            tab.title = saved.title
+            tab.tint = saved.color
+            return tab
+        }
+        windows = saved.windows.compactMap { saved in
+            var tabs = saved.tabs.map(restored)
+            var float = saved.float.map { saved in
+                let origin = saved.origin.flatMap { tab in saved.tree.map { Window.Float.Origin.split(tab: tab, tree: $0) } }
+                return Window.Float(tab: restored(saved.tab), origin: origin ?? .tab(index: saved.index ?? 0))
             }
-            return tabs.isEmpty ? nil : Window(id: window.id, tabs: tabs, selection: window.selection)
+            // A window always has a tab, so a float alone is one.
+            if tabs.isEmpty, let alone = float {
+                tabs = [alone.tab]
+                float = nil
+            }
+            guard !tabs.isEmpty else { return nil }
+            let window = Window(id: saved.id, tabs: tabs, selection: saved.selection)
+            window.float = float
+            window.floatCorner = saved.floatCorner ?? .bottomTrailing
+            return window
         }
         front = windows.first { $0.id == saved.front }
         favorites = saved.favorites ?? []

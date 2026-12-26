@@ -22,8 +22,15 @@ extension WindowController {
     }
 
     /// Closes a split of the selected tab as ⌘W does, with its tab when it's the tab's last split and the window with the
-    /// window's last tab.
+    /// window's last tab, or the window's float.
     func close(_ split: Split) {
+        if let float = model.float, float.split === split {
+            return close([split], titled: Self.closing(split.title)) { [weak self] in
+                // The float may have closed on its own while the sheet asked, or gone back to its tab.
+                guard let self, self.model.float?.split === split else { return }
+                self.closeFloat()
+            }
+        }
         guard model.selectedTab.splits[split.id] != nil else { return }
         model.selectedTab.focus = split.id
         close([split], titled: Self.closing(split.title)) { [model] in
@@ -35,7 +42,7 @@ extension WindowController {
     /// Asks before the window's close button or ⇧⌘W closes a window that's running a program.
     package func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender.attachedSheet == nil, model.closing == nil else { return false }
-        let splits = model.tabs.flatMap(\.orderedSplits)
+        let splits = model.tabs.flatMap(\.orderedSplits) + (model.float.map { [$0.split] } ?? [])
         guard let message = Self.message(closing: splits) else { return true }
         model.closing = Closing(title: "Close this window?", message: message) { sender.close() }
         return false
@@ -48,7 +55,7 @@ extension WindowController {
     static func closeAll(in window: NSWindow?, _ close: @escaping () -> Void) {
         let workspace = Workspace.shared
         // The quick terminal's program ends with the rest.
-        var splits = workspace.windows.flatMap { $0.tabs.flatMap(\.orderedSplits) }
+        var splits = workspace.windows.flatMap { $0.tabs.flatMap(\.orderedSplits) + ($0.float.map { [$0.split] } ?? []) }
         if let quick = workspace.quick { splits.append(quick) }
         let programs = splits.compactMap(\.program)
         guard !programs.isEmpty else { return close() }

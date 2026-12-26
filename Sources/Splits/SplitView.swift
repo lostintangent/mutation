@@ -28,10 +28,18 @@ struct SplitView: View {
         isActive && (!tab.isMaximized || tab.focus == split.id) && windowState == .key
     }
 
+    /// Whether the split takes keys: the float while it has the keyboard, or else the focused split of the selected tab.
+    /// A hidden tab's focused split draws as focused, ready for when it shows.
+    private var isFocused: Bool {
+        if tab.isSelected { return tab.focus == split.id && controller.model.float?.hasKeyboard != true }
+        if let float = controller.model.float, float.tab === tab { return float.hasKeyboard }
+        return tab.focus == split.id
+    }
+
     @ViewBuilder private var content: some View {
         switch split.content {
         case .terminal(let client):
-            Terminal(client: client, controller: controller, isActive: isActive, isFocused: tab.focus == split.id,
+            Terminal(client: client, controller: controller, isActive: isActive, isFocused: isFocused,
                      zoom: split.zoom, menuItems: menuItems)
         case .page(let page):
             PageView(page: page)
@@ -41,22 +49,30 @@ struct SplitView: View {
 }
 
 extension Split {
-    /// What a person can do to a split from its handle, its menu or VoiceOver, each acting on that
-    /// split rather than the one with focus: split it right or down, maximize it or restore its tab, and close it.
-    enum Action: CaseIterable {
-        case splitRight, splitDown, maximize, close
+    /// What a person can do to a split from its handle, its menu or VoiceOver, each acting on that split rather than the
+    /// one with focus: split it right or down, maximize it or restore its tab, float it or put it back, and close it.
+    enum Action {
+        case splitRight, splitDown, maximize, float, putBack, close
 
         /// The actions a split in `tab` offers. A tab of one split has nothing to maximize, and closing its split
-        /// closes the tab.
-        @MainActor static func offered(in tab: Tab) -> [Action] {
-            tab.splits.count > 1 ? allCases : [.splitRight, .splitDown, .close]
+        /// closes the tab. A window's only split has nothing to float over.
+        @MainActor static func offered(in tab: Tab, of window: Window) -> [Action] {
+            var actions: [Action] = [.splitRight, .splitDown]
+            if tab.splits.count > 1 { actions.append(.maximize) }
+            if window.canFloat(from: tab) { actions.append(.float) }
+            return actions + [.close]
         }
+
+        /// What the float offers.
+        static let floated: [Action] = [.putBack, .close]
 
         @MainActor func title(in tab: Tab) -> String {
             switch self {
             case .splitRight: "Split Right"
             case .splitDown: "Split Down"
             case .maximize: tab.isMaximized ? "Restore Split" : "Maximize Split"
+            case .float: "Float Split"
+            case .putBack: "Put Back"
             case .close: "Close Split"
             }
         }
@@ -66,6 +82,8 @@ extension Split {
             case .splitRight: Symbol.splitRight
             case .splitDown: Symbol.splitDown
             case .maximize: tab.isMaximized ? Symbol.restore : Symbol.maximize
+            case .float: Symbol.float
+            case .putBack: Symbol.putBack
             case .close: Symbol.close
             }
         }
@@ -75,12 +93,12 @@ extension Split {
             switch self {
             case .splitRight: .horizontal
             case .splitDown: .vertical
-            case .maximize, .close: nil
+            case .maximize, .float, .putBack, .close: nil
             }
         }
 
-        /// Does the action to `split`, the selected tab's in its window. A split opens more of its kind, or a given
-        /// `kind`, and splitting a maximized split restores the tab and splits it in one motion.
+        /// Does the action to `split`, a split of the selected tab or the float. A split opens more of its kind, or a
+        /// given `kind`, and splitting a maximized split restores the tab and splits it in one motion.
         @MainActor func perform(on split: Split, in tab: Tab, controller: WindowController,
                                 opening kind: Split.Kind? = nil) {
             switch self {
@@ -90,6 +108,10 @@ extension Split {
             case .maximize:
                 if !tab.isMaximized { tab.focus = split.id }
                 tab.isMaximized.toggle()
+            case .float:
+                controller.float(split)
+            case .putBack:
+                controller.putBack()
             case .close:
                 controller.close(split)
             }
@@ -99,28 +121,32 @@ extension Split {
 
 extension SplitView {
     /// What a right-click in the split and VoiceOver offer after its own items, in three groups: the split's split
-    /// items, then Maximize Split or Restore Split with Mute Split or Unmute Split, which the handle leaves out, then
-    /// Close Split. A tab of one split has nothing to maximize, so its Maximize Split shows disabled, as the menu bar's
-    /// does, and VoiceOver leaves it out.
+    /// items, then Maximize Split or Restore Split, Float Split and Mute Split or Unmute Split, which the handle leaves
+    /// out, then Close Split. A tab of one split has nothing to maximize and a window's only split nothing to float
+    /// over, so those show disabled, as the menu bar's do, and VoiceOver leaves them out. The float offers Put Back and
+    /// Mute Split, then Close Split.
     private func menuItems() -> [NSMenuItem] {
         let (tab, split, controller) = (tab, split, controller)
+        func item(_ action: Split.Action) -> MenuItem {
+            MenuItem(action.title(in: tab), action.symbol(in: tab)) {
+                action.perform(on: split, in: tab, controller: controller)
+            }
+        }
+        let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
+            split.isMuted.toggle()
+        }
+        if controller.model.float?.split === split { return [item(.putBack), mute, .separator(), item(.close)] }
         let splits = split.kind.splits.map { item in
             MenuItem(item.title, item.symbol) {
                 tab.focus = split.id
                 Workspace.shared.split(controller.model, on: item.axis, opening: item.opening)
             }
         }
-        func item(_ action: Split.Action) -> MenuItem {
-            MenuItem(action.title(in: tab), action.symbol(in: tab)) {
-                action.perform(on: split, in: tab, controller: controller)
-            }
-        }
-        let maximize = item(.maximize)
-        maximize.isEnabled = Split.Action.offered(in: tab).contains(.maximize)
-        let mute = MenuItem(split.isMuted ? "Unmute Split" : "Mute Split", split.isMuted ? Symbol.unmute : Symbol.mute) {
-            split.isMuted.toggle()
-        }
-        return splits + [.separator(), maximize, mute, .separator(), item(.close)]
+        let offered = Split.Action.offered(in: tab, of: controller.model)
+        let maximize = item(.maximize), float = item(.float)
+        maximize.isEnabled = offered.contains(.maximize)
+        float.isEnabled = offered.contains(.float)
+        return splits + [.separator(), maximize, float, mute, .separator(), item(.close)]
     }
 
     /// A split's terminal, drawn and typed as Settings say. It reads the settings itself, since a view holding them

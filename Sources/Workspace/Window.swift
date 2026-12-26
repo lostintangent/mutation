@@ -155,10 +155,18 @@ import Observation
     package var selection: UUID {
         didSet {
             selectedTab.lastShown = .now
-            if selection != oldValue { isLocating = false }
+            if selection != oldValue {
+                isLocating = false
+                // Another tab takes the keyboard back from the float.
+                if float?.hasKeyboard == true { float?.hasKeyboard = false }
+            }
             markSelection()
         }
     }
+    /// The split floating over the window's tabs.
+    package var float: Float?
+    /// The corner the float rests in, which the next float takes too.
+    package var floatCorner = Float.Corner.bottomTrailing
     /// Whether the location field is open at the strip's trailing end. It belongs to the selected tab, so choosing
     /// another closes it.
     var isLocating = false {
@@ -181,6 +189,16 @@ import Observation
 
     package var selectedTab: Tab { tabs.first { $0.id == selection } ?? tabs[0] }
 
+    /// The split that takes keys: the float's while it has the keyboard, or else the selected tab's focused split.
+    package var focused: Split {
+        if let float, float.hasKeyboard { return float.split }
+        return selectedTab.focused
+    }
+
+    /// Whether a split of `tab` has something to float over: the tab's other splits, the window's other tabs, or a
+    /// float that would go back first.
+    func canFloat(from tab: Tab) -> Bool { tab.splits.count > 1 || tabs.count > 1 || float != nil }
+
     /// Marks the selected tab and unmarks the rest, writing only the tabs that change.
     private func markSelection() {
         for tab in tabs where tab.isSelected != (tab.id == selection) { tab.isSelected = tab.id == selection }
@@ -190,15 +208,17 @@ import Observation
     var pinnedCount: Int { tabs.prefix { $0.isPinned }.count }
 
     /// Whether a page is open in any tab or split, which keeps room for a page's capsule at the strip's trailing end.
-    var holdsPage: Bool { tabs.contains { $0.splits.values.contains { $0.page != nil } } }
+    var holdsPage: Bool {
+        float?.split.page != nil || tabs.contains { $0.splits.values.contains { $0.page != nil } }
+    }
 
-    /// Puts a tab after the selected one, or at `index`, and selects it. A pinned tab stays among the pinned ones,
-    /// and any other after them.
-    func insert(_ tab: Tab, at index: Int? = nil) {
+    /// Puts a tab after the selected one, or at `index`, and selects it unless it's only `selecting` false. A pinned
+    /// tab stays among the pinned ones, and any other after them.
+    func insert(_ tab: Tab, at index: Int? = nil, selecting: Bool = true) {
         let index = index ?? (tabs.firstIndex { $0.id == selection }.map { $0 + 1 } ?? tabs.count)
         let pinned = pinnedCount
         tabs.insert(tab, at: tab.isPinned ? min(index, pinned) : min(max(index, pinned), tabs.count))
-        selection = tab.id
+        if selecting { selection = tab.id }
     }
 
     /// Moves a tab to `index`, keeping the pinned tabs first.
@@ -221,5 +241,50 @@ import Observation
     func selectTab(offset: Int) {
         guard let index = tabs.firstIndex(where: { $0.id == selection }) else { return }
         selection = tabs[(index + offset + tabs.count) % tabs.count].id
+    }
+}
+
+extension Window {
+    /// The split floating over a window's tabs in a small sheet at one of its corners, which stays in sight whichever
+    /// tab shows. It keeps where it came from, so Put Back returns it there.
+    @MainActor @Observable package final class Float {
+        /// The window's corners, where a float rests.
+        package enum Corner: String, Codable, CaseIterable {
+            case topLeading, topTrailing, bottomLeading, bottomTrailing
+
+            var isTop: Bool { self == .topLeading || self == .topTrailing }
+            var isLeading: Bool { self == .topLeading || self == .bottomLeading }
+
+            /// Whether a float here lies past the layout's edge toward `direction`, so the keyboard reaches it that way.
+            func lies(toward direction: SplitTree.Direction) -> Bool {
+                switch direction {
+                case .left: isLeading
+                case .right: !isLeading
+                case .up: isTop
+                case .down: !isTop
+                }
+            }
+        }
+
+        /// Where a float came from.
+        enum Origin: Equatable {
+            /// A tab of other splits, with its tree as it was then.
+            case split(tab: UUID, tree: SplitTree)
+            /// Its tab's only split, which took its tab from this place in the strip.
+            case tab(index: Int)
+        }
+
+        /// The float's split in a tab of its own: the tab it took along, or one it shares nothing else with.
+        let tab: Tab
+        let origin: Origin
+        /// Whether the float takes keys rather than the selected tab's focused split.
+        var hasKeyboard = false
+
+        init(tab: Tab, origin: Origin) {
+            self.tab = tab
+            self.origin = origin
+        }
+
+        package var split: Split { tab.focused }
     }
 }

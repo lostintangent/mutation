@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Moves a window's keyboard between its splits.
+/// Moves a window's keyboard between its splits and its float.
 ///
 /// Each split's view takes the keyboard for its split and says when it has it, through SwiftUI's focus, which finds the
 /// split's own view, its terminal or web page, wherever the splits around it are moving. The focus follows the keyboard
@@ -53,10 +53,11 @@ import SwiftUI
         focus(split)
     }
 
-    /// Gives the keyboard back to the split the selected tab focuses, from a field or a list that's closing. It lets the
-    /// keyboard go now, while it fades out, rather than when it leaves the window.
+    /// Gives the keyboard back to the split that takes keys, the float or the split the selected tab focuses, from a
+    /// field or a list that's closing. It lets the keyboard go now, while it fades out, rather than when it leaves the
+    /// window.
     func returnToSplit() {
-        focus(model.selectedTab.focus)
+        focus(model.focused.id)
         controller.window?.makeFirstResponder(nil)
     }
 
@@ -79,7 +80,7 @@ import SwiftUI
 
     /// Whether a split has closed, though its view may still be on its way out of the window.
     private func hasClosed(_ split: UUID) -> Bool {
-        !model.tabs.contains { $0.splits[split] != nil }
+        !model.tabs.contains { $0.splits[split] != nil } && model.float?.split.id != split
     }
 
     /// Stops moving the keyboard to a split and drops the keys typed for it, as something else, such as the location
@@ -146,15 +147,21 @@ import SwiftUI
         }
     }
 
-    /// Focuses the split that took the keyboard, unless it's in a tab that isn't showing, or the keyboard is in the
-    /// palette, New Tab's list or Settings, which float over the splits. While the keyboard is on its way to another
+    /// Focuses the split that took the keyboard, the float or a split of the selected tab, unless the keyboard is in
+    /// the palette, New Tab's list or Settings, which float over the splits. While the keyboard is on its way to another
     /// split, only a press takes it elsewhere, since AppKit hands it on by itself as views come and go.
     fileprivate func moved(to split: UUID) {
         if isPressed, pending != split { cancel() }
         holder = split
         if pending != nil { return ask() }
+        guard !controller.palette.isOpen, controller.strip.list == nil else { return }
+        if let float = model.float, float.split.id == split {
+            if !float.hasKeyboard { float.hasKeyboard = true }
+            return
+        }
         let tab = model.selectedTab
-        guard !controller.palette.isOpen, controller.strip.list == nil, tab.splits[split] != nil else { return }
+        guard tab.splits[split] != nil else { return }
+        if model.float?.hasKeyboard == true { model.float?.hasKeyboard = false }
         if tab.focus != split { tab.focus = split }
     }
 

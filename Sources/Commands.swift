@@ -66,7 +66,7 @@ struct WorkspaceCommands: Commands {
                     NSApp.keyWindow?.performClose(nil)
                     return
                 }
-                controller.close(window.selectedTab.focused)
+                controller.close(window.focused)
             }
             .keyboardShortcut("w")
             Button("Close Window", symbol: Symbol.closeWindow) { NSApp.mainWindow?.performClose(nil) }
@@ -190,6 +190,13 @@ struct WorkspaceCommands: Commands {
             }
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(!shown.canMaximize)
+            // ⌥⌘F floats the focused split, or puts the float back while it has the keyboard.
+            Button("Float Split", symbol: Symbol.float) { float() }
+                .keyboardShortcut(shown.floatHasKeyboard ? nil : KeyboardShortcut("f", modifiers: [.command, .option]))
+                .disabled(!shown.canFloat)
+            Button("Put Back", symbol: Symbol.putBack) { putBack() }
+                .keyboardShortcut(shown.floatHasKeyboard ? KeyboardShortcut("f", modifiers: [.command, .option]) : nil)
+                .disabled(!shown.hasFloat)
             Divider()
             Button("Quick Terminal", symbol: Symbol.quickTerminal) { QuickTerminal.shared.toggle() }
             Divider()
@@ -207,7 +214,7 @@ struct WorkspaceCommands: Commands {
 
     /// Zooms the split the keyboard is in, the quick terminal's while its sheet shows or else the focused split.
     private func zoom(by step: Double?) {
-        guard let split = quickTerminal.isShown ? workspace.quick : window?.selectedTab.focused else { return }
+        guard let split = quickTerminal.isShown ? workspace.quick : window?.focused else { return }
         workspace.zoom(split, by: step)
     }
 
@@ -227,6 +234,18 @@ struct WorkspaceCommands: Commands {
         workspace.split(window, on: axis, opening: kind)
     }
 
+    /// Floats the selected tab's focused split over the window's tabs.
+    private func float() {
+        guard let window, !(window.float?.hasKeyboard ?? false) else { return }
+        workspace.controller(of: window)?.float(window.selectedTab.focused)
+    }
+
+    /// Puts the window's float back where it came from.
+    private func putBack() {
+        guard let window else { return }
+        workspace.controller(of: window)?.putBack()
+    }
+
     /// Fills the tab with its focused split, whose dividers travel to the tab's edges over the others, or brings them
     /// back.
     private func maximize() {
@@ -241,10 +260,17 @@ struct WorkspaceCommands: Commands {
         if window.tabs.indices.contains(index) { window.selection = window.tabs[index].id }
     }
 
-    /// Focuses the split beside the focused one in a direction, as ⌥⌘ and an arrow do.
+    /// Focuses the split beside the focused one in a direction, as ⌥⌘ and an arrow do. The float lies past the
+    /// layout's edges on its corner's two sides, and any arrow from it goes back to the split that had the keyboard.
     private func focus(_ direction: SplitTree.Direction) {
-        guard let tab = window?.selectedTab, let next = tab.tree.neighbor(of: tab.focus, toward: direction) else { return }
-        tab.focus = next
+        guard let window else { return }
+        let tab = window.selectedTab
+        if let float = window.float, float.hasKeyboard { return float.hasKeyboard = false }
+        if let next = tab.tree.neighbor(of: tab.focus, toward: direction) {
+            tab.focus = next
+        } else if let float = window.float, window.floatCorner.lies(toward: direction) {
+            float.hasKeyboard = true
+        }
     }
 
     /// Moves a divider of the focused split one of its columns or rows toward `direction`, as ⌃⌘ and an arrow do,
@@ -359,6 +385,10 @@ struct MenuState: Equatable {
     var dividers: Set<SplitTree.Direction> = []
     var isMaximized = false
     var canMaximize = false
+    /// Whether the window has a float, whether it has the keyboard, and whether the focused split can float.
+    var hasFloat = false
+    var floatHasKeyboard = false
+    var canFloat = false
     /// Whether the keyboard is in a terminal, the quick terminal's or the focused split.
     var hasTerminal = false
     /// The zoom of the split the keyboard is in.
@@ -380,7 +410,7 @@ struct MenuState: Equatable {
         hasRecents = !workspace.recents.isEmpty
         let isQuickShown = QuickTerminal.shared.isShown
         let tab = workspace.front?.selectedTab
-        let focused = tab?.focused
+        let focused = workspace.front?.focused
         let split = isQuickShown ? workspace.quick : focused
         zoom = split?.zoom ?? 0
         hasTerminal = split?.client != nil
@@ -390,11 +420,20 @@ struct MenuState: Equatable {
         tabs = window.tabs.count
         canRename = !tab.isPinned
         isMuted = tab.isMuted
+        hasFloat = window.float != nil
+        floatHasKeyboard = window.float?.hasKeyboard ?? false
+        canFloat = !floatHasKeyboard && window.canFloat(from: tab)
+        // Every arrow goes back from the float, and the arrows toward it reach it past the layout's edges.
         let directions = SplitTree.Direction.allCases
-        neighbors = Set(directions.filter { tab.tree.neighbor(of: tab.focus, toward: $0) != nil })
-        if !tab.isMaximized { dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil }) }
+        neighbors = Set(directions.filter {
+            floatHasKeyboard || tab.tree.neighbor(of: tab.focus, toward: $0) != nil
+                || hasFloat && window.floatCorner.lies(toward: $0)
+        })
+        if !tab.isMaximized, !floatHasKeyboard {
+            dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil })
+        }
         isMaximized = tab.isMaximized
-        canMaximize = tab.splits.count > 1
+        canMaximize = tab.splits.count > 1 && !floatHasKeyboard
         kind = focused.kind
         if !isQuickShown { page = focused.page }
     }

@@ -28,6 +28,8 @@ import Thrush
     package private(set) lazy var overlay = Overlay(over: self)
     /// Where each tab's splits are and where they're going.
     private var motions: [UUID: SplitsMotion] = [:]
+    /// Where the window's float is and where it's going.
+    package let floatMotion = FloatMotion()
     /// When the app last took a key, click or scroll, in seconds of the system's uptime, which work that can wait keeps
     /// clear of.
     private(set) static var lastInput: TimeInterval = 0
@@ -71,6 +73,50 @@ import Thrush
             try? await Task.sleep(for: .seconds(0.5))
             guard !Task.isCancelled, let tab else { return }
             tab.isResizing = false
+        }
+    }
+
+    // MARK: Floating
+
+    /// Floats a split of the selected tab over the window's tabs. Its canvas lifts off the tab into the float's corner,
+    /// while a split floating there already goes back in the same motion.
+    func float(_ split: Split) {
+        let tab = model.selectedTab
+        guard tab.splits[split.id] != nil, model.canFloat(from: tab) else { return }
+        let canvas = motion(of: tab).canvases.first { $0.id == split.id && !$0.isClosing }
+        let previous = model.float
+        Workspace.shared.float(split)
+        guard model.float?.split === split else { return }
+        if let previous { sendBack(previous) }
+        floatMotion.start = canvas.map { SplitsView.belowStrip($0.frame.value) }
+    }
+
+    /// Puts the window's float back where it came from. A float with the keyboard keeps it when it goes back into the
+    /// tab that shows.
+    func putBack() {
+        guard let float = model.float else { return }
+        Workspace.shared.putBack(in: model)
+        sendBack(float)
+        // The selected tab focuses it, as the float had the keyboard, so nothing else sends the keyboard after it.
+        if float.hasKeyboard, model.selectedTab.splits[float.split.id] != nil { keyboard.focus(float.split.id) }
+    }
+
+    /// Closes the window's float, which ⇧⌘T brings back.
+    func closeFloat() {
+        Workspace.shared.closeFloat(in: model)
+    }
+
+    /// Sends a float's sheet after its split as the split goes back: on Settle from its corner into its place in the tab
+    /// that shows, or fading out as it goes into another tab or with Reduce Motion.
+    private func sendBack(_ float: Window.Float) {
+        guard floatMotion.current?.float === float else { return }
+        let tab = model.selectedTab, splits = motion(of: tab)
+        if tab.splits[float.split.id] != nil, splits.size != nil, !Motion.reducesMotion,
+           let sheet = floatMotion.current {
+            splits.arrive(float.split.id, from: sheet.frame.value)
+            floatMotion.handOff()
+        } else {
+            floatMotion.fadeOut()
         }
     }
 
@@ -124,6 +170,7 @@ import Thrush
                 let pressing = event.type != .keyDown && event.type != .scrollWheel
                 if pressing { self.keyboard.pressed() }
                 self.motion(of: self.model.selectedTab).handles.hide(pressing: pressing)
+                self.floatMotion.handles.hide(pressing: pressing)
                 guard event.type == .keyDown else { return false }
                 // 53 is Esc.
                 if event.keyCode == 53, let move = self.move, !move.isDone {

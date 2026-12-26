@@ -34,6 +34,7 @@ struct WindowContent: View {
                 // A window whose only tab is in hand shows nothing.
                 if let torn = controller.strip.torn, torn == window.selection { EmptyCanvas(covers: false) }
             }
+            FloatView(controller: controller)
             Strip(controller: controller)
         }
         .ignoresSafeArea()
@@ -126,7 +127,7 @@ struct WindowContent: View {
             let tab = controller.model.selectedTab
             Color.clear
                 .navigationTitle(tab.shownTitle)
-                .onChange(of: FocusTarget(tab: tab.id, split: tab.focus)) { old, target in
+                .onChange(of: FocusTarget(tab: tab.id, split: controller.model.focused.id)) { old, target in
                     if old.tab != target.tab {
                         leaving = joined.contains(target.tab) ? nil : joined.contains(old.tab) ? old.tab : leaving
                     }

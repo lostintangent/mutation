@@ -42,6 +42,8 @@ package struct SplitsView: View {
     /// would differ from the last one each time the window builds its tabs, and every hidden tab would run its body.
     private var motion: SplitsMotion { controller.motion(of: tab) }
     private var handles: Handles { motion.handles }
+    /// What each split's handle offers.
+    private var offered: [Split.Action] { Split.Action.offered(in: tab, of: controller.model) }
 
     package var body: some View {
         GeometryReader { proxy in
@@ -53,18 +55,22 @@ package struct SplitsView: View {
                 ForEach(motion.canvases) { canvas in
                     // A new or moved split's grid holds its final size while its divider uncovers it, and a closing
                     // split or the empty canvas a moved one leaves keeps its place while its neighbors' dividers cross
-                    // it, so each shows only part of where it lies.
-                    let place = canvas.grid ?? canvas.frame.value
+                    // it, so each shows only part of where it lies. One flying in from the float carries its grid.
+                    let shown = canvas.isClosing ? motion.uncovered(canvas) : canvas.frame.value
+                    let place = canvas.flies ? Self.flying(canvas.grid ?? shown, at: shown)
+                        : canvas.grid ?? canvas.frame.value
                     // A canvas clips to where it shows, so a split's views lie in its own frame, where the window
                     // looks for the view that takes its keyboard. A top split's reaches up under the strip, and its
                     // terminal insets its grid by as much. SwiftUI gives a terminal only as much of the strip as its
                     // clip covers, so a canvas whose top lies under the strip clips from the window's top, and the grid
                     // starts right under the strip in every frame of a motion that carries the canvas up under it.
-                    let shown = canvas.isClosing ? motion.uncovered(canvas) : canvas.frame.value
                     let top = shown.minY <= StripMotion.height && place.minY >= shown.minY ? bounds.minY : shown.minY
                     let isMaximized = tab.isMaximized && canvas.id == tab.focus && !canvas.isClosing
+                    // The split a canvas leaves as it floats shows in the float instead.
+                    let isFloated = canvas.isClosing && canvas.split != nil
+                        && controller.model.float?.split === canvas.split
                     Group {
-                        if let split = canvas.split {
+                        if let split = canvas.split, !isFloated {
                             SplitView(tab: tab, split: split, isActive: isActive, controller: controller)
                         } else {
                             // The place a moved split leaves lies over the window's material, so it draws only the
@@ -76,11 +82,25 @@ package struct SplitsView: View {
                         // What the maximized split covers isn't drawn through its glass.
                         .background { if motion.covering == canvas.id { WindowMaterial() } }
                         .overlay {
-                            if canvas.isClosing, canvas.split != nil { EmptyCanvas().opacity(1 - canvas.ink.value) }
+                            if canvas.isClosing, canvas.split != nil, !isFloated {
+                                EmptyCanvas().opacity(1 - canvas.ink.value)
+                            }
                         }
                         .padding(.leading, place.minX - shown.minX)
                         .padding(.top, place.minY - top)
                         .frame(width: shown.width, height: shown.maxY - top, alignment: .topLeading)
+                        .background(alignment: .topLeading) {
+                            // The canvas around a flying grid.
+                            if canvas.flies {
+                                EmptyCanvas(isFocused: tab.focus == canvas.id)
+                                    .mask {
+                                        Hole(place.offsetBy(dx: -shown.minX, dy: -shown.minY))
+                                            .fill(style: FillStyle(eoFill: true))
+                                    }
+                                    .frame(width: shown.width, height: shown.height)
+                                    .offset(y: shown.minY - top)
+                            }
+                        }
                         .clipped()
                         .padding(.leading, shown.minX)
                         .padding(.top, top)
@@ -150,8 +170,10 @@ package struct SplitsView: View {
                     if let split = canvas.split {
                         let frame = Self.belowStrip(canvas.frame.value)
                         let isGrip = handles.opened != split.id
-                        let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: !isGrip)
-                        SplitHandle(tab: tab, split: split, controller: controller, isGrip: isGrip)
+                        let actions = offered
+                        let handle = Self.handle(on: canvas.frame.value, offering: isGrip ? nil : actions)
+                        SplitHandle(tab: tab, split: split, controller: controller, actions: actions,
+                                    handles: handles, isGrip: isGrip)
                             .gesture(handling(split))
                             .id(menusShown)
                             .position(x: handle.midX, y: handle.midY)
@@ -178,7 +200,8 @@ package struct SplitsView: View {
             // being dragged keeps its light, and nothing else lights mid-drag.
             .onContinuousHover(coordinateSpace: .local) { phase in
                 guard !isResizing else { return }
-                guard case .active(let point) = phase, controller.move == nil else {
+                guard case .active(let point) = phase, controller.move == nil,
+                      !controller.floatMotion.covers(point) else {
                     handles.pointer(reaching: nil, onHandle: false)
                     return light([])
                 }
@@ -225,7 +248,7 @@ package struct SplitsView: View {
         motion.canvases.lazy.compactMap { canvas -> (split: UUID, isOn: Bool)? in
             guard !canvas.isClosing, canvas.split != nil, !tab.isMaximized || canvas.id == tab.focus,
                   Self.belowStrip(canvas.frame.value).contains(point) else { return nil }
-            let handle = Self.handle(on: canvas.frame.value, in: tab, isOpen: handles.opened == canvas.id)
+            let handle = Self.handle(on: canvas.frame.value, offering: handles.opened == canvas.id ? offered : nil)
             return (canvas.id, handle.contains(point))
         }.first
     }
@@ -327,8 +350,8 @@ package struct SplitsView: View {
             .onChanged { drag in
                 if tab.focus != split.id { tab.focus = split.id }
                 if holding == nil, controller.move == nil, handles.opened == split.id {
-                    let actions = Split.Action.offered(in: tab)
-                    if let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
+                    let actions = offered
+                    if let index = SplitHandle.button(at: drag.startLocation, in: actions),
                        actions[index].axis != nil {
                         holding = Task { await showKinds(of: split, splitting: actions[index], button: index) }
                     }
@@ -348,9 +371,9 @@ package struct SplitsView: View {
                     // grip never lands on one.
                     guard handles.opened == split.id else { return handles.open(split.id) }
                     guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
-                    let actions = Split.Action.offered(in: tab)
-                    guard let index = SplitHandle.button(at: drag.startLocation, of: actions.count),
-                          SplitHandle.button(at: drag.location, of: actions.count) == index else { return }
+                    let actions = offered
+                    guard let index = SplitHandle.button(at: drag.startLocation, in: actions),
+                          SplitHandle.button(at: drag.location, in: actions) == index else { return }
                     let isOther = NSApp.currentEvent?.modifierFlags.contains(.option) == true
                     return actions[index].perform(on: split, in: tab, controller: controller,
                                                   opening: isOther ? split.kind.other : nil)
@@ -383,7 +406,7 @@ package struct SplitsView: View {
                 action.perform(on: split, in: tab, controller: controller, opening: kind)
             })
         }
-        let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, in: tab, isOpen: true))
+        let frame = SplitHandle.frame(ofSplitButton: button, in: Self.handle(on: canvas.frame.value, offering: offered))
         handles.isShowingKinds = true
         // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
         let picked = menu.popUp(positioning: nil, at: CGPoint(x: frame.minX, y: frame.maxY + 8), in: view)
@@ -443,12 +466,12 @@ package struct SplitsView: View {
         }
     }
 
-    /// Where the handle of a split in `tab` is, centered at the top of its canvas below the strip, clear of what a
-    /// program or a site keeps in its corners. It's the grip until it's open, with the same top.
-    static func handle(on canvas: CGRect, in tab: Tab, isOpen: Bool = false) -> CGRect {
+    /// Where a split's handle is, centered at the top of its canvas below the strip, clear of what a program or a site
+    /// keeps in its corners. It's the grip until it's open with the `actions` it offers, with the same top.
+    static func handle(on canvas: CGRect, offering actions: [Split.Action]? = nil) -> CGRect {
         let frame = belowStrip(canvas)
-        let size = isOpen ? CGSize(width: SplitHandle.width(of: Split.Action.offered(in: tab).count),
-                                   height: SplitHandle.height) : SplitHandle.grip
+        let size = actions.map { CGSize(width: SplitHandle.width(of: $0.count), height: SplitHandle.height) }
+            ?? SplitHandle.grip
         return CGRect(origin: CGPoint(x: frame.midX - size.width / 2, y: frame.minY + 5), size: size)
     }
 
@@ -458,5 +481,30 @@ package struct SplitsView: View {
         guard frame.minY < StripMotion.height else { return frame }
         return CGRect(x: frame.minX, y: StripMotion.height, width: frame.width,
                       height: max(0, frame.maxY - StripMotion.height))
+    }
+
+    /// Where a split flying in from the float draws, at the top leading corner of its canvas as `shown`. Its grid keeps
+    /// the size it lands at below the strip, which a terminal at the top insets its rows from, so its rows don't
+    /// change as it lands.
+    static func flying(_ grid: CGRect, at shown: CGRect) -> CGRect {
+        let below = belowStrip(grid)
+        return CGRect(x: shown.minX, y: max(shown.minY, StripMotion.height), width: below.width, height: below.height)
+    }
+}
+
+/// A rectangle with a hole, which masks what lies around something drawn in the hole when filled even-odd.
+struct Hole: Shape {
+    let hole: CGRect
+    var cornerRadius: CGFloat = 0
+
+    init(_ hole: CGRect, cornerRadius: CGFloat = 0) {
+        self.hole = hole
+        self.cornerRadius = cornerRadius
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        path.addPath(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: hole))
+        return path
     }
 }

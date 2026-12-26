@@ -218,3 +218,89 @@ import Testing
         #expect(workspace.favorites.map(\.url) == [pages[0].url])
     }
 }
+
+@MainActor struct FloatTests {
+    /// A window whose selected tab has `a` beside `b`, and whose other tab has `c` alone.
+    private static let ids = (a: UUID(), b: UUID(), c: UUID())
+    private static var saved: Workspace.Saved {
+        var row = SplitTree(ids.a)
+        row.insert(ids.b, beside: ids.a, on: .horizontal)
+        let tabs = [UUID(), UUID()]
+        let window = Workspace.Saved.Window(id: UUID(), tabs: [
+            Workspace.Saved.Tab(id: tabs[0], focus: ids.a, tree: row, splits: []),
+            Workspace.Saved.Tab(id: tabs[1], focus: ids.c, tree: SplitTree(ids.c), splits: []),
+        ], selection: tabs[0])
+        return Workspace.Saved(windows: [window], front: window.id)
+    }
+
+    /// A float leaves the keyboard to the neighbor that took its room, takes it on a click and gives it back as another
+    /// tab shows. Put Back returns it beside the split it left at the share it had, without changing tabs.
+    @Test func putBackReturnsASplitWhereItFloatedFrom() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        let (tab, other, row) = (window.tabs[0], window.tabs[1], window.tabs[0].tree)
+
+        workspace.float(try #require(tab.splits[Self.ids.a]))
+        let float = try #require(window.float)
+        #expect(float.split.id == Self.ids.a && tab.tree.splits == [Self.ids.b] && window.focused.id == Self.ids.b)
+        float.hasKeyboard = true
+        #expect(window.focused.id == Self.ids.a)
+        window.selection = other.id
+        #expect(!float.hasKeyboard && window.focused.id == Self.ids.c)
+
+        workspace.putBack(in: window)
+        #expect(window.float == nil && tab.tree == row && tab.focus == Self.ids.b && window.selection == other.id)
+    }
+
+    /// A tab's only split takes its tab along, and Put Back opens the tab again where it was. Floating another split
+    /// puts the first back.
+    @Test func aLoneSplitTakesItsTabAndAnotherFloatSendsItBack() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        let (tab, other, row) = (window.tabs[0], window.tabs[1], window.tabs[0].tree)
+
+        window.selection = other.id
+        workspace.float(try #require(other.splits[Self.ids.c]))
+        #expect(window.tabs.map(\.id) == [tab.id] && window.float?.tab === other && window.selection == tab.id)
+        workspace.putBack(in: window)
+        #expect(window.tabs.map(\.id) == [tab.id, other.id] && window.selection == tab.id && window.float == nil)
+
+        workspace.float(try #require(tab.splits[Self.ids.a]))
+        workspace.float(try #require(other.splits[Self.ids.c]))
+        #expect(window.float?.split.id == Self.ids.c && tab.tree == row && window.tabs.map(\.id) == [tab.id])
+    }
+
+    /// A window's only split has nothing to float over. A closed float comes back with ⇧⌘T where it came from.
+    @Test func aClosedFloatReopensWhereItCameFrom() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        let (tab, row) = (window.tabs[0], window.tabs[0].tree)
+        let lone = Window(tabs: [Tab(.terminal())])
+        #expect(!lone.canFloat(from: lone.selectedTab))
+
+        let split = try #require(tab.splits[Self.ids.a])
+        workspace.float(split)
+        workspace.closeFloat(in: window)
+        #expect(window.float == nil && split.isClosed && workspace.canReopen)
+        workspace.reopen(in: window)
+        #expect(tab.tree == row && !split.isClosed)
+    }
+
+    /// The workspace saves a float with its window, its corner and where it came from.
+    @Test func aFloatIsSavedWithItsWindow() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try JSONEncoder().encode(Self.saved).write(to: file)
+        let saving = Workspace(file: file)
+        let row = saving.windows[0].tabs[0].tree
+        saving.float(try #require(saving.windows[0].tabs[0].splits[Self.ids.a]))
+        saving.windows[0].floatCorner = .topLeading
+        await saving.saved()
+
+        let workspace = Workspace(file: file)
+        let window = try #require(workspace.windows.first)
+        #expect(window.float?.split.id == Self.ids.a && window.floatCorner == .topLeading)
+        workspace.putBack(in: window)
+        #expect(window.tabs[0].tree == row)
+    }
+}

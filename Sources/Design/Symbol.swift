@@ -35,6 +35,8 @@ enum Symbol {
     static let nextTab = "rectangle.righthalf.inset.filled.arrow.right"
     static let maximize = "arrow.up.left.and.arrow.down.right"
     static let restore = "arrow.down.right.and.arrow.up.left"
+    static let float = "pip.enter"
+    static let putBack = "pip.exit"
     static let pin = "pin"
     static let unpin = "pin.slash"
     static let mute = "speaker.slash"
