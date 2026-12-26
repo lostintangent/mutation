@@ -122,8 +122,8 @@ private struct InnerEdges: View {
 }
 
 /// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with a chevron at
-/// the middle pointing back into the window, or its tab's mark while it has one. Resting on it shows its tab's title
-/// card beside it, and a click on it, or a drag out of it, brings the float back.
+/// the middle pointing back into the window, or any mark its tab would show. Resting on it shows its tab's title card
+/// beside it, and a click on it, or a drag out of it, brings the float back.
 private struct Sliver: View {
     let sheet: FloatMotion.Sheet
     let frame: CGRect
@@ -136,36 +136,27 @@ private struct Sliver: View {
                                            bottomLeadingRadius: isLeading ? 0 : radius,
                                            bottomTrailingRadius: isLeading ? radius : 0,
                                            topTrailingRadius: isLeading ? radius : 0, style: .continuous)
-        let tab = sheet.float.tab, mark = tab.mark, card = controller.strip.card
-        ZStack {
-            if let mark {
-                MarkIcon(mark: mark).id(mark)
-            } else {
-                Image(systemName: isLeading ? "chevron.compact.right" : "chevron.compact.left")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.7))
+        let tab = sheet.float.tab, card = controller.strip.card
+        TabIcon(tab: tab, symbol: isLeading ? "chevron.compact.right" : "chevron.compact.left")
+            .frame(width: frame.width, height: frame.height)
+            .surface(shape)
+            .contentShape(shape)
+            .onContinuousHover { phase in
+                if case .active = phase { card.point(atSliver: tab.id) } else { card.point(atSliver: nil) }
             }
-        }
-        .animation(.easeOut(duration: 0.2), value: mark)
-        .frame(width: frame.width, height: frame.height)
-        .surface(shape)
-        .contentShape(shape)
-        .onContinuousHover { phase in
-            if case .active = phase { card.point(atSliver: tab.id) } else { card.point(atSliver: nil) }
-        }
-        .onChange(of: sheet.isTucked) { _, isTucked in if !isTucked { card.leaveSliver() } }
-        .onDisappear { card.leaveSliver() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Show")
-        .accessibilityValue(sheet.float.tab.shownTitle)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { sheet.float.isTucked = false }
-        .accessibilityHidden(!sheet.isTucked)
-        .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
-        .opacity(sheet.sliver.value)
-        .padding(.leading, frame.minX)
-        .padding(.top, frame.minY)
-        .allowsHitTesting(sheet.isTucked)
+            .onChange(of: sheet.isTucked) { _, isTucked in if !isTucked { card.leaveSliver() } }
+            .onDisappear { card.leaveSliver() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Show")
+            .accessibilityValue(sheet.float.tab.shownTitle)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { sheet.float.isTucked = false }
+            .accessibilityHidden(!sheet.isTucked)
+            .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
+            .opacity(sheet.sliver.value)
+            .padding(.leading, frame.minX)
+            .padding(.top, frame.minY)
+            .allowsHitTesting(sheet.isTucked)
     }
 }
 

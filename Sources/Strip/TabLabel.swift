@@ -99,6 +99,8 @@ struct TabIcon: View {
     var showsSound = false
     /// Whether the muted symbol takes the label color, on the selected tab and under the pointer.
     var isEmphasized = false
+    /// A symbol in the split's icon's place, such as the chevron a tucked float's sliver points back with.
+    var symbol: String?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -114,6 +116,10 @@ struct TabIcon: View {
                     ActivityDot(tint: tab.shownTint?.color(scheme) ?? .accentColor)
                 } else if showsSound {
                     SoundMark(tab: tab, isEmphasized: isEmphasized)
+                } else if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.primary.opacity(0.7))
                 } else {
                     SplitIcon(split: tab.focused, tint: tab.shownTint)
                 }
@@ -155,7 +161,7 @@ private struct ProgressRing: View {
 
 /// What happened in a tab nobody was looking at, in its icon's place: a failed command, the bell or a long command that
 /// finished. It grows in as it arrives, and a bell swings twice. With Reduce Motion it fades in and the bell holds still.
-struct MarkIcon: View {
+private struct MarkIcon: View {
     let mark: Split.Mark
     @State private var swings = 0
     @Environment(\.colorScheme) private var scheme
