@@ -250,11 +250,13 @@ import Thrush
     }
 
     /// Moves a split onto the edge of a group of splits in its own tab or another, as dropping it there by its handle
-    /// does.
+    /// does. A float goes there out of its window.
     func move(_ id: UUID, from tab: Tab, beside group: Set<UUID>, at edge: SplitTree.Direction, in target: Tab) {
         guard !group.isEmpty, group.allSatisfy(target.tree.contains) else { return }
         if tab === target {
             tab.move(id, beside: group, at: edge)
+        } else if unfloat(tab) {
+            target.take(tab, beside: group, at: edge)
         } else if let moved = tab.remove(id) {
             target.take(Tab(moved), beside: group, at: edge)
         }
@@ -285,16 +287,27 @@ import Thrush
     }
 
     /// Moves a split out of its tab into a tab of its own at `index`, as dropping it in the strip does, and selects it.
+    /// A float goes as the tab it floats in.
     func moveToNewTab(_ id: UUID, from tab: Tab, in window: Window, at index: Int) {
+        if unfloat(tab) { return window.insert(tab, at: index) }
         guard let split = tab.remove(id) else { return }
         window.insert(Tab(split, from: tab), at: index)
     }
 
     /// Moves a split out of its tab into a window of its own that fills `frame` on the screen, as dropping it off
-    /// every window does.
+    /// every window does. A float goes as the tab it floats in.
     func moveToNewWindow(_ id: UUID, from tab: Tab, frame: CGRect) {
+        if unfloat(tab) { return newWindow(with: tab, frame: frame) }
         guard let split = tab.remove(id) else { return }
         newWindow(with: Tab(split, from: tab), frame: frame)
+    }
+
+    /// Takes a float's tab out of its window, as a drag from its grip carries it somewhere else, and says whether `tab`
+    /// was one.
+    private func unfloat(_ tab: Tab) -> Bool {
+        guard let window = windows.first(where: { $0.float?.tab === tab }) else { return false }
+        window.float = nil
+        return true
     }
 
     // MARK: Floating

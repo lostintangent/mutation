@@ -416,7 +416,7 @@ package struct SplitsView: View {
     }
 
     /// Whether a press on a handle has traveled far enough to pick its split up.
-    private static func travels(_ drag: DragGesture.Value) -> Bool {
+    static func travels(_ drag: DragGesture.Value) -> Bool {
         hypot(drag.translation.width, drag.translation.height) >= 4
     }
 

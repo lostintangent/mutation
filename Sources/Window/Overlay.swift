@@ -179,9 +179,7 @@ import Thrush
         guard let window = controller.window?.frame, let panel = panel?.frame else { return nil }
         let frame: CGRect
         if let sheet = controller.floatMotion.current, sheet.id == id, !sheet.isTucked {
-            let float = sheet.frame.value
-            frame = CGRect(x: float.minX, y: float.minY + FloatMotion.row, width: float.width,
-                           height: float.height - FloatMotion.row)
+            frame = FloatMotion.grid(of: sheet.frame.value)
         } else {
             let motion = controller.motion(of: controller.model.selectedTab)
             guard let canvas = motion.canvases.first(where: { $0.id == id && !$0.isClosing }) else { return nil }

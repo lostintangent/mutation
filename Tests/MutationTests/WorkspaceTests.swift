@@ -252,6 +252,25 @@ import Testing
         #expect(window.float == nil && tab.tree == row && tab.focus == Self.ids.b && window.selection == other.id)
     }
 
+    /// A float carried from its grip lands where any split does, beside a split or as a tab in the strip, and its
+    /// window floats nothing after.
+    @Test func aFloatCarriedFromItsGripLandsAsASplitDoes() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        let (tab, other) = (window.tabs[0], window.tabs[1])
+
+        workspace.float(try #require(tab.splits[Self.ids.a]))
+        window.selection = other.id
+        workspace.move(Self.ids.a, from: try #require(window.float).tab, beside: [Self.ids.c], at: .left, in: other)
+        #expect(window.float == nil && other.tree.splits == [Self.ids.a, Self.ids.c] && tab.tree.splits == [Self.ids.b])
+
+        workspace.float(try #require(other.splits[Self.ids.a]))
+        let floated = try #require(window.float).tab
+        workspace.moveToNewTab(Self.ids.a, from: floated, in: window, at: 0)
+        #expect(window.float == nil && window.tabs.count == 3 && window.tabs[0] === floated)
+        #expect(window.selection == floated.id && floated.tree.splits == [Self.ids.a])
+    }
+
     /// A tab's only split takes its tab along, and Put Back opens the tab again where it was. Floating another split
     /// puts the first back.
     @Test func aLoneSplitTakesItsTabAndAnotherFloatSendsItBack() throws {

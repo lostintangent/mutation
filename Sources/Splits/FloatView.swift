@@ -12,6 +12,7 @@ struct FloatView: View {
         GeometryReader { proxy in
             let window = controller.model
             let _ = motion.follow(window.float, corner: window.floatCorner, size: window.floatSize, in: proxy.size)
+            let isChipInHand = ChipPanel.shared.isShown
             ZStack(alignment: .topLeading) {
                 ForEach(motion.sheets) { sheet in
                     FloatSheet(sheet: sheet, controller: controller)
@@ -24,6 +25,8 @@ struct FloatView: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            // While any chip is in hand, the float fades so the slabs under it show, and a drop there passes it by.
+            .animation(.easeInOut(duration: 0.15)) { $0.opacity(isChipInHand ? 0.25 : 1) }
         }
         .onAppear { motion.attach(to: controller.window?.contentView) }
         .onDisappear { motion.attach(to: nil) }
@@ -46,7 +49,7 @@ struct FloatView: View {
             .onEnded { drag in
                 guard let rest = motion.release(velocity: drag.velocity, projected: drag.predictedEndTranslation)
                 else { return }
-                if hypot(drag.translation.width, drag.translation.height) < 4 { return click() }
+                if !SplitsView.travels(drag) { return click() }
                 if controller.model.floatCorner != rest.corner { controller.model.floatCorner = rest.corner }
                 if float.isTucked != rest.isTucked { float.isTucked = rest.isTucked }
             }
@@ -153,6 +156,7 @@ private struct FloatSheet: View {
     let sheet: FloatMotion.Sheet
     let controller: WindowController
     @Environment(\.colorScheme) private var scheme
+    @GestureState private var isMoving = false
 
     private var float: Window.Float { sheet.float }
     private var split: Split { sheet.float.split }
@@ -166,8 +170,7 @@ private struct FloatSheet: View {
         let lift = sheet.lift.value
         let frame = sheet.frame.value.insetBy(dx: -0.01 * lift * sheet.frame.value.width,
                                               dy: -0.01 * lift * sheet.frame.value.height)
-        let grid = CGRect(x: 0, y: Self.row, width: sheet.frame.target.width,
-                          height: sheet.frame.target.height - Self.row)
+        let grid = FloatMotion.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
         // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty.
         let showsSplit = !sheet.isLeaving || split.isClosed
@@ -188,7 +191,7 @@ private struct FloatSheet: View {
             row(width: frame.width, hasKeyboard: hasKeyboard)
             if !sheet.isLeaving, [handles.hovered, handles.flashed, handles.held].contains(split.id) {
                 let isGrip = handles.opened != split.id
-                let handle = Self.handle(in: frame.width, isGrip: isGrip)
+                let handle = FloatMotion.handle(in: frame.width, isGrip: isGrip)
                 SplitHandle(tab: float.tab, split: split, controller: controller, actions: Split.Action.floated,
                             handles: handles, isGrip: isGrip)
                     .gesture(handling)
@@ -206,7 +209,7 @@ private struct FloatSheet: View {
             guard case .active(let point) = phase, controller.move == nil, !sheet.isLeaving else {
                 return handles.pointer(reaching: nil, onHandle: false)
             }
-            let handle = Self.handle(in: frame.width, isGrip: handles.opened != split.id)
+            let handle = FloatMotion.handle(in: frame.width, isGrip: handles.opened != split.id)
             handles.pointer(reaching: split.id, onHandle: handle.contains(point), isFocused: float.hasKeyboard)
         }
         .compositingGroup()
@@ -214,6 +217,10 @@ private struct FloatSheet: View {
         .padding(.leading, frame.minX)
         .padding(.top, frame.minY)
         .allowsHitTesting(!sheet.isLeaving && !sheet.isTucked)
+        .onChange(of: isMoving) { _, isMoving in
+            // A drag that ends without a drop, as when the float goes, puts the split back.
+            if !isMoving { letGo() }
+        }
     }
 
     /// The row across the top: the float's tab as the strip draws it, 12 pt in so its icon lines up with the text, its
@@ -228,17 +235,25 @@ private struct FloatSheet: View {
             .opacity(sheet.chrome.value)
     }
 
-    /// Where the float's grip or handle is: at the row's center, 5 pt from its top.
-    private static func handle(in width: CGFloat, isGrip: Bool) -> CGRect {
-        let size = isGrip ? SplitHandle.grip
-            : CGSize(width: SplitHandle.width(of: Split.Action.floated.count), height: SplitHandle.height)
-        return CGRect(x: width / 2 - size.width / 2, y: 5, width: size.width, height: size.height)
-    }
-
-    /// A press on the grip grows it into the handle, whose buttons wait for a fresh click, as a split's do.
+    /// A press on the grip or the handle that travels 4 pt takes the split in hand as the chip, as a split's handle
+    /// does, and lands it where the pointer lets it go. One that doesn't is a click: on the grip it grows the handle,
+    /// whose buttons wait for a fresh click, as a split's do.
     private var handling: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($isMoving) { drag, isMoving, _ in
+                if SplitsView.travels(drag) { isMoving = true }
+            }
+            .onChanged { drag in
+                guard SplitsView.travels(drag) else { return }
+                if controller.move == nil { controller.move = Move(split, of: float.tab, from: controller) }
+                controller.move?.drag(to: NSEvent.mouseLocation)
+            }
             .onEnded { drag in
+                if SplitsView.travels(drag) {
+                    guard let move = controller.move, move.tab === float.tab, move.split != nil else { return }
+                    controller.move = nil
+                    return move.end()
+                }
                 guard handles.opened == split.id else { return handles.open(split.id) }
                 guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
                 let actions = Split.Action.floated
@@ -246,6 +261,13 @@ private struct FloatSheet: View {
                       SplitHandle.button(at: drag.location, in: actions) == index else { return }
                 actions[index].perform(on: split, in: float.tab, controller: controller)
             }
+    }
+
+    /// Puts back a split the float's handle still holds once its drag has gone.
+    private func letGo() {
+        guard let move = controller.move, move.tab === float.tab, move.split != nil else { return }
+        controller.move = nil
+        move.cancel()
     }
 
     private func takeKeyboard() {

@@ -93,6 +93,24 @@ import SwiftUI
         return current.frame.value.contains(point)
     }
 
+    /// Where the float's grown handle is in the window.
+    var handle: CGRect? {
+        current.map { Self.handle(in: $0.frame.target.width, isGrip: false).offsetBy(dx: $0.frame.target.minX,
+                                                                                   dy: $0.frame.target.minY) }
+    }
+
+    /// Where a float's grip, or its grown handle, is on a sheet `width` wide: at its row's center, 5 pt from its top.
+    static func handle(in width: CGFloat, isGrip: Bool) -> CGRect {
+        let size = isGrip ? SplitHandle.grip
+            : CGSize(width: SplitHandle.width(of: Split.Action.floated.count), height: SplitHandle.height)
+        return CGRect(x: width / 2 - size.width / 2, y: 5, width: size.width, height: size.height)
+    }
+
+    /// Where a float's split is on a sheet at `frame`: under its row.
+    static func grid(of frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX, y: frame.minY + row, width: frame.width, height: frame.height - row)
+    }
+
     /// The float's size in a window of `size`: the one the window keeps from the last resize, or 400 × 260 pt or half
     /// the window below the strip where that's less, from 20 columns by 4 rows under its row up to the window less its
     /// margins.
@@ -197,6 +215,12 @@ import SwiftUI
     }
 
     // MARK: In hand
+
+    /// Lets the sheet go at once as the chip lands its split somewhere else, since the chip carried the split there.
+    func carryAway() {
+        sheets.removeAll { !$0.isLeaving }
+        frames &+= 1
+    }
 
     /// Takes hold of the sheet as a press lands on its row or its sliver, lifting it to 102% on Lift, or without the
     /// lift with Reduce Motion. A float pulled out of its sliver shows as it comes.
