@@ -52,6 +52,8 @@ import SwiftUI
 
     /// Whether something is in hand.
     var isShown: Bool { state.tab != nil }
+    /// Whether the chip is in a person's hand, from its pick up until it's let go to land.
+    var isInHand: Bool { state.isInHand }
 
     /// The chip's frame on screen, at the size a tab takes in a strip, before its scale.
     var chipFrame: CGRect { screen(state.chip) }
@@ -72,6 +74,7 @@ import SwiftUI
             state.scale = grows ? 0.25 : scale
             state.opacity = frame == nil ? 0 : 1
             state.showsWindow = false
+            state.isInHand = true
         }
         place(chip)
         panel.orderFrontRegardless()
@@ -99,6 +102,7 @@ import SwiftUI
     /// split's handle and shrinks away into it, as a cancel does. With Reduce Motion it fades out where it is.
     func settle(into frame: CGRect, sliding: Bool, then: @escaping @MainActor () -> Void) {
         guard isShown else { return then() }
+        state.isInHand = false
         let current = pickUps
         self.then = then
         let reduces = Motion.reducesMotion
@@ -139,6 +143,7 @@ import SwiftUI
     /// Fades the chip out, in 0.1 s as a drop on an edge does.
     func fade(over seconds: Double = 0.1) {
         guard isShown else { return }
+        state.isInHand = false
         let current = pickUps
         withAnimation(.easeOut(duration: seconds)) {
             state.opacity = 0
@@ -155,6 +160,7 @@ import SwiftUI
     func open(_ size: CGSize, then: @escaping @MainActor (CGRect) -> Void) {
         let frame = windowFrame(size)
         guard isShown else { return then(frame) }
+        state.isInHand = false
         let current = pickUps
         guard !Motion.reducesMotion else {
             finish()
@@ -185,6 +191,7 @@ import SwiftUI
         panel.orderOut(nil)
         state.tab = nil
         state.split = nil
+        state.isInHand = false
         state.corner = Self.windowCorner
         finish()
     }
@@ -265,6 +272,7 @@ import SwiftUI
         var scale = 1.0
         var opacity = 1.0
         var showsWindow = false
+        var isInHand = false
         var corner = ChipPanel.windowCorner
     }
 

@@ -299,7 +299,7 @@ import SwiftUI
     }
 
     /// A frame in a window's strip, which runs down from the top of its content, on the screen.
-    private static func screen(_ rect: CGRect, in window: NSWindow) -> CGRect {
+    static func screen(_ rect: CGRect, in window: NSWindow) -> CGRect {
         let height = window.contentView?.bounds.height ?? window.frame.height
         return window.convertToScreen(CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width,
                                              height: rect.height))

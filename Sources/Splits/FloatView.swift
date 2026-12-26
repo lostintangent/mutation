@@ -12,7 +12,7 @@ struct FloatView: View {
         GeometryReader { proxy in
             let window = controller.model
             let _ = motion.follow(window.float, corner: window.floatCorner, size: window.floatSize, in: proxy.size)
-            let isChipInHand = ChipPanel.shared.isShown
+            let isChipInHand = ChipPanel.shared.isInHand
             ZStack(alignment: .topLeading) {
                 ForEach(motion.sheets) { sheet in
                     FloatSheet(sheet: sheet, controller: controller)

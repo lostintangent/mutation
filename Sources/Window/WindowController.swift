@@ -107,14 +107,22 @@ import Thrush
     }
 
     /// Sends a float's sheet after its split as the split goes back: on Settle from its corner into its place in the tab
-    /// that shows, or fading out as it goes into another tab or with Reduce Motion.
+    /// that shows, or as the chip out of its handle that settles into another tab in the strip on Slide, as a dropped
+    /// chip does. With Reduce Motion, or with a chip already in hand, it fades out.
     private func sendBack(_ float: Window.Float) {
         guard floatMotion.current?.float === float else { return }
-        let tab = model.selectedTab, splits = motion(of: tab)
+        let tab = model.selectedTab, splits = motion(of: tab), chip = ChipPanel.shared
+        let home = model.tabs.first { $0.splits[float.split.id] != nil }
         if tab.splits[float.split.id] != nil, splits.size != nil, !Motion.reducesMotion,
            let sheet = floatMotion.current {
             splits.arrive(float.split.id, from: sheet.frame.value)
             floatMotion.handOff()
+        } else if !Motion.reducesMotion, !chip.isShown, let window, let handle = floatMotion.handle,
+                  let home, let slot = strip.slot(home.id) {
+            let start = Move.screen(handle, in: window)
+            chip.pickUp(home, split: float.split, at: CGPoint(x: start.midX, y: start.midY))
+            floatMotion.handOff()
+            chip.settle(into: Move.screen(strip.frame(of: slot), in: window), sliding: true) {}
         } else {
             floatMotion.fadeOut()
         }
