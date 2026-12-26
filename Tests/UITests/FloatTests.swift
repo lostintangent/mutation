@@ -2,7 +2,7 @@ import XCTest
 
 /// Floats a split with ⌥⌘F into the window's bottom trailing corner, where it stays over another tab, takes the
 /// keyboard with ⌥⌘ and an arrow and gives it back the same way, tucks away past the window's edge and shows again,
-/// and goes back beside the split it left from Put Back in its handle.
+/// and goes back beside the split it left from Put Back in its handle. Then a page floats.
 final class FloatTests: AppTestCase {
 
     func testFloatingASplitAndPuttingItBack() throws {
@@ -82,5 +82,27 @@ final class FloatTests: AppTestCase {
         XCTAssertEqual(back.minX, beside.minX, accuracy: 2, "Put Back should return the split where it was.")
         XCTAssertEqual(back.width, beside.width, accuracy: 2, "Put Back should return the split at its share.")
         save("put-back")
+
+        // A page floats as a terminal does, its row in the page's color, and with the keyboard it brings its own
+        // controls to the strip.
+        let page = "<!doctype html><title>Floated</title><style>html { background: #1F4D3A; color: #fff }</style>"
+            + "<h1>Floated page</h1>"
+        let port = try makeSite(["float.html": Data(page.utf8)])
+        serveSite()
+        Thread.sleep(forTimeInterval: 1)
+        app.typeKey("l", modifierFlags: .command)
+        XCTAssertTrue(window.textFields.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("http://127.0.0.1:\(port)/float.html")
+        app.typeKey(.return, modifierFlags: .option)
+        XCTAssertTrue(app.webViews.staticTexts["Floated page"].waitForExistence(timeout: 20), app.debugDescription)
+        app.typeKey("f", modifierFlags: [.command, .option])
+        let address = window.buttons["Address"]
+        XCTAssertTrue(wait { !address.exists && abs(self.app.webViews.firstMatch.frame.maxX - corner.maxX) <= 2 },
+                      "The page should float into the corner. \(app.debugDescription)")
+        app.typeKey(.rightArrow, modifierFlags: [.command, .option])
+        XCTAssertTrue(wait { (address.value as? String ?? "").hasSuffix("float.html") },
+                      "The strip should show the floated page's address. \(app.debugDescription)")
+        save("float-page")
     }
 }
