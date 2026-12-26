@@ -231,14 +231,18 @@ private struct FloatSheet: View {
     }
 
     /// The row across the top: the float's tab as the strip draws it, 12 pt in so its icon lines up with the text, its
-    /// title fading out before the grip.
+    /// title fading out before the grip. A page's row is the page's own color, and its title takes the appearance that
+    /// color asks for, as the strip's capsules do over a page.
     private func row(width: CGFloat, hasKeyboard: Bool) -> some View {
-        TabLabel(tab: float.tab, isPinned: false, isSelected: hasKeyboard, showsClose: false)
+        let page = split.page.flatMap { $0.isEmpty ? nil : $0 }
+        return TabLabel(tab: float.tab, isPinned: false, isSelected: hasKeyboard, showsClose: false)
+            .environment(\.colorScheme, page.flatMap(Strip.scheme(of:)) ?? scheme)
             // VoiceOver reads the title with the float's name.
             .accessibilityHidden(true)
             .frame(maxWidth: max(0, width / 2 - SplitHandle.grip.width / 2 - 3 - 4), alignment: .leading)
             .padding(.leading, 3)
             .frame(width: width, height: Self.row, alignment: .leading)
+            .background { if let page { Color(nsColor: page.background) } }
             .contentShape(Rectangle())
             .gesture(Hand(controller: controller, float: float).gesture { takeKeyboard() })
             .opacity(sheet.chrome.value)

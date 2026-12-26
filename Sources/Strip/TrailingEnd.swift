@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// What the selected tab offers at the strip's trailing end, beside the corner's capsule: the location field while
-/// it's open, a page's controls, or a local address a terminal in the tab printed.
+/// it's open, the controls of the page that takes keys, the float's included, or a local address a terminal in the
+/// tab printed.
 struct TrailingEnd: View {
     let controller: WindowController
     /// The local address the strip offers, the first of the tab's that's up and isn't open in the window.
@@ -12,7 +13,7 @@ struct TrailingEnd: View {
     private var motion: StripMotion { controller.strip }
 
     var body: some View {
-        let split = window.selectedTab.focused
+        let split = window.focused
         let room = motion.width - StripMotion.offeredInset - (motion.newTabFrame.maxX + StripMotion.spacing)
         let showsAddress = !window.isLocating && split.page == nil
         let check = Check(window: window, isKey: windowState == .key, showsAddress: showsAddress)
@@ -377,7 +378,7 @@ private struct LocationField: View {
 
     /// What the field starts with, the address it edits or nothing.
     private var address: String {
-        guard window.isEditingAddress, let page = window.selectedTab.focused.page,
+        guard window.isEditingAddress, let page = window.focused.page,
               page.address != Page.blank else { return "" }
         return page.address.absoluteString
     }

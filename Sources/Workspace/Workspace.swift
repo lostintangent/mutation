@@ -573,7 +573,7 @@ import Thrush
     func open(_ location: Location, in window: Window?, inSplit: Bool = false, inPlace: Bool = false) {
         recents = Location.remembering(location, in: recents)
         guard let window else { return newWindow(with: Tab(makeSplit(at: location))) }
-        if !inSplit, inPlace, !location.isFolder, let page = window.selectedTab.focused.page {
+        if !inSplit, inPlace, !location.isFolder, let page = window.focused.page {
             page.load(location.url)
         } else {
             open(makeSplit(at: location), in: window, inSplit: inSplit)
