@@ -261,14 +261,15 @@ struct WorkspaceCommands: Commands {
     }
 
     /// Focuses the split beside the focused one in a direction, as ⌥⌘ and an arrow do. The float lies past the
-    /// layout's edges on its corner's two sides, and any arrow from it goes back to the split that had the keyboard.
+    /// layout's edges on its corner's two sides, unless it's tucked, and any arrow from it goes back to the split that
+    /// had the keyboard.
     private func focus(_ direction: SplitTree.Direction) {
         guard let window else { return }
         let tab = window.selectedTab
         if let float = window.float, float.hasKeyboard { return float.hasKeyboard = false }
         if let next = tab.tree.neighbor(of: tab.focus, toward: direction) {
             tab.focus = next
-        } else if let float = window.float, window.floatCorner.lies(toward: direction) {
+        } else if let float = window.float, !float.isTucked, window.floatCorner.lies(toward: direction) {
             float.hasKeyboard = true
         }
     }
@@ -427,7 +428,7 @@ struct MenuState: Equatable {
         let directions = SplitTree.Direction.allCases
         neighbors = Set(directions.filter {
             floatHasKeyboard || tab.tree.neighbor(of: tab.focus, toward: $0) != nil
-                || hasFloat && window.floatCorner.lies(toward: $0)
+                || window.float?.isTucked == false && window.floatCorner.lies(toward: $0)
         })
         if !tab.isMaximized, !floatHasKeyboard {
             dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil })

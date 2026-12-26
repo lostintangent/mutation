@@ -295,12 +295,46 @@ import Testing
         let row = saving.windows[0].tabs[0].tree
         saving.float(try #require(saving.windows[0].tabs[0].splits[Self.ids.a]))
         saving.windows[0].floatCorner = .topLeading
+        saving.windows[0].floatSize = CGSize(width: 520, height: 300)
+        saving.windows[0].float?.isTucked = true
         await saving.saved()
 
         let workspace = Workspace(file: file)
         let window = try #require(workspace.windows.first)
         #expect(window.float?.split.id == Self.ids.a && window.floatCorner == .topLeading)
+        #expect(window.floatSize == CGSize(width: 520, height: 300) && window.float?.isTucked == true)
         workspace.putBack(in: window)
         #expect(window.tabs[0].tree == row)
+    }
+
+    /// A float let go rests in the corner its speed carries it nearest, or tucks away past the side that has more than
+    /// half of it, whether it was let go there or thrown there.
+    @Test func aThrowRestsInACornerOrTucksAway() {
+        let window = CGSize(width: 1200, height: 800)
+        let resting = FloatMotion.frame(at: .bottomTrailing, in: window)
+        let toward = { (dx: CGFloat, dy: CGFloat) in resting.offsetBy(dx: dx, dy: dy) }
+        #expect(FloatMotion.rest(released: toward(-200, -100), projected: toward(-900, -500), in: window)
+            == (.topLeading, false))
+        #expect(FloatMotion.rest(released: toward(-200, -100), projected: toward(-100, -50), in: window)
+            == (.bottomTrailing, false))
+        #expect(FloatMotion.rest(released: toward(-300, -500), projected: toward(400, -500), in: window)
+            == (.topTrailing, true))
+        #expect(FloatMotion.rest(released: toward(-1000, 0), projected: toward(-700, 0), in: window)
+            == (.bottomLeading, true))
+    }
+
+    /// A float is 400 × 260 pt, or half the window below the strip where that's less, and a resized one keeps its size
+    /// between 20 columns by 4 rows under its row and the window less its margins.
+    @Test func aFloatsSizeStaysWithinItsLimits() {
+        let window = CGSize(width: 1200, height: 800), small = CGSize(width: 600, height: 400)
+        let least = CGSize(width: SplitsView.minimum(on: .horizontal),
+                           height: SplitsView.minimum(on: .vertical) + FloatMotion.row)
+        #expect(FloatMotion.size(nil, in: window) == CGSize(width: 400, height: 260))
+        #expect(FloatMotion.size(nil, in: small) == CGSize(width: 300, height: (400 - StripMotion.height) / 2))
+        #expect(FloatMotion.size(CGSize(width: 10, height: 10), in: window) == least)
+        #expect(FloatMotion.size(CGSize(width: 5000, height: 5000), in: window)
+            == CGSize(width: 1200 - 16, height: 800 - StripMotion.height - 8))
+        let tucked = FloatMotion.frame(at: .bottomLeading, isTucked: true, in: window)
+        #expect(tucked.maxX == FloatMotion.sliver)
     }
 }

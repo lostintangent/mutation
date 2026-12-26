@@ -101,12 +101,13 @@ import Thrush
     }
 
     /// Brings a split in front of a person, as a click on its notification does: its window comes forward with Mutation
-    /// active, its tab is selected, a maximized split over it is restored and it takes the keyboard. A float takes the
-    /// keyboard over whichever tab shows. The quick terminal's sheet comes down instead.
+    /// active, its tab is selected, a maximized split over it is restored and it takes the keyboard. A float comes out
+    /// of hiding and takes the keyboard over whichever tab shows. The quick terminal's sheet comes down instead.
     func show(_ split: Split) {
         if split === quick { return QuickTerminal.shared.summon() }
         guard let (window, tab, _) = find({ $0 === split }) else { return }
         if let float = window.float, float.split === split {
+            float.isTucked = false
             float.hasKeyboard = true
         } else {
             window.selection = tab.id
@@ -630,6 +631,7 @@ import Thrush
             var selection: UUID
             var float: Float?
             var floatCorner: Mutation.Window.Float.Corner?
+            var floatSize: CGSize?
         }
         /// A window's float in its tab of one split, with where it came from: the tab it left and that tab's tree
         /// then, or the place in the strip of the tab it took along.
@@ -638,6 +640,7 @@ import Thrush
             var origin: UUID?
             var tree: SplitTree?
             var index: Int?
+            var tucked: Bool?
         }
         struct Tab: Codable, Equatable {
             var id: UUID
@@ -688,15 +691,18 @@ import Thrush
                       focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
         }
         func saved(_ float: Window.Float) -> Saved.Float {
+            var saved = Saved.Float(tab: saved(float.tab), tucked: float.isTucked ? true : nil)
             switch float.origin {
-            case .split(let tab, let tree): Saved.Float(tab: saved(float.tab), origin: tab, tree: tree)
-            case .tab(let index): Saved.Float(tab: saved(float.tab), index: index)
+            case .split(let tab, let tree): (saved.origin, saved.tree) = (tab, tree)
+            case .tab(let index): saved.index = index
             }
+            return saved
         }
         return Saved(windows: windows.map { window in
             Saved.Window(id: window.id, tabs: window.tabs.map(saved), selection: window.selection,
                          float: window.float.map(saved),
-                         floatCorner: window.floatCorner == .bottomTrailing ? nil : window.floatCorner)
+                         floatCorner: window.floatCorner == .bottomTrailing ? nil : window.floatCorner,
+                         floatSize: window.floatSize)
         }, front: front?.id, favorites: favorites, recents: recents, quick: quick.map(saved))
     }
 
@@ -743,7 +749,9 @@ import Thrush
             var tabs = saved.tabs.map(restored)
             var float = saved.float.map { saved in
                 let origin = saved.origin.flatMap { tab in saved.tree.map { Window.Float.Origin.split(tab: tab, tree: $0) } }
-                return Window.Float(tab: restored(saved.tab), origin: origin ?? .tab(index: saved.index ?? 0))
+                let float = Window.Float(tab: restored(saved.tab), origin: origin ?? .tab(index: saved.index ?? 0))
+                float.isTucked = saved.tucked ?? false
+                return float
             }
             // A window always has a tab, so a float alone is one.
             if tabs.isEmpty, let alone = float {
@@ -754,6 +762,7 @@ import Thrush
             let window = Window(id: saved.id, tabs: tabs, selection: saved.selection)
             window.float = float
             window.floatCorner = saved.floatCorner ?? .bottomTrailing
+            window.floatSize = saved.floatSize
             return window
         }
         front = windows.first { $0.id == saved.front }

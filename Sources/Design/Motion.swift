@@ -102,6 +102,14 @@ struct SpringRect {
         maxY.move(to: rect.maxY, on: spring)
     }
 
+    /// Sets the rect moving at `velocity` in points a second, as a throw lets it go, without leaving where it's going.
+    mutating func fling(_ velocity: CGSize) {
+        minX.start(at: minX.value, velocity: velocity.width)
+        maxX.start(at: maxX.value, velocity: velocity.width)
+        minY.start(at: minY.value, velocity: velocity.height)
+        maxY.start(at: maxY.value, velocity: velocity.height)
+    }
+
     mutating func step(_ seconds: Double) {
         minX.step(seconds)
         minY.step(seconds)

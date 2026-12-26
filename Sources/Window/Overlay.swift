@@ -107,7 +107,8 @@ import Thrush
     /// Listens for the next change of a terminal's size, which its badge shows while a divider or the window's edge
     /// drags.
     func watchSize(of id: UUID) {
-        guard !watched.contains(id), let split = controller.model.tabs.lazy.compactMap({ $0.splits[id] }).first,
+        let window = controller.model, tabs = window.tabs + (window.float.map { [$0.tab] } ?? [])
+        guard !watched.contains(id), let split = tabs.lazy.compactMap({ $0.splits[id] }).first,
               let client = split.client else { return }
         watched.insert(id)
         withObservationTracking { _ = client.size } onChange: { [weak self] in
@@ -125,14 +126,15 @@ import Thrush
         watchSize(of: id)
         let now = ProcessInfo.processInfo.systemUptime
         let shown = badges.first { $0.split == id && !$0.isHidden }
-        if controller.model.selectedTab.isResizing || controller.window?.inLiveResize == true {
+        let window = controller.model, float = window.float.map { [$0.tab] } ?? []
+        if (float + [window.selectedTab]).contains(where: \.isResizing) || controller.window?.inLiveResize == true {
             dragged = now
         } else if shown == nil || now - dragged > 0.4 {
             shown?.hide()
             return
         }
-        guard let size, controller.model.selectedTab.splits[id] != nil, TerminalSettings().showsSizeWhileResizing
-        else { return }
+        guard let size, (float + [window.selectedTab]).contains(where: { $0.splits[id] != nil }),
+              TerminalSettings().showsSizeWhileResizing else { return }
         if let shown {
             followWindow(exactly: false)
             if let center = center(of: id) { shown.show(size, at: center) }
@@ -170,13 +172,21 @@ import Thrush
         }
     }
 
-    /// The middle of the part of a split's canvas below the strip, in the overlay's points, which run down from its top
-    /// leading corner. It's nil for a split the selected tab doesn't have, or one with no canvas there.
+    /// The middle of the part of a split's canvas below the strip, or of the float's below its row, in the overlay's
+    /// points, which run down from its top leading corner. It's nil for a split the selected tab doesn't have and
+    /// doesn't float, or one with no canvas there.
     private func center(of id: UUID) -> CGPoint? {
-        let motion = controller.motion(of: controller.model.selectedTab)
-        guard let window = controller.window?.frame, let panel = panel?.frame,
-              let canvas = motion.canvases.first(where: { $0.id == id && !$0.isClosing }) else { return nil }
-        let frame = SplitsView.belowStrip(canvas.grid ?? canvas.frame.value)
+        guard let window = controller.window?.frame, let panel = panel?.frame else { return nil }
+        let frame: CGRect
+        if let sheet = controller.floatMotion.current, sheet.id == id, !sheet.isTucked {
+            let float = sheet.frame.value
+            frame = CGRect(x: float.minX, y: float.minY + FloatMotion.row, width: float.width,
+                           height: float.height - FloatMotion.row)
+        } else {
+            let motion = controller.motion(of: controller.model.selectedTab)
+            guard let canvas = motion.canvases.first(where: { $0.id == id && !$0.isClosing }) else { return nil }
+            frame = SplitsView.belowStrip(canvas.grid ?? canvas.frame.value)
+        }
         guard frame.height > 0 else { return nil }
         return CGPoint(x: window.minX - panel.minX + frame.midX, y: panel.maxY - window.maxY + frame.midY)
     }

@@ -2,8 +2,8 @@ import SwiftUI
 import Thrush
 
 /// The window's float over its tabs: a small sheet of the window's canvas in one of its corners, with a row across its
-/// top that shows its tab, and its split under the row as a tab's splits are under the strip. It draws each sheet where
-/// ``FloatMotion`` has it.
+/// top that shows its tab, and its split under the row as a tab's splits are under the strip, or the sliver of it that
+/// stays at the window's edge while it's tucked away. It draws each sheet where ``FloatMotion`` has it.
 struct FloatView: View {
     let controller: WindowController
     private var motion: FloatMotion { controller.floatMotion }
@@ -11,16 +11,133 @@ struct FloatView: View {
     var body: some View {
         GeometryReader { proxy in
             let window = controller.model
-            let _ = motion.follow(window.float, corner: window.floatCorner, in: proxy.size)
+            let _ = motion.follow(window.float, corner: window.floatCorner, size: window.floatSize, in: proxy.size)
             ZStack(alignment: .topLeading) {
                 ForEach(motion.sheets) { sheet in
                     FloatSheet(sheet: sheet, controller: controller)
+                }
+                if let sheet = motion.current, sheet.sliver.value > 0 || sheet.isTucked {
+                    Sliver(sheet: sheet, frame: sheet.sliverFrame(in: proxy.size.width), controller: controller)
+                }
+                if let sheet = motion.current, !sheet.isTucked, sheet.lift.value == 0 {
+                    InnerEdges(float: sheet.float, frame: sheet.frame.value, controller: controller)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         .onAppear { motion.attach(to: controller.window?.contentView) }
         .onDisappear { motion.attach(to: nil) }
+    }
+}
+
+/// What a person's hand does with the float: a press lifts it, a drag carries it, and letting go throws it to the
+/// corner its speed would carry it to, or tucks it away past the window's side. A press that hardly moves is a click.
+@MainActor private struct Hand {
+    let controller: WindowController
+    let float: Window.Float
+    private var motion: FloatMotion { controller.floatMotion }
+
+    func gesture(onClick click: @escaping () -> Void) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { drag in
+                if motion.grabbed == nil { motion.hold() }
+                motion.drag(by: drag.translation)
+            }
+            .onEnded { drag in
+                guard let rest = motion.release(velocity: drag.velocity, projected: drag.predictedEndTranslation)
+                else { return }
+                if hypot(drag.translation.width, drag.translation.height) < 4 { return click() }
+                if controller.model.floatCorner != rest.corner { controller.model.floatCorner = rest.corner }
+                if float.isTucked != rest.isTucked { float.isTucked = rest.isTucked }
+            }
+    }
+}
+
+/// The float's two edges that face into the window, and the corner between them, which resize it from its corner as a
+/// window's edges do, with its terminal's size on the badge. Each takes the pointer from 5 pt outside the sheet to 2 pt
+/// inside it, and the corner 7 pt inside.
+private struct InnerEdges: View {
+    let float: Window.Float
+    let frame: CGRect
+    let controller: WindowController
+
+    var body: some View {
+        let corner = controller.model.floatCorner
+        // Where the inner edges are: the leading one from a trailing corner, and the top one from a bottom corner.
+        let x = corner.isLeading ? frame.maxX : frame.minX, y = corner.isTop ? frame.maxY : frame.minY
+        let outX: CGFloat = corner.isLeading ? 1 : -1, outY: CGFloat = corner.isTop ? 1 : -1
+        let across = CGRect(x: min(x + 5 * outX, x - 2 * outX), y: frame.minY, width: 7, height: frame.height)
+        let along = CGRect(x: frame.minX, y: min(y + 5 * outY, y - 2 * outY), width: frame.width, height: 7)
+        let both = CGRect(x: min(x + 5 * outX, x - 7 * outX), y: min(y + 5 * outY, y - 7 * outY), width: 12, height: 12)
+        let position: FrameResizePosition = switch (corner.isTop, corner.isLeading) {
+        case (true, true): .bottomTrailing
+        case (true, false): .bottomLeading
+        case (false, true): .topTrailing
+        case (false, false): .topLeading
+        }
+        ZStack(alignment: .topLeading) {
+            zone(across, edges: .across, pointer: .frameResize(position: corner.isLeading ? .trailing : .leading))
+            zone(along, edges: .along, pointer: .frameResize(position: corner.isTop ? .bottom : .top))
+            zone(both, edges: [.across, .along], pointer: .frameResize(position: position))
+        }
+    }
+
+    private func zone(_ rect: CGRect, edges: FloatMotion.Edges, pointer: PointerStyle) -> some View {
+        Color.clear
+            .frame(width: rect.width, height: rect.height)
+            .contentShape(Rectangle())
+            .pointerStyle(pointer)
+            .gesture(resizing(edges))
+            .padding(.leading, rect.minX)
+            .padding(.top, rect.minY)
+    }
+
+    /// Drags the edges, with the float's tab resizing so its terminal's size shows on the badge, and keeps the size it
+    /// lets go at for the window's floats.
+    private func resizing(_ edges: FloatMotion.Edges) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { drag in
+                let motion = controller.floatMotion
+                if motion.grabbed == nil {
+                    motion.holdEdges()
+                    float.tab.isResizing = true
+                }
+                motion.resize(edges, by: drag.translation, at: controller.model.floatCorner)
+            }
+            .onEnded { _ in
+                let motion = controller.floatMotion
+                motion.releaseEdges()
+                float.tab.isResizing = false
+                if let size = motion.current?.frame.target.size, size != controller.model.floatSize {
+                    controller.model.floatSize = size
+                }
+            }
+    }
+}
+
+/// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with its tab's
+/// icon or mark at the middle. A click on it, or a drag out of it, brings the float back.
+private struct Sliver: View {
+    let sheet: FloatMotion.Sheet
+    let frame: CGRect
+    let controller: WindowController
+
+    var body: some View {
+        let isLeading = frame.minX == 0
+        let radius = FloatMotion.cornerRadius
+        let shape = UnevenRoundedRectangle(topLeadingRadius: isLeading ? 0 : radius,
+                                           bottomLeadingRadius: isLeading ? 0 : radius,
+                                           bottomTrailingRadius: isLeading ? radius : 0,
+                                           topTrailingRadius: isLeading ? radius : 0, style: .continuous)
+        TabIcon(tab: sheet.float.tab)
+            .frame(width: frame.width, height: frame.height)
+            .surface(shape)
+            .contentShape(shape)
+            .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
+            .opacity(sheet.sliver.value)
+            .padding(.leading, frame.minX)
+            .padding(.top, frame.minY)
+            .allowsHitTesting(sheet.isTucked)
     }
 }
 
@@ -39,7 +156,10 @@ private struct FloatSheet: View {
     private static let reach: CGFloat = 48
 
     var body: some View {
-        let frame = sheet.frame.value
+        // Lifted in a person's hand, the sheet grows to 102% around its middle, while its split keeps its size.
+        let lift = sheet.lift.value
+        let frame = sheet.frame.value.insetBy(dx: -0.01 * lift * sheet.frame.value.width,
+                                              dy: -0.01 * lift * sheet.frame.value.height)
         let grid = CGRect(x: 0, y: Self.row, width: sheet.frame.target.width,
                           height: sheet.frame.target.height - Self.row)
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
@@ -75,7 +195,7 @@ private struct FloatSheet: View {
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
         .clipShape(shape)
         .overlay { rim(shape).opacity(sheet.chrome.value) }
-        .background { shadow(shape, in: frame.size).opacity(sheet.chrome.value) }
+        .background { shadow(shape, in: frame.size, lift: lift).opacity(sheet.chrome.value) }
         .onContinuousHover(coordinateSpace: .local) { phase in
             guard case .active(let point) = phase, controller.move == nil, !sheet.isLeaving else {
                 return handles.pointer(reaching: nil, onHandle: false)
@@ -84,10 +204,10 @@ private struct FloatSheet: View {
             handles.pointer(reaching: split.id, onHandle: handle.contains(point), isFocused: float.hasKeyboard)
         }
         .compositingGroup()
-        .opacity(sheet.opacity.value)
+        .opacity(sheet.opacity.value * (1 - sheet.sliver.value))
         .padding(.leading, frame.minX)
         .padding(.top, frame.minY)
-        .allowsHitTesting(!sheet.isLeaving)
+        .allowsHitTesting(!sheet.isLeaving && !sheet.isTucked)
     }
 
     /// The row across the top: the float's tab as the strip draws it, 12 pt in so its icon lines up with the text, its
@@ -98,7 +218,7 @@ private struct FloatSheet: View {
             .padding(.leading, 3)
             .frame(width: width, height: Self.row, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { takeKeyboard() }
+            .gesture(Hand(controller: controller, float: float).gesture { takeKeyboard() })
             .opacity(sheet.chrome.value)
     }
 
@@ -139,10 +259,11 @@ private struct FloatSheet: View {
         }
     }
 
-    /// The small window's shadow, drawn only around the sheet, so nothing dark shows through the sheet as it fades.
-    private func shadow(_ shape: RoundedRectangle, in size: CGSize) -> some View {
+    /// The small window's shadow, drawn only around the sheet, so nothing dark shows through the sheet as it fades. A
+    /// lifted sheet's is deeper.
+    private func shadow(_ shape: RoundedRectangle, in size: CGSize, lift: Double) -> some View {
         shape.fill(.black)
-            .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
+            .shadow(color: .black.opacity(0.25 + 0.1 * lift), radius: 16 + 8 * lift, y: 8 + 6 * lift)
             .padding(Self.reach)
             .mask {
                 Hole(CGRect(origin: CGPoint(x: Self.reach, y: Self.reach), size: size),

@@ -167,6 +167,8 @@ import Observation
     package var float: Float?
     /// The corner the float rests in, which the next float takes too.
     package var floatCorner = Float.Corner.bottomTrailing
+    /// The float's size once it's been resized, which the next float takes too.
+    package var floatSize: CGSize?
     /// Whether the location field is open at the strip's trailing end. It belongs to the selected tab, so choosing
     /// another closes it.
     var isLocating = false {
@@ -279,6 +281,11 @@ extension Window {
         let origin: Origin
         /// Whether the float takes keys rather than the selected tab's focused split.
         var hasKeyboard = false
+        /// Whether it's tucked off its corner's side of the window, where a sliver of it stays. A tucked float can't
+        /// take the keyboard, so tucking one that has it gives the keyboard back to the layout.
+        var isTucked = false {
+            didSet { if isTucked, hasKeyboard { hasKeyboard = false } }
+        }
 
         init(tab: Tab, origin: Origin) {
             self.tab = tab
