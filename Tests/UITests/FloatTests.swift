@@ -1,8 +1,8 @@
 import XCTest
 
 /// Floats a split with ⌥⌘F into the window's bottom trailing corner, where it stays over another tab, takes the
-/// keyboard with ⌥⌘ and an arrow and gives it back the same way, and goes back beside the split it left from Put Back
-/// in its handle.
+/// keyboard with ⌥⌘ and an arrow and gives it back the same way, tucks away past the window's edge and shows again,
+/// and goes back beside the split it left from Put Back in its handle.
 final class FloatTests: AppTestCase {
 
     func testFloatingASplitAndPuttingItBack() throws {
@@ -43,6 +43,25 @@ final class FloatTests: AppTestCase {
         // Back in the first tab, Put Back in the float's handle returns it beside the split it left.
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertTrue(wait { self.terminal(first) != nil }, app.debugDescription)
+
+        // Dragged by its row past the window's trailing edge, the float tucks away until its 24 pt sliver shows there,
+        // and a click on the sliver shows it in its corner again.
+        let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
+        let row = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
+        let past = row.withOffset(CGVector(dx: window.frame.maxX + 40 - held.x, dy: 0))
+        row.click(forDuration: 0.2, thenDragTo: past, withVelocity: .default, thenHoldForDuration: 0.3)
+        let show = window.buttons["Show"]
+        XCTAssertTrue(wait { show.exists && abs(show.frame.maxX - window.frame.maxX) <= 1 },
+                      "A float dragged past the edge should tuck away. \(app.debugDescription)")
+        XCTAssertEqual(show.frame.width, 24, accuracy: 1, "The tucked float should leave a 24 pt sliver.")
+        save("float-tucked")
+        show.click()
+        XCTAssertTrue(wait { !show.exists }, "A click on the sliver should show the float. \(app.debugDescription)")
+        let shown = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        XCTAssertEqual(shown.maxX, corner.maxX, accuracy: 2, "The float should come back to its corner.")
+        XCTAssertEqual(shown.maxY, corner.maxY, accuracy: 2, "The float should come back to its corner.")
+
         let putBack = window.buttons["Put Back"]
         // The grip sits 5 pt into the float's 28 pt row, above its text.
         let floated = try XCTUnwrap(terminal(second), app.debugDescription).frame

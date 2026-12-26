@@ -133,6 +133,12 @@ private struct Sliver: View {
             .frame(width: frame.width, height: frame.height)
             .surface(shape)
             .contentShape(shape)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Show")
+            .accessibilityValue(sheet.float.tab.shownTitle)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { sheet.float.isTucked = false }
+            .accessibilityHidden(!sheet.isTucked)
             .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
             .opacity(sheet.sliver.value)
             .padding(.leading, frame.minX)
