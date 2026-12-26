@@ -83,8 +83,8 @@ final class FloatTests: AppTestCase {
         XCTAssertEqual(back.width, beside.width, accuracy: 2, "Put Back should return the split at its share.")
         save("put-back")
 
-        // A page floats as a terminal does, its row in the page's color, and with the keyboard it brings its own
-        // controls to the strip.
+        // A page floats as a terminal does, its row in the page's color, and once a click in it gives it the keyboard,
+        // it brings its own controls to the strip.
         let page = "<!doctype html><title>Floated</title><style>html { background: #1F4D3A; color: #fff }</style>"
             + "<h1>Floated page</h1>"
         let port = try makeSite(["float.html": Data(page.utf8)])
@@ -100,8 +100,8 @@ final class FloatTests: AppTestCase {
         let address = window.buttons["Address"]
         XCTAssertTrue(wait { !address.exists && abs(self.app.webViews.firstMatch.frame.maxX - corner.maxX) <= 2 },
                       "The page should float into the corner. \(app.debugDescription)")
-        app.typeKey(.rightArrow, modifierFlags: [.command, .option])
-        XCTAssertTrue(wait { (address.value as? String ?? "").hasSuffix("float.html") },
+        app.webViews.firstMatch.click()
+        XCTAssertTrue(wait { address.exists && (address.value as? String ?? "").hasSuffix("float.html") },
                       "The strip should show the floated page's address. \(app.debugDescription)")
         save("float-page")
     }
