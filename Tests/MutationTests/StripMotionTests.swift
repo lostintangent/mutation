@@ -402,15 +402,14 @@ import Testing
 
     /// A rest on a tucked float's sliver brings its tab's card. The strip, which finds the pointer off its row then,
     /// leaves that card alone, and it goes as the sliver does.
-    @Test func aRestOnTheSliverBringsItsTabsCard() {
+    @Test func aRestOnTheSliverBringsItsTabsCard() async {
         let (_, _, strip) = Self.strip(tabs: 1)
         let float = UUID()
         strip.card.point(atSliver: float)
-        RunLoop.main.run(until: .now + TitleCard.Timing.rest + 0.2)
-        #expect(strip.card.tab == float)
+        #expect(await settles { strip.card.tab == float })
 
         strip.pointerMoved(to: nil)
-        RunLoop.main.run(until: .now + TitleCard.Timing.grace + 0.2)
+        try? await Task.sleep(for: .seconds(TitleCard.Timing.grace + 0.2))
         #expect(strip.card.tab == float)
         strip.card.leaveSliver()
         #expect(strip.card.tab == nil)
