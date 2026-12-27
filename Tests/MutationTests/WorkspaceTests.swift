@@ -342,6 +342,29 @@ import Testing
             == (.bottomLeading, true))
     }
 
+    /// A float dragged past the line where letting go tucks it away becomes its sliver in hand, and dragged back inside
+    /// the line it's the sheet again, so what it shows in hand is where letting go puts it.
+    @Test func aFloatHeldPastTheLineIsItsSliver() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        workspace.float(try #require(window.tabs[0].splits[Self.ids.a]))
+        let size = CGSize(width: 1200, height: 800)
+        let motion = FloatMotion()
+        motion.follow(window.float, corner: .bottomTrailing, size: nil, in: size)
+        let line = size.width - FloatMotion.frame(at: .bottomTrailing, in: size).midX
+        motion.hold()
+        let sliver = { motion.current?.sliver.target }
+        motion.drag(by: CGSize(width: line - 1, height: 0))
+        #expect(sliver() == 0)
+        motion.drag(by: CGSize(width: line + 1, height: 0))
+        #expect(sliver() == 1)
+        motion.drag(by: CGSize(width: line - 1, height: -100))
+        #expect(sliver() == 0)
+        motion.drag(by: CGSize(width: line + 200, height: 0))
+        #expect(sliver() == 1)
+        #expect(motion.release(velocity: .zero, projected: CGSize(width: line + 200, height: 0))?.isTucked == true)
+    }
+
     /// A float is 400 × 260 pt, or half the window below the strip where that's less, and a resized one keeps its size
     /// between 20 columns by 4 rows under its row and the window less its margins.
     @Test func aFloatsSizeStaysWithinItsLimits() {

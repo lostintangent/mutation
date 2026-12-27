@@ -18,7 +18,7 @@ struct FloatView: View {
                     FloatSheet(sheet: sheet, controller: controller)
                 }
                 if let sheet = motion.current, sheet.sliver.value > 0 || sheet.isTucked {
-                    Sliver(sheet: sheet, frame: sheet.sliverFrame(in: proxy.size.width), controller: controller)
+                    Sliver(sheet: sheet, width: proxy.size.width, controller: controller)
                 }
                 if let sheet = motion.current, !sheet.isTucked, sheet.lift.value == 0 {
                     InnerEdges(float: sheet.float, frame: sheet.frame.value, controller: controller)
@@ -122,23 +122,28 @@ private struct InnerEdges: View {
 }
 
 /// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with a chevron at
-/// the middle pointing back into the window, or any mark its tab would show. Resting on it shows its tab's title card
-/// beside it, and a click on it, or a drag out of it, brings the float back.
+/// the middle pointing back into the window, or any mark its tab would show. As the float slides there or back, or is
+/// held past the line where letting go tucks it, the glass covers as much of the sheet as is in the window, with its
+/// chevron or mark where the sliver shows it. Resting on it shows its tab's title card beside it, and a click on it, or
+/// a drag out of it, brings the float back.
 private struct Sliver: View {
     let sheet: FloatMotion.Sheet
-    let frame: CGRect
+    let width: CGFloat
     let controller: WindowController
 
     var body: some View {
-        let isLeading = frame.minX == 0
+        let isLeading = sheet.sliverFrame(in: width).minX == 0
+        let frame = sheet.glass(in: width)
+        // Its corners are square where the window's edge cuts it.
         let radius = FloatMotion.cornerRadius
-        let shape = UnevenRoundedRectangle(topLeadingRadius: isLeading ? 0 : radius,
-                                           bottomLeadingRadius: isLeading ? 0 : radius,
-                                           bottomTrailingRadius: isLeading ? radius : 0,
-                                           topTrailingRadius: isLeading ? radius : 0, style: .continuous)
+        let leading = frame.minX <= 0 ? 0 : radius, trailing = frame.maxX >= width ? 0 : radius
+        let shape = UnevenRoundedRectangle(topLeadingRadius: leading, bottomLeadingRadius: leading,
+                                           bottomTrailingRadius: trailing, topTrailingRadius: trailing,
+                                           style: .continuous)
         let tab = sheet.float.tab, card = controller.strip.card
         TabIcon(tab: tab, symbol: isLeading ? "chevron.compact.right" : "chevron.compact.left")
-            .frame(width: frame.width, height: frame.height)
+            .frame(width: FloatMotion.sliver, height: frame.height)
+            .frame(width: frame.width, height: frame.height, alignment: isLeading ? .trailing : .leading)
             .surface(shape)
             .contentShape(shape)
             .onContinuousHover { phase in
@@ -153,7 +158,7 @@ private struct Sliver: View {
             .accessibilityAction { sheet.float.isTucked = false }
             .accessibilityHidden(!sheet.isTucked)
             .gesture(Hand(controller: controller, float: sheet.float).gesture { sheet.float.isTucked = false })
-            .opacity(sheet.sliver.value)
+            .opacity(sheet.sliver.value * sheet.opacity.value)
             .padding(.leading, frame.minX)
             .padding(.top, frame.minY)
             .allowsHitTesting(sheet.isTucked)
@@ -178,29 +183,30 @@ private struct FloatSheet: View {
 
     var body: some View {
         // Lifted in a person's hand, the sheet grows to 102% around its middle, while its split keeps its size.
-        let lift = sheet.lift.value
-        let frame = sheet.frame.value.insetBy(dx: -0.01 * lift * sheet.frame.value.width,
-                                              dy: -0.01 * lift * sheet.frame.value.height)
+        let frame = sheet.drawn
         let grid = FloatMotion.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
         // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Tucked
         // away, its output is out of sight, so its tab marks what arrives as a hidden tab's does.
         let showsSplit = (!sheet.isLeaving || split.isClosed) && (!sheet.isTucked || sheet.sliver.value < 1)
+        let page = split.page.flatMap { $0.isEmpty ? nil : $0 }
         let shape = RoundedRectangle(cornerRadius: FloatMotion.cornerRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
             WindowMaterial()
-            EmptyCanvas(isFocused: hasKeyboard, covers: false)
+            canvas(under: page, hasKeyboard: hasKeyboard, covers: false)
                 .mask { Hole(showsSplit ? grid : .zero).fill(style: FillStyle(eoFill: true)) }
                 .onTapGesture { takeKeyboard() }
             if showsSplit {
                 SplitView(tab: float.tab, split: split, isActive: true, controller: controller)
                     .frame(width: grid.width, height: grid.height)
                     .overlay {
-                        if sheet.ink.value < 1 { EmptyCanvas(isFocused: hasKeyboard).opacity(1 - sheet.ink.value) }
+                        if sheet.ink.value < 1 {
+                            canvas(under: page, hasKeyboard: hasKeyboard, covers: true).opacity(1 - sheet.ink.value)
+                        }
                     }
                     .padding(.top, grid.minY)
             }
-            row(width: frame.width, hasKeyboard: hasKeyboard)
+            row(width: frame.width, page: page, hasKeyboard: hasKeyboard)
             if !sheet.isLeaving, [handles.hovered, handles.flashed, handles.held].contains(split.id) {
                 let isGrip = handles.opened != split.id
                 let handle = FloatMotion.handle(in: frame.width, isGrip: isGrip)
@@ -221,9 +227,12 @@ private struct FloatSheet: View {
         .accessibilityHidden(sheet.isLeaving || sheet.isTucked)
         .clipShape(shape)
         .overlay { rim(shape).opacity(sheet.chrome.value) }
-        .background { shadow(shape, in: frame.size, lift: lift).opacity(sheet.chrome.value) }
+        .background { shadow(shape, in: frame.size, lift: sheet.lift.value).opacity(sheet.chrome.value) }
         .onContinuousHover(coordinateSpace: .local) { phase in
-            guard case .active(let point) = phase, controller.move == nil, !sheet.isLeaving else {
+            // A float in hand, as its row drags it or its edges resize it, shows no grip, as a split doesn't while a
+            // press drags a divider.
+            guard case .active(let point) = phase, controller.move == nil, !sheet.isLeaving,
+                  controller.floatMotion.grabbed == nil else {
                 return handles.pointer(reaching: nil, onHandle: false)
             }
             let handle = FloatMotion.handle(in: frame.width, isGrip: handles.opened != split.id)
@@ -240,12 +249,17 @@ private struct FloatSheet: View {
         }
     }
 
+    /// What the sheet shows where its split doesn't reach: the canvas, or under a page the page's own color, so a page
+    /// that's smaller than the sheet in flight never shows a band of canvas beside it.
+    @ViewBuilder private func canvas(under page: Page?, hasKeyboard: Bool, covers: Bool) -> some View {
+        if let page { Color(nsColor: page.background) } else { EmptyCanvas(isFocused: hasKeyboard, covers: covers) }
+    }
+
     /// The row across the top: the float's tab as the strip draws it, 12 pt in so its icon lines up with the text, its
     /// title fading out before the grip. A page's row is the page's own color, and its title takes the appearance that
     /// color asks for, as the strip's capsules do over a page.
-    private func row(width: CGFloat, hasKeyboard: Bool) -> some View {
-        let page = split.page.flatMap { $0.isEmpty ? nil : $0 }
-        return TabLabel(tab: float.tab, isPinned: false, isSelected: hasKeyboard, showsClose: false)
+    private func row(width: CGFloat, page: Page?, hasKeyboard: Bool) -> some View {
+        TabLabel(tab: float.tab, isPinned: false, isSelected: hasKeyboard, showsClose: false)
             .environment(\.colorScheme, page.flatMap(Strip.scheme(of:)) ?? scheme)
             // VoiceOver reads the title with the float's name.
             .accessibilityHidden(true)

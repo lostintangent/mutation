@@ -19,7 +19,8 @@ import SwiftUI
         var chrome = SpringValue(1)
         /// How far it's lifted in a person's hand, from 0 at rest to 1 at 102% with a deeper shadow.
         var lift = SpringValue(0)
-        /// How much the sliver shows in its place, which takes over from the sheet as it tucks away.
+        /// How much the sliver's glass shows in its place, which takes over from the sheet as it tucks away, or in hand
+        /// past the line where letting go tucks it.
         var sliver = SpringValue(0)
         /// Whether it's tucked away, or going there.
         var isTucked = false
@@ -31,12 +32,26 @@ import SwiftUI
         /// Where it's going.
         var destination: CGRect { pending ?? frame.target }
 
+        /// Where it's drawn: where it is, grown to 102% around its middle as it's lifted.
+        var drawn: CGRect {
+            let frame = frame.value
+            return frame.insetBy(dx: -0.01 * lift.value * frame.width, dy: -0.01 * lift.value * frame.height)
+        }
+
         /// Where the sliver is in a window `width` wide: the 24 pt of the float's height at the window's edge on its
         /// corner's side.
         func sliverFrame(in width: CGFloat) -> CGRect {
             let frame = destination
             return CGRect(x: frame.midX < width / 2 ? 0 : width - FloatMotion.sliver, y: frame.minY,
                           width: FloatMotion.sliver, height: frame.height)
+        }
+
+        /// Where the sliver's glass is in a window `width` wide: over the part of the sheet in the window, which is the
+        /// sliver once it's tucked away, and more of the sheet as it slides there or back, or in hand past the line.
+        func glass(in width: CGFloat) -> CGRect {
+            let drawn = drawn
+            let minX = max(drawn.minX, 0), maxX = min(drawn.maxX, width)
+            return CGRect(x: minX, y: drawn.minY, width: max(maxX - minX, 0), height: drawn.height)
         }
     }
 
@@ -142,7 +157,7 @@ import SwiftUI
     /// corner nearest `projected`, as picture in picture does.
     static func rest(released: CGRect, projected: CGRect,
                      in size: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool) {
-        let isPast = { (frame: CGRect) in frame.midX < 0 || frame.midX > size.width }
+        let isPast = { (frame: CGRect) in Self.isPast(frame, in: size) }
         let isTop = projected.midY < (StripMotion.height + size.height) / 2
         let isLeading = isPast(released) ? released.midX < 0 : projected.midX < size.width / 2
         let corner: Window.Float.Corner = switch (isTop, isLeading) {
@@ -152,6 +167,12 @@ import SwiftUI
         case (false, false): .bottomTrailing
         }
         return (corner, isPast(released) || isPast(projected))
+    }
+
+    /// Whether a float at `frame` has more than half its width past the leading or trailing edge of a window of
+    /// `size`, where letting it go tucks it away.
+    private static func isPast(_ frame: CGRect, in size: CGSize) -> Bool {
+        frame.midX < 0 || frame.midX > size.width
     }
 
     /// Sends the sheet to where the window's float rests in a window of `size` when that has changed, unless it's in a
@@ -181,8 +202,9 @@ import SwiftUI
             if let index = sheets.lastIndex(where: { !$0.isLeaving }) {
                 sheets[index].isTucked = isTucked
                 if animated, Motion.reducesMotion {
-                    // Hidden in its sliver, the sheet has nothing to fade.
-                    sheets[index].opacity.move(to: 0, on: sheets[index].sliver.value < 1 ? Motion.fade(0.1) : nil)
+                    // The sheet fades, or the sliver's glass while it's the sliver, and the sliver takes over or gives
+                    // way as it fades in again.
+                    sheets[index].opacity.move(to: 0, on: Motion.fade(0.1))
                     sheets[index].pending = target
                 } else {
                     sheets[index].frame.move(to: target, on: animated ? Motion.slide : nil)
@@ -215,7 +237,7 @@ import SwiftUI
     // MARK: In hand
 
     /// Takes hold of the sheet as a press lands on its row or its sliver, lifting it to 102% on Lift, or without the
-    /// lift with Reduce Motion. A float pulled out of its sliver shows as it comes.
+    /// lift with Reduce Motion.
     func hold() {
         guard let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
         grabbed = sheets[index].destination
@@ -223,19 +245,28 @@ import SwiftUI
             sheets[index].frame.move(to: pending, on: nil)
             sheets[index].pending = nil
             sheets[index].opacity.move(to: 1, on: nil)
+            sheets[index].sliver.move(to: sheets[index].isTucked ? 1 : 0, on: nil)
         }
         if !Motion.reducesMotion { sheets[index].lift.move(to: 1, on: Motion.lift) }
-        sheets[index].sliver.move(to: 0, on: Motion.fade(0.15))
         run()
     }
 
     /// Carries the held sheet `translation` from where it was taken, on this frame, never past the window's top or
-    /// bottom and never further past its sides than the sliver.
+    /// bottom and never further past its sides than the sliver. As it crosses the line where letting go tucks it
+    /// away, it becomes the sliver in hand, its row and text fading into the sliver's glass in 0.15 s with a tick, and
+    /// fades back as it crosses again, so a float pulled out of its sliver shows as it comes inside the line.
     func drag(by translation: CGSize) {
         guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
         let x = min(max(grabbed.minX + translation.width, Self.sliver - grabbed.width), size.width - Self.sliver)
         let y = min(max(grabbed.minY + translation.height, 0), size.height - grabbed.height)
-        sheets[index].frame.move(to: CGRect(origin: CGPoint(x: x, y: y), size: grabbed.size), on: nil)
+        let frame = CGRect(origin: CGPoint(x: x, y: y), size: grabbed.size)
+        sheets[index].frame.move(to: frame, on: nil)
+        let isPast = Self.isPast(frame, in: size)
+        if isPast != (sheets[index].sliver.target == 1) {
+            sheets[index].sliver.move(to: isPast ? 1 : 0, on: Motion.fade(0.15))
+            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+            run()
+        }
         frames &+= 1
     }
 
@@ -329,12 +360,12 @@ import SwiftUI
             sheets[index].chrome.step(seconds)
             sheets[index].lift.step(seconds)
             sheets[index].sliver.step(seconds)
-            // With Reduce Motion a sheet faded out of one place fades into the next, the sliver into a tucked one's.
+            // With Reduce Motion a sheet faded out of one place fades into the next, as the sliver if it's tucked.
             if let pending = sheets[index].pending, !sheets[index].opacity.isMoving {
                 sheets[index].frame.move(to: pending, on: nil)
                 sheets[index].pending = nil
                 sheets[index].opacity.move(to: 1, on: Motion.fade(0.15))
-                sheets[index].sliver.move(to: sheets[index].isTucked ? 1 : 0, on: Motion.fade(0.15))
+                sheets[index].sliver.move(to: sheets[index].isTucked ? 1 : 0, on: nil)
             }
             // A closed float's sheet fades once its text has.
             if sheets[index].isLeaving, !sheets[index].ink.isMoving, sheets[index].opacity.target == 1 {
