@@ -115,7 +115,7 @@ import Thrush
         let home = model.tabs.first { $0.splits[float.split.id] != nil }
         if tab.splits[float.split.id] != nil, splits.size != nil, !Motion.reducesMotion,
            let sheet = floatMotion.current {
-            splits.arrive(float.split.id, from: sheet.frame.value)
+            splits.arrive(float.split.id, from: FloatMotion.grid(of: sheet.frame.value))
             floatMotion.handOff()
         } else if !Motion.reducesMotion, !chip.isShown, let window, let handle = floatMotion.handle,
                   let home, let slot = strip.slot(home.id) {
