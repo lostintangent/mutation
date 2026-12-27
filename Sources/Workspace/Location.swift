@@ -219,10 +219,12 @@ extension Window {
     /// The local addresses the window's terminals printed, the selected tab's first, each once.
     var localAddresses: [URL] { unique(([selectedTab] + tabs).flatMap(\.localAddresses)) }
 
-    /// Whether a page in the window is on an address's site, as the page a local address names stays while a person
-    /// moves around it.
+    /// Whether a page in the window, the float's included, is on an address's site, as the page a local address names
+    /// stays while a person moves around it.
     func isOpen(_ address: URL) -> Bool {
-        tabs.contains { tab in tab.splits.values.contains { $0.page.map { Page.isSameSite($0.address, address) } == true } }
+        (tabs + [float?.tab].compactMap { $0 }).contains { tab in
+            tab.splits.values.contains { $0.page.map { Page.isSameSite($0.address, address) } == true }
+        }
     }
 }
 

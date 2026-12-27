@@ -365,6 +365,15 @@ import Testing
         #expect(motion.release(velocity: .zero, projected: CGSize(width: line + 200, height: 0))?.isTucked == true)
     }
 
+    /// A floated page is open in its window, so the strip doesn't offer its local address again.
+    @Test func aFloatedPageIsOpenInItsWindow() {
+        let address = URL(string: "http://localhost:5173/")!
+        let window = Window(tabs: [Tab(.terminal())])
+        #expect(!window.isOpen(address))
+        window.float = Window.Float(tab: Tab(Split(id: UUID(), content: .page(Page(address)))), origin: .tab(index: 1))
+        #expect(window.isOpen(address))
+    }
+
     /// A float is 400 × 260 pt, or half the window below the strip where that's less, and a resized one keeps its size
     /// between 20 columns by 4 rows under its row and the window less its margins.
     @Test func aFloatsSizeStaysWithinItsLimits() {
