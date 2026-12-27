@@ -32,6 +32,12 @@ import SwiftUI
         /// Where it's going.
         var destination: CGRect { pending ?? frame.target }
 
+        /// Where its split is on the sheet at `frame`: under its row, or as the split lifts off its tab, as much nearer
+        /// the top as the row hasn't faded in, so its text starts where the tab showed it and moves down under the row.
+        func grid(of frame: CGRect) -> CGRect {
+            FloatMotion.grid(of: frame).offsetBy(dx: 0, dy: -FloatMotion.row * (1 - chrome.value))
+        }
+
         /// Where it's drawn: where it is, grown to 102% around its middle as it's lifted.
         var drawn: CGRect {
             let frame = frame.value
@@ -82,7 +88,7 @@ import SwiftUI
     static let size = CGSize(width: 400, height: 260)
     static let cornerRadius: CGFloat = 8
     /// The row across the sheet's top, a tab's height.
-    static let row: CGFloat = 28
+    nonisolated static let row: CGFloat = 28
     /// How much of a tucked float stays at the window's edge.
     nonisolated static let sliver: CGFloat = 24
     /// The fastest a throw sends the sheet on its way, in points a second, so a flick can't fling it past the window.
@@ -122,7 +128,7 @@ import SwiftUI
     }
 
     /// Where a float's split is on a sheet at `frame`: under its row.
-    static func grid(of frame: CGRect) -> CGRect {
+    nonisolated static func grid(of frame: CGRect) -> CGRect {
         CGRect(x: frame.minX, y: frame.minY + row, width: frame.width, height: frame.height - row)
     }
 
@@ -178,11 +184,12 @@ import SwiftUI
     /// Sends the sheet to where the window's float rests in a window of `size` when that has changed, unless it's in a
     /// person's hand. A view calls it as it draws, so a change moves in the frame that made it.
     ///
-    /// A new float lifts from ``start`` on Settle, its row and shadow fading in, or with Reduce Motion fades in at its
-    /// corner in 0.15 s. Otherwise, as when the window opens with it, it's in place at once, as it is after a resize.
-    /// A float that moves to another corner, tucks away or comes back travels there on Slide, the sliver taking over
-    /// from the sheet as it tucks, or with Reduce Motion fades out and in there. A float that goes without
-    /// ``handOff()`` or ``fadeOut()`` has closed: its text fades in 0.1 s, then its sheet in 0.15 s.
+    /// A new float lifts from ``start`` on Settle, its row and shadow fading in as its text moves down under the row,
+    /// or with Reduce Motion fades in at its corner in 0.15 s. Otherwise, as when the window opens with it, it's in
+    /// place at once, as it is after a resize. A float that moves to another corner, tucks away or comes back travels
+    /// there on Slide, the sliver taking over from the sheet as it tucks, or with Reduce Motion fades out and in there.
+    /// A float that goes without ``handOff()`` or ``fadeOut()`` has closed: its text fades in 0.1 s, then its sheet in
+    /// 0.15 s.
     func follow(_ float: Window.Float?, corner: Window.Float.Corner, size kept: CGSize?, in size: CGSize) {
         _ = frames
         let isTucked = float?.isTucked ?? false

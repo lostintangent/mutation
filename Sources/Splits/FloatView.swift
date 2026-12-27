@@ -187,7 +187,7 @@ private struct FloatSheet: View {
     var body: some View {
         // Lifted in a person's hand, the sheet grows to 102% around its middle, while its split keeps its size.
         let frame = sheet.drawn
-        let grid = FloatMotion.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
+        let grid = sheet.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
         // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Wholly
         // the sliver, tucked away or held past the line, its output is out of sight, so its tab marks what arrives as
