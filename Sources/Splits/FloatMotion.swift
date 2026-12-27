@@ -253,8 +253,9 @@ import SwiftUI
 
     /// Carries the held sheet `translation` from where it was taken, on this frame, never past the window's top or
     /// bottom and never further past its sides than the sliver. As it crosses the line where letting go tucks it
-    /// away, it becomes the sliver in hand, its row and text fading into the sliver's glass in 0.15 s with a tick, and
-    /// fades back as it crosses again, so a float pulled out of its sliver shows as it comes inside the line.
+    /// away, it becomes the sliver in hand, its row and text fading out before the sliver's mark fades in, over 0.15 s
+    /// with a tick, and changes back as it crosses again, so a float pulled out of its sliver shows as it comes inside
+    /// the line.
     func drag(by translation: CGSize) {
         guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
         let x = min(max(grabbed.minX + translation.width, Self.sliver - grabbed.width), size.width - Self.sliver)
@@ -271,7 +272,8 @@ import SwiftUI
     }
 
     /// Lets the held sheet go, moving at `velocity`, with its speed carrying it `projected` from where it was taken.
-    /// It returns where the float comes to rest, which travels there once its window says so.
+    /// It returns where the float comes to rest, which travels there once its window says so. One that tucks away
+    /// keeps none of its speed across, so it slides straight to the sliver, never past the window's edge or back.
     func release(velocity: CGSize, projected: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool)? {
         guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return nil }
         self.grabbed = nil
@@ -281,7 +283,8 @@ import SwiftUI
         sheets[index].lift.move(to: 0, on: Motion.slide)
         if !Motion.reducesMotion {
             let clamp = { (speed: CGFloat) in min(max(speed, -Self.fastest), Self.fastest) }
-            sheets[index].frame.fling(CGSize(width: clamp(velocity.width), height: clamp(velocity.height)))
+            sheets[index].frame.fling(CGSize(width: rest.isTucked ? 0 : clamp(velocity.width),
+                                             height: clamp(velocity.height)))
         }
         // Where it rests may be where it was, so it follows its window again whether or not the window changes.
         frames &+= 1

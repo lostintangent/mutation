@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Mutation
@@ -363,6 +364,37 @@ import Testing
         motion.drag(by: CGSize(width: line + 200, height: 0))
         #expect(sliver() == 1)
         #expect(motion.release(velocity: .zero, projected: CGSize(width: line + 200, height: 0))?.isTucked == true)
+    }
+
+    /// A float let go past the line slides straight to its sliver, never back toward the window, whatever speed the
+    /// pointer had as it let go, and stays the sliver all the way.
+    @Test(.disabled(if: Motion.reducesMotion)) func aFloatLetGoPastTheLineSlidesStraightToItsSliver() throws {
+        let workspace = try Workspace(opening: Self.saved)
+        let window = try #require(workspace.windows.first)
+        workspace.float(try #require(window.tabs[0].splits[Self.ids.a]))
+        let float = try #require(window.float)
+        let size = CGSize(width: 900, height: 600)
+        let host = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered,
+                            defer: true)
+        let motion = FloatMotion()
+        motion.attach(to: host.contentView)
+        motion.follow(float, corner: .bottomTrailing, size: nil, in: size)
+        let line = size.width - FloatMotion.frame(at: .bottomTrailing, in: size).midX
+        motion.hold()
+        motion.drag(by: CGSize(width: line + 100, height: 0))
+        while motion.step(1.0 / 60) {}
+        let rest = try #require(motion.release(velocity: CGSize(width: -400, height: 0),
+                                               projected: CGSize(width: line + 100, height: 0)))
+        float.isTucked = rest.isTucked
+        motion.follow(float, corner: rest.corner, size: nil, in: size)
+        var edge = try #require(motion.current).drawn.minX
+        while motion.step(1.0 / 60) {
+            let sheet = try #require(motion.current)
+            // Within half a point, which a spring's last settling can't show.
+            #expect(sheet.drawn.minX > edge - 0.5 && sheet.sliver.value == 1)
+            edge = sheet.drawn.minX
+        }
+        #expect(motion.current?.drawn.minX == size.width - FloatMotion.sliver)
     }
 
     /// A floated page is open in its window, so the strip doesn't offer its local address again.

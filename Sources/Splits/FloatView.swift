@@ -142,6 +142,9 @@ private struct Sliver: View {
                                            style: .continuous)
         let tab = sheet.float.tab, card = controller.strip.card
         TabIcon(tab: tab, symbol: isLeading ? "chevron.compact.right" : "chevron.compact.left")
+            // The mark comes in over the second half of the sheet's fade into the glass, once the sheet's text has
+            // gone, and goes first as the sheet comes back, so a glyph never sits on a glyph.
+            .opacity(max(0, 2 * sheet.sliver.value - 1))
             .frame(width: FloatMotion.sliver, height: frame.height)
             .frame(width: frame.width, height: frame.height, alignment: isLeading ? .trailing : .leading)
             .surface(shape)
@@ -186,9 +189,12 @@ private struct FloatSheet: View {
         let frame = sheet.drawn
         let grid = FloatMotion.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
         let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
-        // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Tucked
-        // away, its output is out of sight, so its tab marks what arrives as a hidden tab's does.
-        let showsSplit = (!sheet.isLeaving || split.isClosed) && (!sheet.isTucked || sheet.sliver.value < 1)
+        // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Wholly
+        // the sliver, tucked away or held past the line, its output is out of sight, so its tab marks what arrives as
+        // a hidden tab's does.
+        let showsSplit = (!sheet.isLeaving || split.isClosed) && sheet.sliver.value < 1
+        // Its text goes under the canvas as it closes, and in the first half of its fade into the sliver's glass.
+        let covered = max(1 - sheet.ink.value, min(1, 2 * sheet.sliver.value))
         let page = split.page.flatMap { $0.isEmpty ? nil : $0 }
         let shape = RoundedRectangle(cornerRadius: FloatMotion.cornerRadius, style: .continuous)
         ZStack(alignment: .topLeading) {
@@ -200,9 +206,7 @@ private struct FloatSheet: View {
                 SplitView(tab: float.tab, split: split, isActive: true, controller: controller)
                     .frame(width: grid.width, height: grid.height)
                     .overlay {
-                        if sheet.ink.value < 1 {
-                            canvas(under: page, hasKeyboard: hasKeyboard, covers: true).opacity(1 - sheet.ink.value)
-                        }
+                        if covered > 0 { canvas(under: page, hasKeyboard: hasKeyboard, covers: true).opacity(covered) }
                     }
                     .padding(.top, grid.minY)
             }
@@ -247,6 +251,10 @@ private struct FloatSheet: View {
             // A drag that ends without a drop, as when the float goes, puts the split back.
             if !isMoving { letGo() }
         }
+        .onChange(of: showsSplit) { _, showsSplit in
+            // A float with the keyboard carried back inside the line has it again as its split comes back.
+            if showsSplit, float.hasKeyboard, !sheet.isLeaving { controller.keyboard.focus(split.id) }
+        }
     }
 
     /// What the sheet shows where its split doesn't reach: the canvas, or under a page the page's own color, so a page
@@ -263,6 +271,8 @@ private struct FloatSheet: View {
             .environment(\.colorScheme, page.flatMap(Strip.scheme(of:)) ?? scheme)
             // VoiceOver reads the title with the float's name.
             .accessibilityHidden(true)
+            // It goes in the first half of the sheet's fade into the sliver's glass, before the sliver's mark comes.
+            .opacity(max(0, 1 - 2 * sheet.sliver.value))
             .frame(maxWidth: max(0, width / 2 - SplitHandle.grip.width / 2 - 3 - 4), alignment: .leading)
             .padding(.leading, 3)
             .frame(width: width, height: Self.row, alignment: .leading)
