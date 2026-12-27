@@ -397,8 +397,7 @@ def system_events(command):
 
 
 def is_dark():
-    """Whether this Mac is in Dark. Reading it, as reading the desktop, goes around System Events, which asks a person
-    for permission the first time, so a run on a Mac that's already as the test wants never asks."""
+    """Whether this Mac is in Dark, read without System Events, which asks a person's permission the first time."""
     return read_default("-g", "AppleInterfaceStyle") == "Dark"
 
 
@@ -407,7 +406,7 @@ def set_dark(on):
 
 
 def desktop_picture():
-    """The main display's desktop picture, read through AppKit."""
+    """The main display's desktop picture, read through AppKit, again without System Events."""
     script = ('ObjC.import("AppKit"); '
               '$.NSWorkspace.sharedWorkspace.desktopImageURLForScreen($.NSScreen.mainScreen).path.js')
     return subprocess.run(["osascript", "-l", "JavaScript", "-e", script], capture_output=True, text=True,
@@ -430,8 +429,8 @@ def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
     the desktop the picture it sets, so the log shows the Mac the test saw."""
     access = "com.apple.universalaccess"
     reductions = {key: read_default(access, key) for key in ("reduceTransparency", "reduceMotion")}
-    dark = None if appearance is None else is_dark()
-    switches = dark is not None and dark != (appearance == "dark")
+    dark = is_dark()
+    wanted = dark if appearance is None else appearance == "dark"
     black = Path(desktop_picture()).name == Path(BLACK).name
     try:
         for key in reductions:
@@ -442,8 +441,8 @@ def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
             system_events(f'set picture of every desktop to "{PICTURE}"')
             # System Events goes on answering with the picture it first saw, so this names the one the run set.
             print(f"desktop: {PICTURE}", flush=True)
-        if switches:
-            set_dark(appearance == "dark")
+        if wanted != dark:
+            set_dark(wanted)
         if appearance is not None:
             print(f"dark mode: {str(is_dark()).lower()}", flush=True)
         yield
@@ -452,7 +451,7 @@ def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
             value = ["-bool", "true" if was == "1" else "false"]
             restore = ["delete", access, key] if was is None else ["write", access, key, *value]
             subprocess.run(["defaults", *restore], check=False, capture_output=True)
-        if switches:
+        if wanted != dark:
             set_dark(dark)
         if black:
             system_events(f'set picture of every desktop to "{BLACK}"')

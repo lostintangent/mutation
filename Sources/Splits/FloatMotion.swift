@@ -32,8 +32,8 @@ import SwiftUI
         /// Where it's going.
         var destination: CGRect { pending ?? frame.target }
 
-        /// Where its split is on the sheet at `frame`: under its row, or as the split lifts off its tab, as much nearer
-        /// the top as the row hasn't faded in, so its text starts where the tab showed it and moves down under the row.
+        /// Where its split is on the sheet at `frame`: under its row, raised by as much of the row as hasn't faded in, so
+        /// a split lifting off its tab starts where the tab showed it.
         func grid(of frame: CGRect) -> CGRect {
             FloatMotion.grid(of: frame).offsetBy(dx: 0, dy: -FloatMotion.row * (1 - chrome.value))
         }
@@ -52,8 +52,8 @@ import SwiftUI
                           width: FloatMotion.sliver, height: frame.height)
         }
 
-        /// Where the sliver's glass is in a window `width` wide: over the part of the sheet in the window, which is the
-        /// sliver once it's tucked away, and more of the sheet as it slides there or back, or in hand past the line.
+        /// Where the sliver's glass is in a window `width` wide: over the part of the sheet inside it, which is just the
+        /// sliver once it's tucked away.
         func glass(in width: CGFloat) -> CGRect {
             let drawn = drawn
             let minX = max(drawn.minX, 0), maxX = min(drawn.maxX, width)
@@ -163,16 +163,15 @@ import SwiftUI
     /// corner nearest `projected`, as picture in picture does.
     static func rest(released: CGRect, projected: CGRect,
                      in size: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool) {
-        let isPast = { (frame: CGRect) in Self.isPast(frame, in: size) }
         let isTop = projected.midY < (StripMotion.height + size.height) / 2
-        let isLeading = isPast(released) ? released.midX < 0 : projected.midX < size.width / 2
+        let isLeading = isPast(released, in: size) ? released.midX < 0 : projected.midX < size.width / 2
         let corner: Window.Float.Corner = switch (isTop, isLeading) {
         case (true, true): .topLeading
         case (true, false): .topTrailing
         case (false, true): .bottomLeading
         case (false, false): .bottomTrailing
         }
-        return (corner, isPast(released) || isPast(projected))
+        return (corner, isPast(released, in: size) || isPast(projected, in: size))
     }
 
     /// Whether a float at `frame` has more than half its width past the leading or trailing edge of a window of
@@ -259,10 +258,9 @@ import SwiftUI
     }
 
     /// Carries the held sheet `translation` from where it was taken, on this frame, never past the window's top or
-    /// bottom and never further past its sides than the sliver. As it crosses the line where letting go tucks it
-    /// away, it becomes the sliver in hand, its row and text fading out before the sliver's mark fades in, over 0.15 s
-    /// with a tick, and changes back as it crosses again, so a float pulled out of its sliver shows as it comes inside
-    /// the line.
+    /// bottom and never further past its sides than the sliver. Crossing the line where letting go tucks it away, it
+    /// becomes the sliver in hand over 0.15 s with a tick, and crossing back it's the sheet again, as a float pulled
+    /// out of its sliver is.
     func drag(by translation: CGSize) {
         guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
         let x = min(max(grabbed.minX + translation.width, Self.sliver - grabbed.width), size.width - Self.sliver)
@@ -280,7 +278,7 @@ import SwiftUI
 
     /// Lets the held sheet go, moving at `velocity`, with its speed carrying it `projected` from where it was taken.
     /// It returns where the float comes to rest, which travels there once its window says so. One that tucks away
-    /// keeps none of its speed across, so it slides straight to the sliver, never past the window's edge or back.
+    /// keeps none of its speed across, so it slides straight to the sliver.
     func release(velocity: CGSize, projected: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool)? {
         guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return nil }
         self.grabbed = nil

@@ -123,9 +123,8 @@ private struct InnerEdges: View {
 
 /// The 24 pt of a tucked float that stays at the window's edge, its full height in the strip's glass with a chevron at
 /// the middle pointing back into the window, or any mark its tab would show. As the float slides there or back, or is
-/// held past the line where letting go tucks it, the glass covers as much of the sheet as is in the window, with its
-/// chevron or mark where the sliver shows it. Resting on it shows its tab's title card beside it, and a click on it, or
-/// a drag out of it, brings the float back.
+/// held past the line, the glass covers the sheet inside the window, its chevron or mark where the sliver shows it.
+/// Resting on it shows its tab's title card beside it, and a click on it, or a drag out of it, brings the float back.
 private struct Sliver: View {
     let sheet: FloatMotion.Sheet
     let width: CGFloat
@@ -142,8 +141,8 @@ private struct Sliver: View {
                                            style: .continuous)
         let tab = sheet.float.tab, card = controller.strip.card
         TabIcon(tab: tab, symbol: isLeading ? "chevron.compact.right" : "chevron.compact.left")
-            // The mark comes in over the second half of the sheet's fade into the glass, once the sheet's text has
-            // gone, and goes first as the sheet comes back, so a glyph never sits on a glyph.
+            // The mark comes in over the second half of the fade, once the sheet's text has gone, so a glyph never
+            // sits on a glyph.
             .opacity(max(0, 2 * sheet.sliver.value - 1))
             .frame(width: FloatMotion.sliver, height: frame.height)
             .frame(width: frame.width, height: frame.height, alignment: isLeading ? .trailing : .leading)
