@@ -17,7 +17,8 @@ final class SplitMenuTests: AppTestCase {
         terminal.rightClick()
         let lone = try groups(from: "Split Right")
         XCTAssertEqual(lone.titles, [["Split Right", "Split Down", "Split Right (Web)", "Split Down (Web)"],
-                                     ["Maximize Split", "Mute Split"], ["Close Split"]], app.debugDescription)
+                                     ["Maximize Split", "Float Split", "Mute Split"], ["Close Split"]],
+                       app.debugDescription)
         XCTAssertFalse(try XCTUnwrap(lone.items["Maximize Split"]).isEnabled,
                        "A tab of one split should show Maximize Split disabled.")
         save("split-menu-one", of: XCUIScreen.main)
@@ -29,7 +30,7 @@ final class SplitMenuTests: AppTestCase {
         // The first terminal's menu maximizes the first, though the second has focus.
         try XCTUnwrap(self.terminal(first), app.debugDescription).rightClick()
         let two = try groups(from: "Split Right")
-        XCTAssertEqual(two.titles[1], ["Maximize Split", "Mute Split"], app.debugDescription)
+        XCTAssertEqual(two.titles[1], ["Maximize Split", "Float Split", "Mute Split"], app.debugDescription)
         XCTAssertTrue(try XCTUnwrap(two.items["Maximize Split"]).isEnabled, app.debugDescription)
         save("split-menu-two", of: XCUIScreen.main)
         try XCTUnwrap(shown("Maximize Split"), app.debugDescription).click()

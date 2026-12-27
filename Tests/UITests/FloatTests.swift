@@ -64,7 +64,9 @@ final class FloatTests: AppTestCase {
         XCTAssertEqual(card.frame.midY, show.frame.midY, accuracy: 2, "The card should hang by the sliver's middle.")
         save("float-tucked")
         show.click()
-        XCTAssertTrue(wait { !show.exists }, "A click on the sliver should show the float. \(app.debugDescription)")
+        // The float slides back into its corner, and its terminal can't be reached until it's in the window.
+        XCTAssertTrue(wait { !show.exists && self.terminal(second) != nil },
+                      "A click on the sliver should show the float. \(app.debugDescription)")
         let shown = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
         XCTAssertEqual(shown.maxX, corner.maxX, accuracy: 2, "The float should come back to its corner.")
         XCTAssertEqual(shown.maxY, corner.maxY, accuracy: 2, "The float should come back to its corner.")
