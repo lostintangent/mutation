@@ -10,7 +10,8 @@ import SwiftUI
     /// The part of the tab that shows a split.
     package struct Canvas: Identifiable {
         package let id: UUID
-        /// The split it shows, or nil for the empty canvas a moved split leaves where it was.
+        /// The split it shows, or nil for the empty canvas a moved split leaves where it was, or one coming back from
+        /// the float opens onto.
         package let split: Split?
         var frame: SpringRect
         /// Where a new split's grid sits at its final size while its canvas grows to uncover it, until they meet.
@@ -89,7 +90,7 @@ import SwiftUI
     /// between a closing split and the neighbor taking its room rides that neighbor's edge across. The first layout, a
     /// new size and Reduce Motion put everything in place at once, with nothing fading, since a canvas fading in or out
     /// would show the bare material behind it. A split coming back from the float flies from where the float showed it,
-    /// over its neighbors.
+    /// over its neighbors, as their dividers open its place onto an empty canvas.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
         _ = frames
         defer { arrivals = [:] }
@@ -123,6 +124,7 @@ import SwiftUI
                 canvases[index].isClosing = false
                 canvases[index].ink.move(to: 1, on: spring == nil ? nil : Motion.fade(0.15))
                 if spring != nil, let start = arrivals[canvases[index].id] {
+                    canvases.append(Self.opened(frame))
                     canvases[index].frame = SpringRect(start)
                     canvases[index].grid = frame
                     canvases[index].flies = true
@@ -152,6 +154,7 @@ import SwiftUI
                 canvas.frame.move(to: frame, on: spring)
                 canvas.grid = frame
                 if arrivals[split.id] != nil {
+                    canvases.append(Self.opened(frame))
                     canvas.flies = true
                     covering = split.id
                 }
@@ -189,6 +192,12 @@ import SwiftUI
         // the frame of the change that started it.
         if !clock.isRunning { advance(clock.interval) }
         clock.start()
+    }
+
+    /// The empty canvas under the place a split flying in from the float lands in, which the neighbors' dividers
+    /// uncover ahead of it.
+    private static func opened(_ place: CGRect) -> Canvas {
+        Canvas(id: UUID(), split: nil, frame: SpringRect(place), ink: SpringValue(0), isClosing: true)
     }
 
     /// Where an arriving split's canvas starts: no wider than a line, against the edge of its place that the

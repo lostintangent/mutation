@@ -166,6 +166,35 @@ struct SplitsMotionTests {
         #expect(motion.canvases.allSatisfy { $0.frame.value == final[$0.id] && $0.grid == nil })
     }
 
+    /// A split put back flies over its neighbors, and what their dividers open ahead of it is an empty canvas, whether
+    /// it floated long ago or its canvas is still closing.
+    @Test(arguments: [false, true]) func aSplitPutBackOpensItsPlaceOntoAnEmptyCanvas(justFloated: Bool) {
+        let first = Split.terminal(), second = Split.terminal()
+        let tab = Tab(first)
+        let motion = SplitsMotion()
+        motion.attach(to: window.contentView)
+        if justFloated {
+            tab.insert(second, beside: first.id, on: .horizontal)
+            motion.follow(tab, in: bounds, animated: true)
+            _ = tab.remove(second.id)
+            motion.follow(tab, in: bounds, animated: true)
+            for _ in 0..<6 { _ = motion.step(1.0 / 120) }
+        } else {
+            motion.follow(tab, in: bounds, animated: true)
+        }
+        motion.arrive(second.id, from: CGRect(x: 392, y: 232, width: 400, height: 260))
+        tab.insert(second, beside: first.id, on: .horizontal)
+        motion.follow(tab, in: bounds, animated: true)
+
+        repeat {
+            let shown = motion.canvases.map { $0.isClosing ? motion.uncovered($0) : $0.frame.value }
+            let under = zip(motion.canvases, shown).filter { !$0.0.flies }.map(\.1)
+            #expect(MotionCheck.cover(shown, in: bounds).apart <= SplitsView.spacing)
+            #expect(MotionCheck.cover(under, in: bounds).overlap == 0)
+        } while motion.step(1.0 / 120)
+        #expect(motion.canvases.map(\.id) == [first.id, second.id])
+    }
+
     @Test(arguments: [SplitTree.Direction.left, .right, .up, .down])
     func aSplitMovedAcrossTheAxisLeavesNoOverlap(edge: SplitTree.Direction) {
         let first = Split.terminal(), second = Split.terminal()
