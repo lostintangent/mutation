@@ -107,4 +107,62 @@ final class FloatTests: AppTestCase {
                       "The strip should show the floated page's address. \(app.debugDescription)")
         save("float-page")
     }
+
+    /// Throws a float by its row toward the window's top leading corner, then floats a split from the same tab and one
+    /// from another tab while it floats.
+    func testThrowingAFloatAndFloatingAnother() throws {
+        try launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let first = run("echo one")
+        app.typeKey("d", modifierFlags: .command)
+        let second = run("echo two", notIn: [first])
+        let beside = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        app.typeKey("f", modifierFlags: [.command, .option])
+        let corner = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+
+        // Let go past the window's middle with its speed, it coasts on into the top leading corner, under the strip.
+        let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
+        let row = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
+        row.click(forDuration: 0.2, thenDragTo: row.withOffset(CGVector(dx: -280, dy: -170)), withVelocity: 1500,
+                  thenHoldForDuration: 0)
+        let topLeading = { (float: CGRect) in
+            abs(float.minX - (window.frame.minX + 8)) <= 2 && abs(float.minY - (window.frame.minY + 52 + 28)) <= 2
+        }
+        let thrown = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        XCTAssertTrue(topLeading(thrown), "A throw should land the float in the top leading corner, not \(thrown).")
+        save("float-thrown")
+
+        // Floating another split of the same tab sends the float back beside the split it left, and the new float
+        // takes the corner the window remembers.
+        app.typeKey("d", modifierFlags: .command)
+        let third = run("echo three", notIn: [first, second])
+        app.typeKey("f", modifierFlags: [.command, .option])
+        let returned = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        XCTAssertEqual(returned.minX, beside.minX, accuracy: 2, "The float should go back where it was.")
+        XCTAssertEqual(returned.width, beside.width, accuracy: 2, "The float should go back at its share.")
+        let swapped = restingFrame(of: try XCTUnwrap(terminal(third), app.debugDescription))
+        XCTAssertTrue(topLeading(swapped), "The new float should take the window's corner, not \(swapped).")
+        save("float-swapped")
+
+        // From another tab, the float goes back to its own tab, out of sight.
+        app.typeKey("t", modifierFlags: .command)
+        let fourth = run("echo four", notIn: [first, second, third])
+        app.typeKey("d", modifierFlags: .command)
+        let fifth = run("echo five", notIn: [first, second, third, fourth])
+        app.typeKey("f", modifierFlags: [.command, .option])
+        XCTAssertTrue(wait { self.terminal(third) == nil },
+                      "The float should go back to its own tab. \(app.debugDescription)")
+        let away = restingFrame(of: try XCTUnwrap(terminal(fifth), app.debugDescription))
+        XCTAssertTrue(topLeading(away), "The new float should take the window's corner, not \(away).")
+        save("float-swapped-away")
+
+        app.typeKey("[", modifierFlags: [.command, .shift])
+        let home = restingFrame(of: try XCTUnwrap(terminal(third), "The float's tab should hold it as a split again. "
+                                                     + app.debugDescription))
+        let neighbor = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        XCTAssertEqual(home.minY, neighbor.minY, accuracy: 2, "The float should go back among its tab's splits.")
+        XCTAssertLessThan(home.width, window.frame.width / 2, "The float should go back beside the split it left.")
+    }
 }
