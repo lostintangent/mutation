@@ -225,7 +225,7 @@ struct StripControl: NSViewRepresentable {
             let menu = NSMenu()
             menu.addItem(MenuItem("New Tab After", Symbol.newTab) { workspace.newTab(in: model, after: tab) })
             let move = MenuItem("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(of: tab, from: model) }
-            move.isEnabled = model.tabs.count > 1
+            move.isEnabled = model.allTabs.count > 1
             menu.addItem(move)
             menu.addItem(.separator())
             for action in tab.focused.kind.splits {
@@ -272,7 +272,7 @@ struct StripControl: NSViewRepresentable {
             }
             menu.addItem(.separator())
             let close = MenuItem("Close Tab", Symbol.close) { [weak self] in self?.close(tab) }
-            close.isEnabled = model.tabs.count > 1
+            close.isEnabled = model.allTabs.count > 1
             menu.addItem(close)
             let closing = model.tabs.filter { $0.id != tab.id && !$0.isPinned }
             // Close Tab's symbol stands for both.

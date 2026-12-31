@@ -44,6 +44,7 @@ import Thrush
     package func motion(of tab: Tab) -> SplitsMotion {
         if let motion = motions[tab.id] { return motion }
         let motion = SplitsMotion()
+        motion.attach(to: window?.contentView)
         motions[tab.id] = motion
         return motion
     }
@@ -87,7 +88,7 @@ import Thrush
         let previous = model.float
         Workspace.shared.float(split)
         guard model.float?.split === split else { return }
-        if let previous { sendBack(previous) }
+        if let previous { land(previous) }
         floatMotion.start = canvas.map { SplitsView.belowStrip($0.frame.value) }
     }
 
@@ -96,20 +97,19 @@ import Thrush
     func putBack() {
         guard let float = model.float else { return }
         Workspace.shared.putBack(in: model)
-        sendBack(float)
+        land(float)
         // The selected tab focuses it, as the float had the keyboard, so nothing else sends the keyboard after it.
         if float.hasKeyboard, model.selectedTab.splits[float.split.id] != nil { keyboard.focus(float.split.id) }
     }
 
-    /// Sends a float's sheet after its split as the split goes back: on Settle from its corner into its place in the tab
-    /// that shows, or as the chip out of its handle that settles into another tab in the strip on Slide, as a dropped
-    /// chip does. With Reduce Motion, or with a chip already in hand, it fades out.
-    private func sendBack(_ float: Window.Float) {
+    /// Sends a float's sheet after its split as the split goes into a tab: on Settle from its corner into its place in
+    /// the tab that shows, or as the chip out of its handle that settles into another tab in the strip on Slide, as a
+    /// dropped chip does. With Reduce Motion, or with a chip already in hand, it fades out.
+    func land(_ float: Window.Float) {
         guard floatMotion.current?.float === float else { return }
         let tab = model.selectedTab, splits = motion(of: tab), chip = ChipPanel.shared
         let home = model.tabs.first { $0.splits[float.split.id] != nil }
-        if tab.splits[float.split.id] != nil, splits.size != nil, !Motion.reducesMotion,
-           let sheet = floatMotion.current {
+        if tab.splits[float.split.id] != nil, !Motion.reducesMotion, let sheet = floatMotion.current {
             splits.arrive(float.split.id, from: sheet.grid(of: sheet.frame.value))
             floatMotion.handOff()
         } else if !Motion.reducesMotion, !chip.isShown, let window, let handle = floatMotion.handle,

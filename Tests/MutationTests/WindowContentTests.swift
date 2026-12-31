@@ -46,6 +46,28 @@ import Thrush
         controller.close()
     }
 
+    /// A float that becomes the window's tab flies into it from where it floated, starting in the frame its sheet goes.
+    @Test(.disabled(if: Motion.reducesMotion)) func aFloatFliesIntoTheTabItBecomes() async throws {
+        let last = Tab(.terminal()), floated = Tab(.terminal())
+        let window = Window(tabs: [last])
+        let float = Window.Float(tab: floated, origin: .tab(index: 1))
+        window.float = float
+        let controller = WindowController(window: window)
+        let content = try #require(controller.window?.contentView)
+        #expect(await settles { controller.floatMotion.current != nil && controller.motion(of: last).size != nil })
+        let start = try #require(controller.floatMotion.current).frame.value
+        _ = window.lift(from: last)
+        controller.land(float)
+        content.layoutSubtreeIfNeeded()
+        let motion = controller.motion(of: floated)
+        let canvas = try #require(motion.canvases.first { $0.split === float.split })
+        #expect(controller.floatMotion.sheets.isEmpty && canvas.flies)
+        #expect(canvas.frame.value.width < (start.width + content.bounds.width) / 2)
+        while motion.step(1.0 / 60) {}
+        #expect(motion.canvases.map(\.frame.value) == [content.bounds])
+        controller.close()
+    }
+
     /// A terminal's grid starts right under the strip in every frame of a motion that carries its canvas up under the
     /// strip, as maximizing the split below another does, rather than running up under the strip and back.
     @Test func aGridStaysUnderTheStripAsItsCanvasRisesUnderIt() async throws {

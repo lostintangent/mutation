@@ -266,9 +266,19 @@ import Thrush
     /// Takes a tab out of its window, or one of its splits in a tab of its own, to go somewhere else, with nothing for
     /// ⇧⌘T to bring back. A window whose only tab leaves closes.
     private func takeOut(_ split: Split?, of tab: Tab, from window: Window) -> Tab? {
-        if let split { return window.lift(split, from: tab)?.tab }
-        if window.remove(tab) == nil { closeWindow(window, isEmpty: true) }
+        if let lifted = lift(split, of: tab, from: window) { return lifted.tab }
+        guard split == nil, window.selectedTab === tab else { return nil }
+        closeWindow(window, isEmpty: true)
         return tab
+    }
+
+    /// Takes a tab out of its window, or one of its splits, as ``Window/lift(_:from:)`` does. A float that becomes the
+    /// window's tab in its place flies into it.
+    private func lift(_ split: Split? = nil, of tab: Tab, from window: Window) -> (tab: Tab, origin: Window.Origin)? {
+        let float = window.float
+        let lifted = window.lift(split, from: tab)
+        if let float, float.tab === window.selectedTab { controllers[window.id]?.land(float) }
+        return lifted
     }
 
     // MARK: Floating
@@ -300,13 +310,13 @@ import Thrush
     /// brings it back.
     package func close(_ split: Split) {
         guard let (window, tab, _) = find({ $0 === split }) else { return }
-        guard let (lifted, origin) = window.lift(split, from: tab) else { return closeWindow(window) }
+        guard let (lifted, origin) = lift(split, of: tab, from: window) else { return closeWindow(window) }
         bury(.tab(lifted, origin, in: window.id))
     }
 
-    /// Closes a tab, unless it's its window's only one.
+    /// Closes a tab, unless it has its window to itself.
     func close(_ tab: Tab, in window: Window) {
-        if let index = window.remove(tab) { bury(.tab(tab, .tab(index: index), in: window.id)) }
+        if let (_, origin) = lift(of: tab, from: window) { bury(.tab(tab, origin, in: window.id)) }
     }
 
     /// Closes every tab but this one and the pinned ones.
@@ -320,7 +330,7 @@ import Thrush
     func close(ended split: Split) {
         guard !isQuitting, let (window, tab, _) = find({ $0 === split }) else { return }
         split.isClosed = true
-        if window.lift(split, from: tab) == nil { closeWindow(window, isEmpty: true) }
+        if lift(split, of: tab, from: window) == nil { closeWindow(window, isEmpty: true) }
     }
 
     /// Closes the split a page is in, as its own script closing its window does.

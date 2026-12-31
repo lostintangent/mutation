@@ -193,7 +193,6 @@ package struct SplitsView: View {
                                isFocused: reach?.split == tab.focus)
                 light(lit)
             }
-            .onAppear { motion.attach(to: controller.window?.contentView) }
             .onDisappear {
                 motion.attach(to: nil)
                 controller.release(motionOf: tab)

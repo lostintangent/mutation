@@ -445,7 +445,7 @@ Float Split lifts one split out of its tab into a small sheet of the window's gl
 
 - **Full screen** keeps the same corners, under the strip.
 - **A small window.** As the window shrinks, the float keeps its size until it reaches half the window's width or height below the strip, then shrinks with it, down to 20 columns by 4 rows. As the window grows again, the float grows back toward the size it was given.
-- **The last tab.** A window always has a tab, so when its last one closes or moves away, the float becomes the window's tab. Merge All Windows brings each float along as a tab.
+- **The last tab.** A window always has a tab, so when its last one closes or moves away, the float becomes the window's tab, and flies into it as Put Back does. Merge All Windows brings each float along as a tab.
 - **The quick terminal** hangs over every app, the window's float included, and never floats, since it's one terminal with no tab to float from.
 - **Reduce Transparency** draws the float as the opaque theme with the outline for its rim, and its grip, handle and sliver as the opaque backing with its outline.
 - **VoiceOver** reads the float as a group named Float and its title, after the tab's splits, with Put Back, Close Split, the three other corners and Tuck Away as custom actions. The sliver is a button named Show and the float's title.

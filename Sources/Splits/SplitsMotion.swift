@@ -90,7 +90,8 @@ import SwiftUI
     /// between a closing split and the neighbor taking its room rides that neighbor's edge across. The first layout, a
     /// new size and Reduce Motion put everything in place at once, with nothing fading, since a canvas fading in or out
     /// would show the bare material behind it. A split coming back from the float flies from where the float showed it,
-    /// over its neighbors, as their dividers open its place onto an empty canvas.
+    /// over its neighbors, as their dividers open its place onto an empty canvas, or into a tab of its own in its first
+    /// layout.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
         _ = frames
         defer { arrivals = [:] }
@@ -99,7 +100,8 @@ import SwiftUI
         let before = self.layout
         var targets = tab.tree.frames(in: bounds, spacing: SplitsView.spacing)
         if let maximized = layout.maximized { targets.splits[maximized] = bounds }
-        let settles = animated && bounds == self.layout?.bounds && clock.isAttached && !Motion.reducesMotion
+        let isPlaced = self.layout.map { $0.bounds == bounds } ?? !arrivals.isEmpty
+        let settles = animated && isPlaced && clock.isAttached && !Motion.reducesMotion
         let spring = settles ? Motion.settle : nil
         // The same splits arranged anew means one moved, and a move focuses the split it moves.
         var moved: UUID?

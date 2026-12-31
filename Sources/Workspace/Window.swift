@@ -223,7 +223,7 @@ import Observation
 
     /// Whether a split of `tab` has something to float over: the tab's other splits, the window's other tabs, or a
     /// float that would go back first.
-    func canFloat(from tab: Tab) -> Bool { tab.splits.count > 1 || tabs.count > 1 || float != nil }
+    func canFloat(from tab: Tab) -> Bool { tab.splits.count > 1 || allTabs.count > 1 }
 
     /// Marks the selected tab and unmarks the rest, writing only the tabs that change.
     private func markSelection() {
@@ -269,17 +269,17 @@ import Observation
         return index
     }
 
-    /// Takes a split out of the window in a tab of its own, with where it was. The float has its tab already, and a
-    /// tab's only split takes its tab along. It's nil for a split that isn't in `tab`, or one that has the window to
+    /// Takes a tab out of the window, or a split of it in a tab of its own, with where it was. The float has its tab
+    /// already, and a tab's only split takes its tab along. It's nil for one that isn't here, or that has the window to
     /// itself, which leaves with its window.
-    func lift(_ split: Split, from tab: Tab) -> (tab: Tab, origin: Origin)? {
-        guard tab.splits[split.id] != nil else { return nil }
+    func lift(_ split: Split? = nil, from tab: Tab) -> (tab: Tab, origin: Origin)? {
+        if let split, tab.splits[split.id] == nil { return nil }
         if let float, float.tab === tab {
             self.float = nil
             return (tab, float.origin)
         }
         let tree = tab.tree
-        if tab.remove(split.id) != nil { return (Tab(split, from: tab), .split(tab: tab.id, tree: tree)) }
+        if let split, tab.remove(split.id) != nil { return (Tab(split, from: tab), .split(tab: tab.id, tree: tree)) }
         return remove(tab).map { (tab, .tab(index: $0)) }
     }
 

@@ -5,7 +5,8 @@ import Thrush
 /// tab's terminals stay current, and only the shown one takes clicks. Each tab's canvas joins the hierarchy on a
 /// display frame of its own, so no frame builds more than one tab's views: a new tab's on the frame after it opens, and
 /// a restored tab's after the window's first frame, the selected tab ahead of the rest. Until the selected tab's
-/// canvas joins, the window keeps showing the tab it showed, so no frame shows a blank canvas.
+/// canvas joins, the window keeps showing the tab it showed, and a window's only tab joins at once, so no frame shows a
+/// blank canvas.
 struct WindowContent: View {
     let controller: WindowController
     /// The tabs whose canvases are in the hierarchy. A window opens with its selected tab's alone.
@@ -27,7 +28,7 @@ struct WindowContent: View {
             // Each canvas runs up under the strip, and the terminal keeps its grid below it.
             TabLayout {
                 // The body reads no tab's selection, so a switch reruns only the two canvases it changes.
-                ForEach(window.tabs.filter { joined.contains($0.id) }) { tab in
+                ForEach(window.tabs.filter { joined.contains($0.id) || window.tabs.count == 1 }) { tab in
                     TabCanvas(tab: tab, controller: controller, isLeaving: tab.id == leaving)
                         .transition(.identity)
                 }

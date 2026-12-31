@@ -154,7 +154,7 @@ import SwiftUI
             guard let window = source.window else { return cancel() }
             isDone = true
             chip.open(split == nil ? window.frame.size : splitSize) { [self] frame in
-                if split != nil || source.model.tabs.count > 1 {
+                if split != nil || source.model.allTabs.count > 1 {
                     handOff()
                     Workspace.shared.moveToNewWindow(split, of: tab, from: source.model, frame: frame)
                     Self.fadeIn(Self.window(holding: split?.id ?? tab.focus))

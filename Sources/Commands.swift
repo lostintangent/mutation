@@ -157,7 +157,7 @@ struct WorkspaceCommands: Commands {
             Button("Move Tab to New Window", symbol: Symbol.moveToNewWindow) {
                 if let window { workspace.moveToNewWindow(of: window.selectedTab, from: window) }
             }
-                .disabled(!shown.hasOtherTabs)
+                .disabled(!shown.hasOtherTabs && !shown.hasFloat)
             Button("Merge All Windows", symbol: Symbol.mergeAllWindows) {
                 if let window { workspace.mergeAllWindows(into: window) }
             }
@@ -341,7 +341,7 @@ struct MenuState: Equatable {
     var hasRecents = false
     var hasWindow = false
     var hasOtherWindows = false
-    /// How many tabs the window has, and whether it has another to show or move.
+    /// How many tabs the window has, and whether it has another to show.
     var tabs = 0
     var hasOtherTabs: Bool { tabs > 1 }
     var canRename = false
