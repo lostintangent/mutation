@@ -600,8 +600,8 @@ import Thrush
         var windows: [Window]
         /// The window that was in front.
         var front: UUID?
-        var favorites: [Location]?
-        var recents: [Location]?
+        var favorites: [Location] = []
+        var recents: [Location] = []
         var quick: Split?
     }
 
@@ -697,8 +697,8 @@ import Thrush
             return window
         }
         front = windows.first { $0.id == saved.front }
-        favorites = saved.favorites ?? []
-        recents = saved.recents ?? []
+        favorites = saved.favorites
+        recents = saved.recents
         quick = saved.quick.map { saved in
             let split = makeTerminal(id: saved.id, in: saved.location)
             split.zoom = saved.zoom ?? 0

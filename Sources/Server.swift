@@ -54,7 +54,7 @@ package enum Server {
 
     /// Closes every terminal along with the server, which starts again when the app next opens.
     static func end() {
-        guard override == nil, let process = TerminalServer.process(file: file) ?? unlocked()?.process else { return }
+        guard override == nil, let process = TerminalServer.process(file: file) else { return }
         kill(process, SIGTERM)
     }
 
@@ -63,12 +63,10 @@ package enum Server {
     /// again within a moment, which the app waits for so its terminals attach to this build rather than reconnect to
     /// it.
     package static func update() {
-        guard override == nil else { return }
-        cross()
-        TerminalServer.update(file: file)
+        if override == nil { TerminalServer.update(file: file) }
     }
 
-    private static var isRunning: Bool { TerminalServer.process(file: file) != nil || unlocked() != nil }
+    private static var isRunning: Bool { TerminalServer.process(file: file) != nil }
 
     /// Asks launchd to start a login item, and whether it took the request.
     private static func kickstart(_ label: String) -> Bool {
@@ -98,76 +96,6 @@ package enum Server {
         server.standardInput = FileHandle.nullDevice
         server.standardOutput = FileHandle.nullDevice
         try server.run()
-    }
-
-    // MARK: The crossing
-
-    // A server from before Mutation ran `TerminalServer(file:)` holds no lock on the file, so `TerminalServer` sees no
-    // server, and the app would start a second one beside it that strands every terminal. Mutation can delete this
-    // section, with `isServer`, `command(of:)` and their test, once every installed server has run a build that runs
-    // `TerminalServer(file:)`.
-
-    /// What the file records, as much as the crossing reads.
-    private struct Recorded: Decodable {
-        var process: Int32?
-        /// The build the server runs, which a server from before the handoff doesn't record.
-        var build: String?
-        /// Where a server on `TerminalServer(file:)` runs from, which it records once it listens.
-        var executable: String?
-    }
-
-    /// The server from before `TerminalServer(file:)` that runs without the file's lock, if one does.
-    private static func unlocked() -> (process: Int32, build: String?)? {
-        guard TerminalServer.process(file: file) == nil, let recorded = recorded(), recorded.executable == nil,
-              let process = recorded.process, isServer(process) else { return nil }
-        return (process, recorded.build)
-    }
-
-    private static func recorded() -> Recorded? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
-        return try? JSONDecoder().decode(Recorded.self, from: data)
-    }
-
-    /// Moves a server from before `TerminalServer(file:)` onto this build once, which takes the file's lock and keeps
-    /// every terminal, its port and its secret. A server from before the handoff records no build and would end on the
-    /// signal, so it runs on as it is until Close All Terminals ends it, and so does one that another copy of the app
-    /// runs, which would only run itself again.
-    private static func cross() {
-        guard let server = unlocked(), server.build != nil, let path = command(of: server.process)?.path,
-              let executable = Bundle.main.executableURL,
-              URL(filePath: path).resolvingSymlinksInPath() == executable.resolvingSymlinksInPath() else { return }
-        kill(server.process, SIGHUP)
-        let deadline = ContinuousClock.now + .seconds(2)
-        while recorded()?.executable == nil, ContinuousClock.now < deadline { usleep(10_000) }
-    }
-
-    /// Whether a process is a server this app's executable runs, from this version or another, and not another program
-    /// that took its number since. Its arguments tell, since the kernel keeps them, while an update takes the server's
-    /// executable out from under it.
-    private static func isServer(_ process: Int32) -> Bool {
-        guard process > 0, let executable = Bundle.main.executableURL, let command = command(of: process) else {
-            return false
-        }
-        return isServer(command.arguments, executable: executable.lastPathComponent)
-    }
-
-    static func isServer(_ arguments: [String], executable: String) -> Bool {
-        arguments.count == 2 && URL(filePath: arguments[0]).lastPathComponent == executable && arguments[1] == argument
-    }
-
-    /// The path a process's executable ran from, which an update leaves naming the new build, and its arguments, the
-    /// first naming the executable as it was run, as the kernel keeps them while it runs.
-    static func command(of process: Int32) -> (path: String, arguments: [String])? {
-        var name = [CTL_KERN, KERN_PROCARGS2, process]
-        var size = 0
-        guard sysctl(&name, 3, nil, &size, nil, 0) == 0 else { return nil }
-        var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&name, 3, &buffer, &size, nil, 0) == 0, size > 4 else { return nil }
-        let count = buffer.withUnsafeBytes { Int($0.loadUnaligned(as: Int32.self)) }
-        // The count, the executable's path, then each argument, every string ending in zeros.
-        let strings = buffer[4..<size].split(separator: 0).prefix(count + 1).map { String(decoding: $0, as: UTF8.self) }
-        guard let path = strings.first else { return nil }
-        return (path, Array(strings.dropFirst()))
     }
 
     // MARK: The server

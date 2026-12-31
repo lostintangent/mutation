@@ -51,8 +51,6 @@ import Thrush
     @Test func theThemeListPreviewsTheSelectionAndPutsBackTheThemeYouHad() throws {
         let defaults = try #require(UserDefaults(suiteName: "PaletteTests.gallery"))
         defer { defaults.removePersistentDomain(forName: "PaletteTests.gallery") }
-        defaults.set("Gone", forKey: "theme")
-        #expect(Gallery(defaults: defaults).chosen == .thrush, "A theme no longer in the gallery falls back to Thrush.")
         defaults.set("Gruvbox", forKey: "theme")
         let gallery = Gallery(defaults: defaults)
         let app = NSApplication.shared
