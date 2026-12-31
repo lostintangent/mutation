@@ -73,9 +73,6 @@ extension NSEvent.ModifierFlags {
 @MainActor @Observable package final class HotkeyListener {
     static let shared = HotkeyListener()
 
-    /// The defaults key Settings keeps the hotkey under.
-    package nonisolated static let key = "quickTerminalHotkey"
-
     /// Whether Settings is recording a new hotkey, while the old one types into it rather than calling the sheet.
     private(set) var isRecording = false { didSet { listen() } }
     /// The hotkey it listens for.
@@ -87,7 +84,7 @@ extension NSEvent.ModifierFlags {
     /// Listens for the hotkey Settings holds now. It goes through the system's hotkeys, which need no Accessibility
     /// permission. The system keeps a key from Mutation that another app has.
     func listen() {
-        let saved = isRecording ? nil : UserDefaults.standard.string(forKey: Self.key).flatMap(Hotkey.init(rawValue:))
+        let saved = isRecording ? nil : TerminalSettings().hotkey
         guard saved != hotkey else { return }
         hotkey = saved
         if handler == nil {
@@ -128,13 +125,12 @@ extension NSEvent.ModifierFlags {
     }
 
     private func record(_ key: NSEvent) {
-        let defaults = UserDefaults.standard
         switch Int(key.keyCode) {
         case kVK_Escape: break
-        case kVK_Delete, kVK_ForwardDelete: defaults.removeObject(forKey: Self.key)
+        case kVK_Delete, kVK_ForwardDelete: TerminalSettings().hotkey = nil
         default:
             guard let hotkey = Hotkey(key) else { return NSSound.beep() }
-            defaults.set(hotkey.rawValue, forKey: Self.key)
+            TerminalSettings().hotkey = hotkey
         }
         stopRecording()
     }

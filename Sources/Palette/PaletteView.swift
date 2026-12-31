@@ -210,7 +210,7 @@ private struct Field: NSViewRepresentable {
             let change = field.stringValue.difference(from: palette.typed)
             if palette.selectedRow?.setting == .fontSize, change.removals.isEmpty, change.insertions.count == 1,
                case .insert(_, let key, _) = change.insertions[0], let step = Setting.steps[key] {
-                Setting.fontSize.step(by: step)
+                Setting.stepFontSize(by: step)
                 field.stringValue = palette.typed
                 return
             }

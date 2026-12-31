@@ -36,12 +36,7 @@ package enum Tool {
         let own = canonical(folder.path(percentEncoded: false))
         for entry in path.split(separator: ":") where entry.hasPrefix("/") && canonical(String(entry)) != own {
             let tool = URL(filePath: String(entry), directoryHint: .isDirectory).appending(path: name)
-            var isFolder: ObjCBool = false
-            let file = tool.path(percentEncoded: false)
-            if FileManager.default.fileExists(atPath: file, isDirectory: &isFolder), !isFolder.boolValue,
-               FileManager.default.isExecutableFile(atPath: file) {
-                return tool
-            }
+            if FileManager.default.runs(tool.path(percentEncoded: false)) { return tool }
         }
         return nil
     }

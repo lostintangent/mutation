@@ -198,10 +198,10 @@ import Thrush
         host.frame = bounds
     }
 
-    /// Closes the palette, puts back what the list changed, and gives the keyboard back.
-    func cancel() {
+    /// Closes the palette, puts back what the list changed, and gives the keyboard back unless something else has it.
+    func cancel(refocus: Bool = true) {
         guard let list else { return }
-        close()
+        close(refocus: refocus)
         list.cancel?()
     }
 
@@ -217,7 +217,7 @@ import Thrush
         guard isOpen else { return }
         if let setting = row.setting {
             row.perform(option)
-            if setting.kind == .toggle { announce(row) }
+            if case .toggle = setting.control { announce(row) }
             return
         }
         close()
@@ -234,23 +234,23 @@ import Thrush
     func keyboardLeft() {
         guard isOpen else { return }
         Task { @MainActor [weak self] in
-            guard let self, let list, let window = controller.window, !hasKeyboard else { return }
+            guard let self, isOpen, let window = controller.window, !hasKeyboard else { return }
             let responder = window.firstResponder
             if responder === window || host.map({ (responder as? NSView)?.isDescendant(of: $0) == true }) == true {
                 if let field { window.makeFirstResponder(field) }
-                return
+            } else {
+                cancel(refocus: false)
             }
-            keyboard = nil
-            self.list = nil
-            fadeOut()
-            list.cancel?()
         }
     }
 
-    private func close() {
+    private func close(refocus: Bool = true) {
         list = nil
-        fadeOut()
-        guard let window = controller.window else { return }
+        HotkeyListener.shared.stopRecording()
+        appearance.move(to: 0, on: Motion.fade(0.1))
+        clock.start()
+        defer { keyboard = nil }
+        guard refocus, let window = controller.window else { return }
         // A split the tab no longer focuses, as when it closed or a new tab opened just before the palette, leaves the
         // keyboard to the one the tab focuses now.
         if let view = keyboard as? NSView, view.window === window,
@@ -259,13 +259,6 @@ import Thrush
         } else {
             controller.keyboard.returnToSplit()
         }
-        keyboard = nil
-    }
-
-    private func fadeOut() {
-        HotkeyListener.shared.stopRecording()
-        appearance.move(to: 0, on: Motion.fade(0.1))
-        clock.start()
     }
 
     /// Closes the location field and gives its split the keyboard back, as the palette takes the field's place.

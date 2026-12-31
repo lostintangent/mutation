@@ -18,9 +18,9 @@ struct TerminalSettings: DynamicProperty {
     @AppStorage("showsSizeWhileResizing") var showsSizeWhileResizing = true
     @AppStorage("asksBeforeClosing") var asksBeforeClosing = true
     @AppStorage("asksBeforePasting") var asksBeforePasting = true
-    /// The quick terminal's hotkey, as `Hotkey` names it, or none.
-    @AppStorage(HotkeyListener.key) var hotkey: String?
-    @AppStorage(QuickTerminal.menuBarItemKey) var showsMenuBarItem = true
+    /// The quick terminal's hotkey, or none.
+    @AppStorage("quickTerminalHotkey") var hotkey: Hotkey?
+    @AppStorage("showsMenuBarItem") var showsMenuBarItem = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isOpaque) private var isOpaque
 

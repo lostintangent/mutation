@@ -40,7 +40,7 @@ extension Palette {
                     workspace.open(location, in: window, inSplit: option)
                 }
             }
-        let settings = Setting.allCases.map { setting in
+        let settings = Setting.all.map { setting in
             Row(id: "setting \(setting.title)", icon: .symbol(setting.symbol), title: setting.title,
                 detail: .setting(setting)) { _ in
                 let controller = workspace.controller(of: window)
@@ -70,7 +70,7 @@ extension Palette {
                 return menu.items.filter { item in
                     item.isEnabled && !item.isHidden && !item.isAlternate && !item.isSeparatorItem
                         && item.submenu == nil && item.action != nil && !(item.target is NSWindow)
-                        && item.title != command && !showsTab(item) && Setting(rawValue: item.title) == nil
+                        && item.title != command && !showsTab(item) && !Setting.all.contains { $0.title == item.title }
                 }
             }
     }

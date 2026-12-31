@@ -41,7 +41,7 @@ struct SettingsList: View {
             }
         }
         // The rows and a page cross-fade, while the list's height travels and its top stays put.
-        .animation(.easeOut(duration: 0.12), value: page?.setting)
+        .animation(.easeOut(duration: 0.12), value: page?.setting.id)
         .frame(height: shown, alignment: .top)
         .clipped()
         .animation(Motion.animation(Motion.glide), value: shown)
@@ -50,7 +50,7 @@ struct SettingsList: View {
         .accessibilityLabel("Settings")
         .background(ListKeyboard(list: .settings, controller: controller, command: command, type: type))
         .onAppear {
-            selection = controller.strip.listSelectsFirst ? Setting.allCases.first : nil
+            selection = controller.strip.listSelectsFirst ? Setting.all.first : nil
             stillPoint = NSEvent.mouseLocation
         }
         .onDisappear(perform: cancelPage)
@@ -63,7 +63,7 @@ struct SettingsList: View {
     private func rows(room: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(Setting.allCases, id: \.self) { setting in
+                ForEach(Setting.all) { setting in
                     if setting.startsGroup { Hairline() }
                     SettingRow(setting: setting, isSelected: selection == setting)
                         .glassRow(isSelected: selection == setting)
@@ -86,8 +86,8 @@ struct SettingsList: View {
     }
 
     /// The rows' height, with a hairline before each group but the first.
-    private static let rowsHeight = CGFloat(Setting.allCases.count) * GlassRow.height
-        + CGFloat(Setting.allCases.filter(\.startsGroup).count) * Hairline.height
+    private static let rowsHeight = CGFloat(Setting.all.count) * GlassRow.height
+        + CGFloat(Setting.all.filter(\.startsGroup).count) * Hairline.height
 
     /// Acts on a row, and shows a choice's page.
     private func act(_ setting: Setting?) {
@@ -104,7 +104,7 @@ struct SettingsList: View {
             self.page = page
             preview(page.selection)
         } else {
-            selection = Setting.allCases.step(from: selection, by: step)
+            selection = Setting.all.step(from: selection, by: step)
         }
     }
 
@@ -112,7 +112,7 @@ struct SettingsList: View {
         switch selector {
         case #selector(NSResponder.moveUp(_:)): move(-1)
         case #selector(NSResponder.moveDown(_:)): move(1)
-        case #selector(NSResponder.moveRight(_:)): if page == nil, selection?.kind == .choice { act(selection) }
+        case #selector(NSResponder.moveRight(_:)): if page == nil, case .choice? = selection?.control { act(selection) }
         case #selector(NSResponder.moveLeft(_:)): back(keeping: nil)
         case #selector(NSResponder.insertNewline(_:)): activate()
         case #selector(NSResponder.cancelOperation(_:)): if page == nil { controller.closeList() } else { back(keeping: nil) }
@@ -128,7 +128,7 @@ struct SettingsList: View {
     /// Steps Font Size with a key such as `+`, acts with Space, and selects a row by its name otherwise.
     private func type(_ text: String) {
         if page == nil, selection == .fontSize, text.count == 1, let step = text.first.flatMap({ Setting.steps[$0] }) {
-            Setting.fontSize.step(by: step)
+            Setting.stepFontSize(by: step)
         } else if text == " ", !isTyping {
             activate()
         } else {
@@ -146,7 +146,7 @@ struct SettingsList: View {
             page.selection = row.id
             self.page = page
             preview(row.id)
-        } else if let setting = Setting.allCases.first(where: { $0.title.lowercased().hasPrefix(prefix) }) {
+        } else if let setting = Setting.all.first(where: { $0.title.lowercased().hasPrefix(prefix) }) {
             selection = setting
         }
     }

@@ -14,21 +14,15 @@ extension TerminalSettings {
     /// The user's login shell, which new terminals start unless Settings names another, or zsh as the server takes it.
     static var loginShell: String {
         let shell = getpwuid(getuid()).map { String(cString: $0.pointee.pw_shell) } ?? ""
-        return runs(shell) ? shell : "/bin/zsh"
+        return FileManager.default.runs(shell) ? shell : "/bin/zsh"
     }
 
     /// The shells /etc/shells lists that can run, which the system offers as login shells.
     static func listedShells() -> [String] {
         let list = (try? String(contentsOfFile: "/etc/shells", encoding: .utf8)) ?? ""
-        let shells = list.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter(runs)
+        let shells = list.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter(FileManager.default.runs)
         return shells.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-    }
-
-    /// Whether the server would start the shell at `path`, which needs an absolute path to a file that runs.
-    static func runs(_ path: String) -> Bool {
-        var isFolder: ObjCBool = false
-        return path.hasPrefix("/") && FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
-            && !isFolder.boolValue && FileManager.default.isExecutableFile(atPath: path)
     }
 
     /// Picks any shell that runs in the system's open panel, as a sheet on the key window, starting where Homebrew puts
@@ -53,6 +47,15 @@ extension TerminalSettings {
     }
 }
 
+extension FileManager {
+    /// Whether a path is absolute and names a file that runs, as the server needs of a shell.
+    func runs(_ path: String) -> Bool {
+        var isFolder: ObjCBool = false
+        return path.hasPrefix("/") && fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue
+            && isExecutableFile(atPath: path)
+    }
+}
+
 /// Lets the shell's open panel go into any folder and choose only a file that runs.
 @MainActor private final class ShellPanel: NSObject, NSOpenSavePanelDelegate {
     static let shared = ShellPanel()
@@ -61,6 +64,6 @@ extension TerminalSettings {
         var isFolder: ObjCBool = false
         let path = url.path(percentEncoded: false)
         return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
-            || TerminalSettings.runs(path)
+            || FileManager.default.runs(path)
     }
 }

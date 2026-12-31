@@ -8,8 +8,6 @@ import SwiftUI
 @MainActor @Observable package final class QuickTerminal: NSObject, NSWindowDelegate {
     package static let shared = QuickTerminal()
 
-    /// The defaults key Settings keeps the menu bar item under.
-    nonisolated static let menuBarItemKey = "showsMenuBarItem"
     /// The share of each screen's height the sheet takes there, by the screen's name.
     private static let sharesKey = "quickTerminalHeights"
 
@@ -239,7 +237,7 @@ import SwiftUI
 
     private func applySettings() {
         HotkeyListener.shared.listen()
-        let showsItem = UserDefaults.standard.object(forKey: Self.menuBarItemKey) as? Bool ?? true
+        let showsItem = TerminalSettings().showsMenuBarItem
         if showsItem, item == nil {
             item = makeItem()
         } else if !showsItem, let item {

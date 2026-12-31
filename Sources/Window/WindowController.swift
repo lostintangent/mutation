@@ -241,7 +241,7 @@ import Thrush
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         keyboard.cancel()
-        palette.cancel()
+        palette.cancel(refocus: false)
         for clock in clocks { clock.attach(to: nil) }
         closeList(refocus: false)
         strip.card.onChange = nil

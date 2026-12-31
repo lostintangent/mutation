@@ -33,7 +33,7 @@ struct SettingRow: View {
     }
 
     @ViewBuilder private var value: some View {
-        switch setting.kind {
+        switch setting.control {
         case .choice:
             HStack(spacing: 6) {
                 Text(setting.value(in: settings))
@@ -44,8 +44,8 @@ struct SettingRow: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
-        case .toggle:
-            Toggle(setting.title, isOn: .constant(setting.isOn(in: settings)))
+        case .toggle(let saved):
+            Toggle(setting.title, isOn: .constant(settings[keyPath: saved]))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
@@ -71,7 +71,7 @@ struct SettingRow: View {
             .frame(width: 18, height: 18)
             .background(.primary.opacity(0.10), in: Circle())
             .contentShape(Circle())
-            .onTapGesture { setting.step(by: points) }
+            .onTapGesture { Setting.stepFontSize(by: points) }
     }
 }
 
@@ -118,17 +118,17 @@ private struct SettingAccessibility: ViewModifier {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(setting.title)
             .accessibilityValue(setting.value(in: settings))
-            .accessibilityAddTraits(setting.kind == .toggle ? .isToggle : [])
-        if setting.kind == .size {
+        switch setting.control {
+        case .toggle: element.accessibilityAddTraits(.isToggle)
+        case .size:
             element.accessibilityAdjustableAction { direction in
                 switch direction {
-                case .increment: setting.step(by: 1)
-                case .decrement: setting.step(by: -1)
+                case .increment: Setting.stepFontSize(by: 1)
+                case .decrement: Setting.stepFontSize(by: -1)
                 @unknown default: break
                 }
             }
-        } else {
-            element
+        case .choice, .hotkey: element
         }
     }
 }

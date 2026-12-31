@@ -47,7 +47,9 @@ import Thrush
         let saved = defaults.object(forKey: "fontFamily")
         defer { defaults.set(saved, forKey: "fontFamily") }
         defaults.set("Monaco", forKey: "fontFamily")
-        let list = try #require(Setting.font.choices)
+        var shown: Palette.List?
+        Setting.font.act(in: nil) { shown = $0 }
+        let list = try #require(shown)
         let rows = list.sections("").flatMap(\.rows)
         #expect(rows.first?.title == "SF Mono" && list.chosen == "Monaco")
         let menlo = try #require(rows.first { $0.id == "Menlo" })
