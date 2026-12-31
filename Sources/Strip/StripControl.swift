@@ -33,8 +33,6 @@ struct StripControl: NSViewRepresentable {
             case sound(UUID, CGPoint)
             /// A tab, which a drag moves.
             case tab
-            /// The empty row, which moves the window, and where the pointer and the window were.
-            case row(mouse: CGPoint, origin: CGPoint, isOffered: Bool)
         }
 
         init(_ controller: WindowController) {
@@ -111,7 +109,9 @@ struct StripControl: NSViewRepresentable {
                 default: window.performZoom(nil)
                 }
             } else {
-                press = .row(mouse: NSEvent.mouseLocation, origin: window.frame.origin, isOffered: false)
+                // The window server moves the window from here, so it tiles at a screen's edges and moves between
+                // Spaces as it does from a title bar.
+                window.performDrag(with: event)
             }
         }
 
@@ -135,8 +135,6 @@ struct StripControl: NSViewRepresentable {
                 press = .tab
                 motion.press(slot, at: start)
                 dragTab(event)
-            case .row(let mouse, let origin, let isOffered):
-                dragWindow(event, from: mouse, origin, isOffered: isOffered)
             case .button, .close, nil:
                 break
             }
@@ -148,25 +146,6 @@ struct StripControl: NSViewRepresentable {
                 controller.move = motion.drag(to: location(event)).flatMap { Move($0, from: controller) }
             }
             controller.move?.drag(to: NSEvent.mouseLocation)
-        }
-
-        /// Moves the window by its empty row. On some Macs the window server takes a drag it's handed from a drag event,
-        /// and on others it declines at once, so the strip offers it the drag, and moves the window itself if it's
-        /// declined.
-        private func dragWindow(_ event: NSEvent, from start: CGPoint, _ origin: CGPoint, isOffered: Bool) {
-            guard let window else { return }
-            if !isOffered {
-                press = .row(mouse: start, origin: origin, isOffered: true)
-                window.performDrag(with: event)
-                // Once the window server has moved the window, the drag is over.
-                guard window.frame.origin == origin else { return press = nil }
-            }
-            // The window follows the pointer, and its top stays below the menu bar of the screen the pointer is on.
-            let mouse = NSEvent.mouseLocation
-            let frame = CGRect(origin: CGPoint(x: origin.x + mouse.x - start.x, y: origin.y + mouse.y - start.y),
-                               size: window.frame.size)
-            let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? window.screen
-            window.setFrameOrigin(window.constrainFrameRect(frame, to: screen).origin)
         }
 
         override func mouseUp(with event: NSEvent) {
@@ -195,7 +174,7 @@ struct StripControl: NSViewRepresentable {
                 } else {
                     motion.endPress()
                 }
-            case .row, nil:
+            case nil:
                 break
             }
         }
