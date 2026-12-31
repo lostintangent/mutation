@@ -30,6 +30,11 @@ struct PaletteView: View {
             .allowsHitTesting(palette.isOpen)
             .accessibilityHidden(!palette.isShown)
             .ignoresSafeArea()
+            // A font the list previews is saved as it's shown, so quitting with the palette open puts back the one in
+            // use, as Settings' page does.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                palette.list?.cancel?()
+            }
         }
     }
 

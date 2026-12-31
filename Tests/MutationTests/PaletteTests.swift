@@ -102,6 +102,23 @@ import Thrush
         #expect(gallery.inUse == .thrush)
     }
 
+    /// A font the list previews is saved as it's shown, and quitting with the list open puts back the one in use.
+    @Test func quittingPutsBackTheFontTheListPreviews() throws {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "fontFamily")
+        defer { defaults.set(saved, forKey: "fontFamily") }
+        defaults.set("Monaco", forKey: "fontFamily")
+        let controller = WindowController(window: Window(tabs: [Tab(.terminal())]))
+        let window = try #require(controller.window)
+        defer { window.close() }
+
+        Setting.font.act(in: window) { controller.palette.show($0) }
+        controller.palette.typed = "menlo"
+        #expect(TerminalSettings().fontFamily == "Menlo")
+        NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: NSApp)
+        #expect(TerminalSettings().fontFamily == "Monaco")
+    }
+
     /// A setting's row acts with the palette open, since the next setting may want changing too.
     @Test func aSettingActsWithThePaletteOpen() throws {
         let defaults = UserDefaults.standard
