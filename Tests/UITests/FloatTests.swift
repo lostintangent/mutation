@@ -165,4 +165,24 @@ final class FloatTests: AppTestCase {
         XCTAssertEqual(home.minY, neighbor.minY, accuracy: 2, "The float should go back among its tab's splits.")
         XCTAssertLessThan(home.width, window.frame.width / 2, "The float should go back beside the split it left.")
     }
+
+    /// Ends the shell left in a window's only tab while a split floats over it, and the float flies into the window as
+    /// its tab rather than leaving with the window.
+    func testAFloatBecomesItsWindowsLastTab() throws {
+        try launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let first = run("echo one")
+        app.typeKey("d", modifierFlags: .command)
+        let second = run("echo two", notIn: [first])
+        app.typeKey("f", modifierFlags: [.command, .option])
+        _ = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
+        run("echo three", in: first)
+        app.typeText("exit\n")
+        XCTAssertTrue(wait { self.terminal(first) == nil }, "The shell's tab should close. \(app.debugDescription)")
+        let tab = restingFrame(of: try XCTUnwrap(terminal(second), "The float should become the window's tab. "
+                                                    + app.debugDescription))
+        XCTAssertGreaterThan(tab.width, window.frame.width - 20, "The float should fill the window as its tab.")
+        save("float-last-tab")
+    }
 }
