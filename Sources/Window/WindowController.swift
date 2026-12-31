@@ -101,11 +101,6 @@ import Thrush
         if float.hasKeyboard, model.selectedTab.splits[float.split.id] != nil { keyboard.focus(float.split.id) }
     }
 
-    /// Closes the window's float, which ⇧⌘T brings back.
-    func closeFloat() {
-        Workspace.shared.closeFloat(in: model)
-    }
-
     /// Sends a float's sheet after its split as the split goes back: on Settle from its corner into its place in the tab
     /// that shows, or as the chip out of its handle that settles into another tab in the strip on Slide, as a dropped
     /// chip does. With Reduce Motion, or with a chip already in hand, it fades out.

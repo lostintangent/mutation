@@ -224,7 +224,7 @@ struct StripControl: NSViewRepresentable {
             let model = model, controller = controller
             let menu = NSMenu()
             menu.addItem(MenuItem("New Tab After", Symbol.newTab) { workspace.newTab(in: model, after: tab) })
-            let move = MenuItem("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(tab, from: model) }
+            let move = MenuItem("Move Tab to New Window", Symbol.moveToNewWindow) { workspace.moveToNewWindow(of: tab, from: model) }
             move.isEnabled = model.tabs.count > 1
             menu.addItem(move)
             menu.addItem(.separator())

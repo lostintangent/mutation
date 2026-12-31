@@ -80,7 +80,7 @@ import SwiftUI
 
     /// Whether a split has closed, though its view may still be on its way out of the window.
     private func hasClosed(_ split: UUID) -> Bool {
-        !model.tabs.contains { $0.splits[split] != nil } && model.float?.split.id != split
+        !model.allTabs.contains { $0.splits[split] != nil }
     }
 
     /// Stops moving the keyboard to a split and drops the keys typed for it, as something else, such as the location
@@ -155,14 +155,7 @@ import SwiftUI
         holder = split
         if pending != nil { return ask() }
         guard !controller.palette.isOpen, controller.strip.list == nil else { return }
-        if let float = model.float, float.split.id == split {
-            if !float.hasKeyboard { float.hasKeyboard = true }
-            return
-        }
-        let tab = model.selectedTab
-        guard tab.splits[split] != nil else { return }
-        if model.float?.hasKeyboard == true { model.float?.hasKeyboard = false }
-        if tab.focus != split { tab.focus = split }
+        model.focus(split)
     }
 
     fileprivate func left(_ split: UUID) {

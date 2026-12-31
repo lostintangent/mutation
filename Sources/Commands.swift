@@ -158,7 +158,7 @@ struct WorkspaceCommands: Commands {
             }
                 .disabled(!shown.hasWindow)
             Button("Move Tab to New Window", symbol: Symbol.moveToNewWindow) {
-                if let window { workspace.moveToNewWindow(window.selectedTab, from: window) }
+                if let window { workspace.moveToNewWindow(of: window.selectedTab, from: window) }
             }
                 .disabled(!shown.hasOtherTabs)
             Button("Merge All Windows", symbol: Symbol.mergeAllWindows) {
@@ -173,7 +173,9 @@ struct WorkspaceCommands: Commands {
             }
             Divider()
             ForEach(SplitTree.Direction.allCases, id: \.self) { direction in
-                Button("Focus Split \(direction.name)", symbol: Symbol.focus(direction)) { focus(direction) }
+                Button("Focus Split \(direction.name)", symbol: Symbol.focus(direction)) {
+                    if let window { window.neighbor(toward: direction).map(window.focus) }
+                }
                     .keyboardShortcut(direction.arrow, modifiers: [.command, .option])
                     .disabled(!shown.neighbors.contains(direction))
             }
@@ -258,20 +260,6 @@ struct WorkspaceCommands: Commands {
         guard let window else { return }
         let index = number == 9 ? window.tabs.count - 1 : number - 1
         if window.tabs.indices.contains(index) { window.selection = window.tabs[index].id }
-    }
-
-    /// Focuses the split beside the focused one in a direction, as ⌥⌘ and an arrow do. The float lies past the
-    /// layout's edges on its corner's two sides, unless it's tucked, and any arrow from it goes back to the split that
-    /// had the keyboard.
-    private func focus(_ direction: SplitTree.Direction) {
-        guard let window else { return }
-        let tab = window.selectedTab
-        if let float = window.float, float.hasKeyboard { return float.hasKeyboard = false }
-        if let next = tab.tree.neighbor(of: tab.focus, toward: direction) {
-            tab.focus = next
-        } else if let float = window.float, !float.isTucked, window.floatCorner.lies(toward: direction) {
-            float.hasKeyboard = true
-        }
     }
 
     /// Moves a divider of the focused split one of its columns or rows toward `direction`, as ⌃⌘ and an arrow do,
@@ -424,12 +412,8 @@ struct MenuState: Equatable {
         hasFloat = window.float != nil
         floatHasKeyboard = window.float?.hasKeyboard ?? false
         canFloat = !floatHasKeyboard && window.canFloat(from: tab)
-        // Every arrow goes back from the float, and the arrows toward it reach it past the layout's edges.
         let directions = SplitTree.Direction.allCases
-        neighbors = Set(directions.filter {
-            floatHasKeyboard || tab.tree.neighbor(of: tab.focus, toward: $0) != nil
-                || window.float?.isTucked == false && window.floatCorner.lies(toward: $0)
-        })
+        neighbors = Set(directions.filter { window.neighbor(toward: $0) != nil })
         if !tab.isMaximized, !floatHasKeyboard {
             dividers = Set(directions.filter { tab.tree.divider(of: tab.focus, toward: $0) != nil })
         }

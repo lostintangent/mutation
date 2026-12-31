@@ -222,9 +222,7 @@ extension Window {
     /// Whether a page in the window, the float's included, is on an address's site, as the page a local address names
     /// stays while a person moves around it.
     func isOpen(_ address: URL) -> Bool {
-        (tabs + (float.map { [$0.tab] } ?? [])).contains { tab in
-            tab.splits.values.contains { $0.page.map { Page.isSameSite($0.address, address) } == true }
-        }
+        allTabs.contains { $0.splits.values.contains { $0.page.map { Page.isSameSite($0.address, address) } == true } }
     }
 }
 

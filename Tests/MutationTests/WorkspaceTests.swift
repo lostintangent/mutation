@@ -109,16 +109,17 @@ import Testing
         let (front, other) = (workspace.windows[0], workspace.windows[1])
         let (target, beside, moved) = (front.tabs[0], front.tabs[1], other.tabs[0])
 
-        workspace.move(moved, from: other, beside: [a], at: .down, in: target)
+        workspace.move(of: moved, from: other, beside: [a], at: .down, in: target)
         #expect(workspace.windows.map(\.id) == [front.id])
         #expect(target.tree.root == .stack(.vertical, [.init(node: .split(a), share: 0.5), .init(node: row.root, share: 0.5)]))
         #expect(target.focus == c && Set(target.splits.keys) == [a, b, c])
 
-        workspace.move(b, from: target, beside: [d], at: .left, in: beside)
+        let (first, second) = (try #require(target.splits[b]), try #require(target.splits[c]))
+        workspace.move(first, of: target, from: front, beside: [d], at: .left, in: beside)
         #expect(target.tree.splits == [a, c] && target.splits[b] == nil)
         #expect(beside.tree.splits == [b, d] && beside.focus == b && beside.splits[b] != nil)
 
-        workspace.move(c, from: target, beside: [a], at: .up, in: target)
+        workspace.move(second, of: target, from: front, beside: [a], at: .up, in: target)
         #expect(target.tree.splits == [c, a] && target.focus == c)
     }
 
@@ -262,14 +263,15 @@ import Testing
 
         workspace.float(try #require(tab.splits[Self.ids.a]))
         window.selection = other.id
-        workspace.move(Self.ids.a, from: try #require(window.float).tab, beside: [Self.ids.c], at: .left, in: other)
+        let float = try #require(window.float)
+        workspace.move(float.split, of: float.tab, from: window, beside: [Self.ids.c], at: .left, in: other)
         #expect(window.float == nil && other.tree.splits == [Self.ids.a, Self.ids.c] && tab.tree.splits == [Self.ids.b])
 
         workspace.float(try #require(other.splits[Self.ids.a]))
-        let floated = try #require(window.float).tab
-        workspace.moveToNewTab(Self.ids.a, from: floated, in: window, at: 0)
-        #expect(window.float == nil && window.tabs.count == 3 && window.tabs[0] === floated)
-        #expect(window.selection == floated.id && floated.tree.splits == [Self.ids.a])
+        let floated = try #require(window.float)
+        workspace.move(floated.split, of: floated.tab, from: window, to: window, at: 0)
+        #expect(window.float == nil && window.tabs.count == 3 && window.tabs[0] === floated.tab)
+        #expect(window.selection == floated.tab.id && floated.tab.tree.splits == [Self.ids.a])
     }
 
     /// A tab's only split takes its tab along, and Put Back opens the tab again where it was. Floating another split
@@ -300,10 +302,30 @@ import Testing
 
         let split = try #require(tab.splits[Self.ids.a])
         workspace.float(split)
-        workspace.closeFloat(in: window)
+        workspace.close(split)
         #expect(window.float == nil && split.isClosed && workspace.canReopen)
         workspace.reopen(in: window)
-        #expect(tab.tree == row && !split.isClosed)
+        #expect(tab.tree == row && tab.focus == split.id && !split.isClosed)
+    }
+
+    /// A window always has a tab, so a float over the last one becomes the window's tab as that one ends, closes or
+    /// moves away, rather than going with it.
+    @Test func aFloatTakesThePlaceOfTheWindowsLastTab() throws {
+        for leaves in ["ends", "closes", "moves"] {
+            let workspace = try Workspace(opening: Self.saved)
+            let window = try #require(workspace.windows.first)
+            let split = try #require(window.tabs[0].splits[Self.ids.a])
+            workspace.close(window.tabs[1], in: window)
+            workspace.float(split)
+            let last = window.selectedTab
+            switch leaves {
+            case "ends": workspace.close(ended: last.focused)
+            case "closes": workspace.close(last.focused)
+            default: workspace.move(of: last, from: window, to: Window(tabs: [Tab(.terminal())]), at: 0)
+            }
+            #expect(workspace.windows.count == 1 && window.float == nil, "\(leaves)")
+            #expect(window.tabs.count == 1 && window.focused === split && !split.isClosed, "\(leaves)")
+        }
     }
 
     /// The workspace saves a float with its window, its corner and where it came from.

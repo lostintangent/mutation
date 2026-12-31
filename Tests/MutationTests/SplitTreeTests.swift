@@ -104,7 +104,6 @@ struct SplitTreeTests {
         #expect(tab.remove(a) === splits[0])
         #expect(tab.reopen(splits[0], from: tree))
         #expect(tab.tree == tree)
-        #expect(tab.focus == a)
 
         // Once the tab changes, the split opens beside the one that took its space.
         _ = tab.remove(a)

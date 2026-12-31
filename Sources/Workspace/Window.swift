@@ -94,9 +94,9 @@ import Observation
         return split
     }
 
-    /// Brings back a split that closed from `tree`, and focuses it. When nothing in the tab has changed since, `tree`
-    /// comes back whole, and otherwise the split opens beside the one that took its space. Returns false when that
-    /// one is gone too.
+    /// Brings back a split that left from `tree`, without focusing it. When nothing in the tab has changed since,
+    /// `tree` comes back whole, and otherwise the split opens beside the one that took its space. Returns false when
+    /// that one is gone too.
     func reopen(_ split: Split, from tree: SplitTree) -> Bool {
         var left = tree
         left.remove(split.id)
@@ -108,7 +108,6 @@ import Observation
             return false
         }
         splits[split.id] = split
-        focus = split.id
         isMaximized = false
         return true
     }
@@ -191,10 +190,35 @@ import Observation
 
     package var selectedTab: Tab { tabs.first { $0.id == selection } ?? tabs[0] }
 
+    /// Every tab: the strip's in order, then the float's.
+    var allTabs: [Tab] { tabs + [float?.tab].compactMap(\.self) }
+    /// The tabs in sight: the selected one and the float's.
+    var shownTabs: [Tab] { [selectedTab] + [float?.tab].compactMap(\.self) }
+    /// Every split in reading order, tab by tab, then the float's.
+    var orderedSplits: [Split] { allTabs.flatMap(\.orderedSplits) }
+
     /// The split that takes keys: the float's while it has the keyboard, or else the selected tab's focused split.
     package var focused: Split {
         if let float, float.hasKeyboard { return float.split }
         return selectedTab.focused
+    }
+
+    /// Gives the keys to a split of the selected tab, or to the float. Any other split changes nothing.
+    func focus(_ split: UUID) {
+        let isFloat = float?.split.id == split
+        guard isFloat || selectedTab.splits[split] != nil else { return }
+        if let float, float.hasKeyboard != isFloat { float.hasKeyboard = isFloat }
+        if !isFloat, selectedTab.focus != split { selectedTab.focus = split }
+    }
+
+    /// The split ⌥⌘ and an arrow toward `direction` gives the keys: the focused split's neighbor there, or past the
+    /// layout's edges the float, which lies on its corner's two sides unless it's tucked. From the float every arrow
+    /// goes back to the split that had them.
+    func neighbor(toward direction: SplitTree.Direction) -> UUID? {
+        let tab = selectedTab
+        if float?.hasKeyboard == true { return tab.focus }
+        return tab.tree.neighbor(of: tab.focus, toward: direction)
+            ?? float.flatMap { !$0.isTucked && floatCorner.lies(toward: direction) ? $0.split.id : nil }
     }
 
     /// Whether a split of `tab` has something to float over: the tab's other splits, the window's other tabs, or a
@@ -210,9 +234,7 @@ import Observation
     var pinnedCount: Int { tabs.prefix { $0.isPinned }.count }
 
     /// Whether a page is open in any tab or split, which keeps room for a page's capsule at the strip's trailing end.
-    var holdsPage: Bool {
-        float?.split.page != nil || tabs.contains { $0.splits.values.contains { $0.page != nil } }
-    }
+    var holdsPage: Bool { allTabs.contains { $0.splits.values.contains { $0.page != nil } } }
 
     /// Puts a tab after the selected one, or at `index`, and selects it unless it's only `selecting` false. A pinned
     /// tab stays among the pinned ones, and any other after them.
@@ -231,13 +253,48 @@ import Observation
         tabs.insert(tab, at: tab.isPinned ? min(index, pinned) : min(max(index, pinned), tabs.count))
     }
 
-    /// Takes a tab out of the window and selects its neighbor, the one after it or, for the last, before it.
+    /// Takes a tab out of the window, selects its neighbor, the one after it or, for the last, before it, and returns
+    /// where it was. A window always has a tab, so a float becomes one in place of the only one. Without a float the only
+    /// one stays, and it's nil.
     func remove(_ tab: Tab) -> Int? {
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return nil }
+        if tabs.count == 1 {
+            guard let alone = float?.tab else { return nil }
+            float = nil
+            tabs.append(alone)
+        }
         tabs.remove(at: index)
         tab.isSelected = false
-        if selection == tab.id, !tabs.isEmpty { selection = tabs[min(index, tabs.count - 1)].id }
+        if selection == tab.id { selection = tabs[min(index, tabs.count - 1)].id }
         return index
+    }
+
+    /// Takes a split out of the window in a tab of its own, with where it was. The float has its tab already, and a
+    /// tab's only split takes its tab along. It's nil for a split that isn't in `tab`, or one that has the window to
+    /// itself, which leaves with its window.
+    func lift(_ split: Split, from tab: Tab) -> (tab: Tab, origin: Origin)? {
+        guard tab.splits[split.id] != nil else { return nil }
+        if let float, float.tab === tab {
+            self.float = nil
+            return (tab, float.origin)
+        }
+        let tree = tab.tree
+        if tab.remove(split.id) != nil { return (Tab(split, from: tab), .split(tab: tab.id, tree: tree)) }
+        return remove(tab).map { (tab, .tab(index: $0)) }
+    }
+
+    /// Puts what ``lift(_:from:)`` or ``remove(_:)`` took back where it was, without changing tabs or focus: a split
+    /// beside the one it left, or the one that took its place, and a tab at its place in the strip. Returns the tab it's
+    /// in now, or nil when its tab has left the window.
+    func putBack(_ tab: Tab, to origin: Origin) -> Tab? {
+        switch origin {
+        case .split(let id, let tree):
+            guard let home = tabs.first(where: { $0.id == id }), home.reopen(tab.focused, from: tree) else { return nil }
+            return home
+        case .tab(let index):
+            insert(tab, at: index, selecting: false)
+            return tab
+        }
     }
 
     func selectTab(offset: Int) {
@@ -247,6 +304,15 @@ import Observation
 }
 
 extension Window {
+    /// Where a tab, or a split in a tab of its own, was in a window, so a float goes back there, and so does what a
+    /// person closed.
+    enum Origin: Equatable {
+        /// Among the splits of a tab, with its tree as it was then.
+        case split(tab: UUID, tree: SplitTree)
+        /// In the strip, at this place.
+        case tab(index: Int)
+    }
+
     /// The split floating over a window's tabs in a small sheet at one of its corners, which stays in sight whichever
     /// tab shows. It keeps where it came from, so Put Back returns it there.
     @MainActor @Observable package final class Float {
@@ -266,14 +332,6 @@ extension Window {
                 case .down: !isTop
                 }
             }
-        }
-
-        /// Where a float came from.
-        enum Origin: Equatable {
-            /// A tab of other splits, with its tree as it was then.
-            case split(tab: UUID, tree: SplitTree)
-            /// Its tab's only split, which took its tab from this place in the strip.
-            case tab(index: Int)
         }
 
         /// The float's split in a tab of its own: the tab it took along, or one it shares nothing else with.

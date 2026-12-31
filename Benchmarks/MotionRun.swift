@@ -398,7 +398,7 @@ import os
                 for _ in 0..<2 {
                     await self.play("Close split") {
                         let count = window.selectedTab.splits.count
-                        self.workspace.close(in: window)
+                        self.workspace.close(window.selectedTab.focused)
                         return window.selectedTab.splits.count == count - 1
                     }
                 }
@@ -463,14 +463,14 @@ import os
             await round {
                 for _ in 0..<4 {
                     await self.play("New Tab at 20") { self.newTab() }
-                    self.workspace.close(in: window)
+                    self.workspace.close(window.selectedTab.focused)
                     await self.rest(0.5)
                     await self.play("Reopen at 20") {
                         let count = window.tabs.count
                         self.workspace.reopen(in: window)
                         return window.tabs.count == count + 1
                     }
-                    self.workspace.close(in: window)
+                    self.workspace.close(window.selectedTab.focused)
                     await self.rest(0.5)
                 }
             }
@@ -949,7 +949,7 @@ import os
             strip.pointerMoved(to: nil)
             if let page = window.tabs.first(where: { !tabs.contains($0.id) }) {
                 window.selection = page.id
-                workspace.close(in: window)
+                workspace.close(window.selectedTab.focused)
             }
             window.selection = selection
             await rest(0.5)

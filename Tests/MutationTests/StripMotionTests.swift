@@ -389,7 +389,7 @@ import Testing
         #expect(strip.gap?.index == 1)
         #expect(gap.minX > strip.frame(of: strip.slots[0]).maxX && gap.maxX < strip.frame(of: strip.slots[1]).minX)
 
-        Workspace().move(tab, from: Window(tabs: [tab]), to: window, at: 1)
+        Workspace().move(of: tab, from: Window(tabs: [tab]), to: window, at: 1)
         strip.pointerMoved(to: CGPoint(x: gap.midX, y: gap.midY))
         strip.sync(width: 900, landing: tab.id)
         let landed = try #require(strip.slots.first { $0.id == tab.id })

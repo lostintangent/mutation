@@ -148,10 +148,7 @@ extension CLI {
             rows.append([split === caller ? "*" : "", String(split.id.uuidString.prefix(8)), tab, place,
                          split.program ?? "-", split.title])
         }
-        for window in workspace.windows {
-            for tab in window.tabs { tab.orderedSplits.forEach { add($0, in: tab.shownTitle) } }
-            if let float = window.float { add(float.split, in: float.tab.shownTitle) }
-        }
+        for tab in workspace.windows.flatMap(\.allTabs) { tab.orderedSplits.forEach { add($0, in: tab.shownTitle) } }
         if let quick = workspace.quick { add(quick, in: "Quick Terminal") }
         let widths = rows[0].indices.map { column in rows.map { $0[column].count }.max() ?? 0 }
         return rows.map { row in
@@ -221,9 +218,7 @@ extension CLI {
     /// characters. Its client connects a moment after the app opens, as when this request opened it, so the request
     /// gives it up to a second. One in a tab that hasn't shown since Mutation started doesn't connect until it shows.
     @MainActor private static func terminal(_ name: String, in workspace: Workspace) async throws(Refusal) -> Split {
-        let splits = workspace.windows.flatMap { $0.tabs.flatMap(\.orderedSplits) + [$0.float?.split].compactMap(\.self) }
-            + [workspace.quick].compactMap(\.self)
-        let named = splits.filter { !name.isEmpty && $0.id.uuidString.hasPrefix(name.uppercased()) }
+        let named = workspace.orderedSplits.filter { !name.isEmpty && $0.id.uuidString.hasPrefix(name.uppercased()) }
         guard named.count == 1 else {
             throw Refusal(named.isEmpty ? "no split is \(name)" : "more than one split's ID starts with \(name)")
         }

@@ -107,10 +107,8 @@ import Thrush
     /// Listens for the next change of a terminal's size, which its badge shows while a divider or the window's edge
     /// drags.
     func watchSize(of id: UUID) {
-        let window = controller.model, tabs = window.tabs + (window.float.map { [$0.tab] } ?? [])
-        guard !watched.contains(id), let split = tabs.lazy.compactMap({ $0.splits[id] }).first,
-              let client = split.client else { return }
-        watched.insert(id)
+        guard let split = controller.model.allTabs.lazy.compactMap({ $0.splits[id] }).first, let client = split.client,
+              watched.insert(id).inserted else { return }
         withObservationTracking { _ = client.size } onChange: { [weak self] in
             // The size is about to change, so the badge reads it a turn later.
             Task { @MainActor in self?.resized(id, to: client.size) }
@@ -126,15 +124,15 @@ import Thrush
         watchSize(of: id)
         let now = ProcessInfo.processInfo.systemUptime
         let shown = badges.first { $0.split == id && !$0.isHidden }
-        let window = controller.model, float = window.float.map { [$0.tab] } ?? []
-        if (float + [window.selectedTab]).contains(where: \.isResizing) || controller.window?.inLiveResize == true {
+        let tabs = controller.model.shownTabs
+        if tabs.contains(where: \.isResizing) || controller.window?.inLiveResize == true {
             dragged = now
         } else if shown == nil || now - dragged > 0.4 {
             shown?.hide()
             return
         }
-        guard let size, (float + [window.selectedTab]).contains(where: { $0.splits[id] != nil }),
-              TerminalSettings().showsSizeWhileResizing else { return }
+        guard let size, tabs.contains(where: { $0.splits[id] != nil }), TerminalSettings().showsSizeWhileResizing
+        else { return }
         if let shown {
             followWindow(exactly: false)
             if let center = center(of: id) { shown.show(size, at: center) }
