@@ -3,8 +3,8 @@ name: UI tests
 run-name: UI tests ${{ inputs.tests }}
 
 # Drives the UI tests on hosted Macs, each named for its file in Tests/UITests. Named tests run one after another on one
-# Mac, and all of them split across three. Each passes or fails on its own line of the summary, and the captures,
-# recordings and logs stay with the run.
+# Mac, and all of them split across three, with a fourth on main running the ones that move under Reduce Motion. Each
+# passes or fails on its own line of the summary, and the captures, recordings and logs stay with the run.
 on:
   workflow_dispatch:
     inputs:
@@ -27,7 +27,9 @@ concurrency:
 
 jobs:
   # All the tests take three Macs, each with every third file in alphabetical order, so a file added later lands on one
-  # with no list to edit, and the files' times come out within about a minute of each other. Named tests take one Mac.
+  # with no list to edit, and the files' times come out within about a minute of each other. On main, the run a release
+  # looks for, a fourth runs the workspace, strip and float tests again under Reduce Motion, whose motion a release ships
+  # too. Named tests take one Mac.
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -81,6 +83,10 @@ jobs:
                  name: (if $count == 1 then $tests else "\($tests | if . == "" then "all" else . end) (\($mac + 1) of \($count))" end),
                  artifact: (if $count == 1 then "ui-tests-\($run)" else "ui-tests-\($run)-\($mac + 1)" end)}]
             ' "${names[@]}")
+          if [[ $count == 3 && ${#options[@]} -eq 0 && $GITHUB_REF == refs/heads/main ]]; then
+            macs=$(jq -c --arg run "$RUN" '. + [{tests: "workspace strip float --reduce-motion",
+              name: "all (Reduce Motion)", artifact: "ui-tests-\($run)-reduce-motion"}]' <<< "$macs")
+          fi
           echo "macs=$macs" >> "$GITHUB_OUTPUT"
           jq . <<< "$macs"
 
