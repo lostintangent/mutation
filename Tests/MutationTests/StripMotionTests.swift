@@ -29,7 +29,8 @@ import Testing
         let last = strip.frame(of: try #require(strip.slots.first { $0.id == tabs[2].id }))
         strip.pointerMoved(to: CGPoint(x: last.midX, y: last.midY))
         #expect(strip.hover == tabs[2].id)
-        #expect(!strip.endPress())
+        strip.endPress()
+        #expect(strip.lifted == nil)
     }
 
     @Test func aResizeMovesNoTabWhileTheRowHoldsThem() {
@@ -92,7 +93,7 @@ import Testing
         let close = strip.closeFrame(of: strip.slots[2])
         let point = CGPoint(x: close.midX, y: close.midY)
         strip.pointerMoved(to: point)
-        strip.keepWidths()
+        strip.keepWidths(closing: strip.slots[2])
         _ = window.remove(tabs[2])
         strip.sync(width: 900)
         let rest = strip.slots.filter { !$0.isClosing }
@@ -186,7 +187,8 @@ import Testing
         for _ in 0..<480 { _ = strip.step(1.0 / 120) }
         #expect(strip.scroll.value == 0)
         #expect(window.tabs.first?.id == tabs[1].id)
-        #expect(strip.endPress())
+        #expect(strip.held == tabs[1].id)
+        strip.endPress()
         #expect(strip.hover == tabs[1].id)
     }
 
@@ -204,7 +206,7 @@ import Testing
         while strip.step(1.0 / 120) {}
         let host = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 100), styleMask: .borderless,
                             backing: .buffered, defer: true)
-        strip.attach(to: try #require(host.contentView))
+        strip.clock.attach(to: try #require(host.contentView))
         #expect(!strip.clock.isRunning)
 
         strip.drag(to: CGPoint(x: short.x + 2, y: short.y))

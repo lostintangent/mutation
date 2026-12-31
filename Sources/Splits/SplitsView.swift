@@ -193,10 +193,7 @@ package struct SplitsView: View {
                                isFocused: reach?.split == tab.focus)
                 light(lit)
             }
-            .onDisappear {
-                motion.attach(to: nil)
-                controller.release(motionOf: tab)
-            }
+            .onDisappear { controller.release(motionOf: tab) }
             .onChange(of: isResizing) { _, isResizing in
                 guard !isResizing else { return }
                 resize = nil

@@ -248,9 +248,12 @@ import Thrush
     }
 
     /// Moves a tab, or one of its splits, to a window of its own, which fills `frame` on the screen or opens a step
-    /// down and across from the one in front.
-    func moveToNewWindow(_ split: Split? = nil, of tab: Tab, from source: Window, frame: CGRect? = nil) {
-        if let moved = takeOut(split, of: tab, from: source) { newWindow(with: moved, frame: frame) }
+    /// down and across from the one in front, and returns that window.
+    @discardableResult func moveToNewWindow(_ split: Split? = nil, of tab: Tab, from source: Window,
+                                            frame: CGRect? = nil) -> Window? {
+        guard let moved = takeOut(split, of: tab, from: source) else { return nil }
+        newWindow(with: moved, frame: frame)
+        return windows.last
     }
 
     /// Moves every other window's tabs, its float's last, to the end of this one and closes those windows, as Merge All

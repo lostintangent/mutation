@@ -97,7 +97,7 @@ private struct LocalAddressButton: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     Image(systemName: Symbol.page)
-                    Text(name).lineLimit(1)
+                    Text(address.site).lineLimit(1)
                 }
                 .padding(.horizontal, 14)
                 Image(systemName: Symbol.page)
@@ -112,14 +112,8 @@ private struct LocalAddressButton: View {
         .foregroundStyle(.primary.opacity(0.85))
         .surface(Capsule(), interactive: true)
         .focusable(false)
-        .accessibilityLabel(name)
+        .accessibilityLabel(address.site)
         .help(address.absoluteString)
-    }
-
-    /// The address's host and port, as `localhost:5173`.
-    private var name: String {
-        let parts = URLComponents(url: address, resolvingAgainstBaseURL: false)
-        return (parts?.host ?? "") + (address.port.map { ":\($0)" } ?? "")
     }
 }
 
@@ -148,7 +142,7 @@ struct PageControls: View {
                 HStack(spacing: 6) {
                     PageIcon(page: page)
                     if !isCompact {
-                        Text(page.site)
+                        Text(page.address.site)
                             .font(.system(size: 13, weight: .medium))
                             .fadesOut()
                     }
@@ -407,14 +401,9 @@ private struct LocationField: View {
 
     /// Closes the field on Esc, and with it a new web tab or web split that never opened anything.
     private func cancel() {
-        let tab = window.selectedTab
+        let split = window.selectedTab.focused
         close()
-        guard tab.focused.page?.address == Page.blank else { return }
-        if tab.orderedSplits.count == 1 {
-            Workspace.shared.close(tab, in: window)
-        } else {
-            Workspace.shared.close(ended: tab.focused)
-        }
+        if split.page?.address == Page.blank, window.orderedSplits.count > 1 { Workspace.shared.close(ended: split) }
     }
 
     /// Gives the keyboard back to the focused split, or to the one the field just opened. What's typed until the split

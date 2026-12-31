@@ -119,16 +119,18 @@ struct SpringRect {
 }
 
 /// Calls back on every frame of the display a view is on, at that display's rate, and only while asked to.
-@MainActor final class FrameClock: NSObject {
+@MainActor @Observable final class FrameClock: NSObject {
     /// When any clock last stepped its motion, in seconds of the system's uptime, which work that can wait keeps clear
     /// of.
     private(set) static var lastFrame: TimeInterval = 0
-    private var link: CADisplayLink?
-    private var last: CFTimeInterval = 0
+    /// Counts the frames, so a view that follows a motion draws each one.
+    var frames = 0
+    @ObservationIgnored private var link: CADisplayLink?
+    @ObservationIgnored private var last: CFTimeInterval = 0
     /// Steps the motion by a number of seconds, and returns whether anything still moves.
-    private let frame: (Double) -> Bool
+    @ObservationIgnored private let frame: (Double) -> Bool
     /// The seconds between the display's frames.
-    private(set) var interval = 1.0 / 60
+    @ObservationIgnored private(set) var interval = 1.0 / 60
 
     init(_ frame: @escaping (Double) -> Bool) {
         self.frame = frame
@@ -158,12 +160,19 @@ struct SpringRect {
         link.isPaused = false
     }
 
+    /// Starts the clock with a step now, in the frame of the change that started it, rather than on the display's next.
+    func startNow() {
+        if !isRunning { _ = frame(interval) }
+        start()
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
         Self.lastFrame = ProcessInfo.processInfo.systemUptime
         let now = link.targetTimestamp
         interval = link.targetTimestamp - link.timestamp
         let seconds = last == 0 ? interval : min(1.0 / 30, now - last)
         last = now
+        frames &+= 1
         if !frame(seconds) { link.isPaused = true }
     }
 }

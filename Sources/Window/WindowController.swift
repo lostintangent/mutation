@@ -44,7 +44,7 @@ import Thrush
     package func motion(of tab: Tab) -> SplitsMotion {
         if let motion = motions[tab.id] { return motion }
         let motion = SplitsMotion()
-        motion.attach(to: window?.contentView)
+        motion.clock.attach(to: window?.contentView)
         motions[tab.id] = motion
         return motion
     }
@@ -52,11 +52,14 @@ import Thrush
     /// Whether the selected tab's splits have been laid out, which is where its terminals connect.
     var hasLaidOutSelection: Bool { motions[model.selection]?.size != nil }
 
-    /// Lets a tab's motion go once the tab has left the window, closed or moved to another, so a tab that comes back
-    /// starts from where its splits are then.
+    /// Lets a tab's motion go with its view, as the tab or its window closes or the tab moves to another, so a tab that
+    /// comes back starts from where its splits are then.
     func release(motionOf tab: Tab) {
-        if !model.tabs.contains(where: { $0 === tab }) { motions[tab.id] = nil }
+        motions.removeValue(forKey: tab.id)?.clock.attach(to: nil)
     }
+
+    /// What steps the strip, the float and the palette, which follow the window's display until it closes.
+    private var clocks: [FrameClock] { [strip.clock, floatMotion.clock, palette.clock] }
 
     /// Moves a tab's divider by one column or row of `split` toward `direction`, as ⌃⌘ and an arrow and VoiceOver do,
     /// and no further than a drag could. The splits follow at once as they follow a drag, until the key stops repeating.
@@ -83,7 +86,7 @@ import Thrush
     /// while a split floating there already goes back in the same motion.
     func float(_ split: Split) {
         let tab = model.selectedTab
-        guard tab.splits[split.id] != nil, model.canFloat(from: tab) else { return }
+        guard tab.splits[split.id] != nil else { return }
         let canvas = motion(of: tab).canvases.first { $0.id == split.id && !$0.isClosing }
         let previous = model.float
         Workspace.shared.float(split)
@@ -146,7 +149,7 @@ import Thrush
         window.contentView = ContentView(HostingView(rootView: WindowContent(controller: self)),
                                          palette: PaletteHost(palette))
         window.delegate = self
-        palette.attach(to: window.contentView)
+        for clock in clocks { clock.attach(to: window.contentView) }
         let name = Self.frameName(model.id)
         if let frame {
             window.setFrame(Self.onScreen(frame), display: false)
@@ -239,7 +242,7 @@ import Thrush
         monitor = nil
         keyboard.cancel()
         palette.cancel()
-        palette.attach(to: nil)
+        for clock in clocks { clock.attach(to: nil) }
         closeList(refocus: false)
         strip.card.onChange = nil
         overlay.close()

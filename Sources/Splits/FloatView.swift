@@ -28,8 +28,6 @@ struct FloatView: View {
             // While any chip is in hand, the float fades so the slabs under it show, and a drop there passes it by.
             .animation(.easeInOut(duration: 0.15)) { $0.opacity(isChipInHand ? 0.25 : 1) }
         }
-        .onAppear { motion.attach(to: controller.window?.contentView) }
-        .onDisappear { motion.attach(to: nil) }
     }
 }
 

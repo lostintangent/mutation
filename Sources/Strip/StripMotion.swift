@@ -96,8 +96,6 @@ import SwiftUI
     package private(set) var selectionWidth = SpringValue(0)
     /// Whether the window has one tab, which draws no fill, since the capsule around it already says it's the tab.
     private(set) var hasOneTab = true
-    /// The width each tab that isn't pinned takes, as the last layout left it.
-    private var tabsWidth = Double(tabWidth)
     /// The width the tabs keep after a click closes one, while the pointer stays on their row, so the next close
     /// button comes under it.
     private var keptWidth: Double?
@@ -128,8 +126,6 @@ import SwiftUI
     /// The tab a person is dragging, and where.
     private(set) var held: UUID?
     private(set) var heldX: Double = 0
-    /// Where the pointer holds the held tab.
-    private var heldPoint = CGPoint.zero
     /// The tab that lifted last, and how far it's lifted, which falls back to nothing after a drop.
     private(set) var lifted: UUID?
     private(set) var lift = SpringValue(0)
@@ -157,7 +153,7 @@ import SwiftUI
     @ObservationIgnored private var quiet = false
     /// The pressed tab, where the press was, how far into the tab, and the tab the window showed before it.
     @ObservationIgnored private var press: (id: UUID, point: CGPoint, grab: Double, shown: UUID)?
-    @ObservationIgnored private(set) var clock: FrameClock!
+    @ObservationIgnored private(set) lazy var clock = FrameClock { [weak self] in self?.step($0) ?? false }
     /// Called whenever the tabs' places change, for what follows them, such as tooltips.
     @ObservationIgnored var onLayout: (() -> Void)?
 
@@ -198,13 +194,6 @@ import SwiftUI
 
     init(window: Window) {
         self.window = window
-        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
-    }
-
-    /// Follows the display the strip is on, and stops once the strip leaves its window.
-    func attach(to view: NSView) {
-        clock.attach(to: view)
-        if isMoving { clock.start() }
     }
 
     // MARK: Geometry
@@ -532,7 +521,7 @@ import SwiftUI
         let fixed = Double(pinned) * Self.pinnedWidth + Double(max(0, count - 1)) * Self.tabSpacing + separator
         let room = room(field: field.target, offer: offerWidth.target, lead: leading)
         let shared = unpinned > 0 ? (room - fixed) / Double(unpinned) : Self.tabWidth
-        tabsWidth = min(keptWidth ?? Self.tabWidth, max(Self.leastTabWidth, min(Self.tabWidth, shared)))
+        let tabsWidth = min(keptWidth ?? Self.tabWidth, max(Self.leastTabWidth, min(Self.tabWidth, shared)))
 
         var x = 0.0
         var afterPinned = false
@@ -615,10 +604,10 @@ import SwiftUI
         }
     }
 
-    /// Keeps every tab at its width as a click closes one, as Safari's tabs do, so the next close button comes under
-    /// the pointer.
-    func keepWidths() {
-        keptWidth = tabsWidth
+    /// Keeps every tab as wide as the one a click closes, as Safari's tabs do, so the next close button comes under the
+    /// pointer.
+    func keepWidths(closing slot: Slot) {
+        keptWidth = slot.width.target
     }
 
     /// Lets the tabs take back the room a close left, as the pointer leaves their row or the window stops being key.
@@ -681,7 +670,6 @@ import SwiftUI
             updateHover()
             start()
         }
-        heldPoint = point
         // A tab stays among its own, pinned or not.
         let group = live.filter { $0.isPinned == slot.isPinned }
         guard let first = group.first, let last = group.last else { return nil }
@@ -691,7 +679,11 @@ import SwiftUI
         // Past the window's side too, so a tab dragged straight across into a window beside it leaves its strip.
         if point.y < -Self.tearDistance || point.y > Self.height + Self.tearDistance || point.x < -Self.tearDistance
             || point.x > self.width + Self.tearDistance {
-            return tear(slot, shown: press.shown)
+            let frame = CGRect(x: Self.tabsX + heldX - scrolled(isPinned: slot.isPinned), y: Self.tabsY,
+                               width: slot.width.value, height: Self.tabHeight)
+            let scale = Motion.reducesMotion ? 1 : 1 + 0.04 * lift.value
+            tear(slot, shown: press.shown)
+            return (slot.tab, frame, scale, CGPoint(x: frame.minX + press.grab, y: press.point.y))
         }
         for _ in 0..<window.tabs.count {
             let live = live
@@ -729,20 +721,14 @@ import SwiftUI
 
     /// Takes a tab out of the capsule as the handle of its only split lifts it, as a drag off the strip does.
     func tear(_ tab: Tab) {
-        guard torn == nil, let slot = slot(tab.id) else { return }
-        heldX = slot.x.value
-        _ = tear(slot, shown: tab.id)
+        if torn == nil, let slot = slot(tab.id) { tear(slot, shown: tab.id) }
     }
 
-    /// Takes the held tab out of the capsule, which closes up behind it, and shows the tab the window showed before
+    /// Takes a tab out of the capsule, which closes up behind it, and selects `shown`, the tab the window showed before
     /// the press. When that was this tab, the window shows the one that would take its place had it closed, and a
     /// window's only tab leaves it showing nothing.
-    private func tear(_ slot: Slot, shown: UUID) -> (tab: Tab, frame: CGRect, scale: Double, grab: CGPoint) {
-        let frame = CGRect(x: Self.tabsX + heldX - scrolled(isPinned: slot.isPinned), y: Self.tabsY,
-                           width: slot.width.value, height: Self.tabHeight)
-        let torn = (tab: slot.tab, frame: frame, scale: Motion.reducesMotion ? 1 : 1 + 0.04 * lift.value,
-                    grab: CGPoint(x: frame.minX + (press?.grab ?? 0), y: press?.point.y ?? frame.midY))
-        self.torn = slot.id
+    private func tear(_ slot: Slot, shown: UUID) {
+        torn = slot.id
         held = nil
         lifted = nil
         lift.jump(to: 0)
@@ -754,7 +740,6 @@ import SwiftUI
             window.selection = tabs[index + 1 < tabs.count ? index + 1 : index - 1].id
         }
         sync(width: width, sliding: true)
-        return torn
     }
 
     /// Opens a gap for a tab in hand whose middle is at `x` in the strip, among its own, pinned or not.
@@ -810,16 +795,15 @@ import SwiftUI
         start()
     }
 
-    /// Ends a press, and returns whether it was a drag, whose tab settles into its place.
-    @discardableResult func endPress() -> Bool {
+    /// Ends a press. A dragged tab settles into its place.
+    func endPress() {
         press = nil
-        guard let id = held else { return false }
+        guard let id = held else { return }
         held = nil
         slot(id)?.x.start(at: heldX)
         if selection == id { selectionX.start(at: heldX) }
         lift.move(to: 0, on: Motion.lift.orFade)
         relayout(Motion.slide)
-        return true
     }
 
     /// Keeps a place where it shows as it moves between the pinned tabs and the rest, which scroll apart.
@@ -850,7 +834,7 @@ import SwiftUI
         let speed = heldScroll
         if speed != 0 {
             scroll.jump(to: min(max(0, scroll.value + speed * seconds), scrollLimit))
-            drag(to: heldPoint)
+            if let pointer { drag(to: pointer) }
         }
         return advance(seconds)
     }

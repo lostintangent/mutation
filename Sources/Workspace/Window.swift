@@ -249,8 +249,7 @@ import Observation
     func move(_ tab: Tab, to index: Int) {
         guard let from = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         tabs.remove(at: from)
-        let pinned = pinnedCount
-        tabs.insert(tab, at: tab.isPinned ? min(index, pinned) : min(max(index, pinned), tabs.count))
+        insert(tab, at: index, selecting: false)
     }
 
     /// Takes a tab out of the window, selects its neighbor, the one after it or, for the last, before it, and returns

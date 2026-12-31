@@ -131,8 +131,7 @@ struct SplitHandle: View {
         HStack(spacing: 0) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
                 if index == Self.hairline(in: actions) {
-                    Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
-                        .frame(width: Self.hairline)
+                    Hairline.upright(14).frame(width: Self.hairline)
                 }
                 let offered = flipsKind ? action.opening(split.kind.other) : action
                 glyph(action, badge: offered == action ? nil : offered.symbol)

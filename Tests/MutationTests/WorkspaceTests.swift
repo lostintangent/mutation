@@ -399,7 +399,7 @@ import Testing
         let host = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered,
                             defer: true)
         let motion = FloatMotion()
-        motion.attach(to: host.contentView)
+        motion.clock.attach(to: host.contentView)
         motion.follow(float, corner: .bottomTrailing, size: nil, in: size)
         let line = size.width - FloatMotion.frame(at: .bottomTrailing, in: size).midX
         motion.hold()

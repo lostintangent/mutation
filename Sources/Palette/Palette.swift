@@ -107,16 +107,10 @@ import Thrush
     @ObservationIgnored weak var field: NSTextField?
     /// The view the palette draws in.
     @ObservationIgnored weak var host: NSView?
-    @ObservationIgnored private var clock: FrameClock!
+    @ObservationIgnored private(set) lazy var clock = FrameClock { [weak self] in self?.step($0) ?? false }
 
     init(controller: WindowController) {
         self.controller = controller
-        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
-    }
-
-    /// Follows the display the window is on, until the window closes.
-    func attach(to view: NSView?) {
-        clock.attach(to: view)
     }
 
     /// Makes the panel ahead of time, out of sight, then lays out the rows it opens on there once, so the first ⇧⌘P

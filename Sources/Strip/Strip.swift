@@ -252,9 +252,7 @@ private struct PinnedHairline: View {
     var body: some View {
         let slots = motion.live
         if slots.first?.isPinned == true, let first = slots.first(where: { !$0.isPinned }) {
-            Capsule()
-                .fill(Hairline.ink)
-                .frame(width: 1, height: 14)
+            Hairline.upright(14)
                 .offset(x: first.x.value - StripMotion.tabSpacing - (StripMotion.hairline + 1) / 2 + 0.5, y: 7)
         }
     }

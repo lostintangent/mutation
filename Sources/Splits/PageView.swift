@@ -38,7 +38,7 @@ struct PageView: View {
     /// The spinner while the page's local server isn't up yet, or the failure's reason with Try Again. Either way it's
     /// the one notice, so a failure after a wait changes what it says without fading the canvas.
     private func notice(for problem: Page.Problem) -> Notice {
-        guard case .failed(let reason) = problem else { return Notice(title: "Waiting for \(page.site)") }
+        guard case .failed(let reason) = problem else { return Notice(title: "Waiting for \(page.address.site)") }
         let host = page.address.host(percentEncoded: false) ?? page.address.absoluteString
         return Notice(symbol: "exclamationmark.triangle", title: "Can\u{2019}t open \(host)", reason: reason,
                       action: ("Try Again", { page.load(page.address) }))

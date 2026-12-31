@@ -156,8 +156,9 @@ import SwiftUI
             chip.open(split == nil ? window.frame.size : splitSize) { [self] frame in
                 if split != nil || source.model.allTabs.count > 1 {
                     handOff()
-                    Workspace.shared.moveToNewWindow(split, of: tab, from: source.model, frame: frame)
-                    Self.fadeIn(Self.window(holding: split?.id ?? tab.focus))
+                    let workspace = Workspace.shared
+                    let opened = workspace.moveToNewWindow(split, of: tab, from: source.model, frame: frame)
+                    Self.fadeIn(opened.flatMap(workspace.controller)?.window)
                 } else {
                     // A window's only tab takes its window along, which opens where the tab was dropped.
                     if Motion.reducesMotion { window.alphaValue = 0 }
@@ -246,13 +247,6 @@ import SwiftUI
             strip.settled(id)
             Self.draw(window)
         }
-    }
-
-    /// The window showing the split `id`.
-    private static func window(holding id: UUID) -> NSWindow? {
-        let workspace = Workspace.shared
-        return workspace.windows.first { $0.tabs.contains { $0.tree.contains(id) } }
-            .flatMap { workspace.controller(of: $0)?.window }
     }
 
     /// With Reduce Motion a window a drop opens fades in where it opens as the small window fades out, rather than

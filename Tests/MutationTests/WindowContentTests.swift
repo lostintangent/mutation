@@ -88,6 +88,7 @@ import Thrush
         for _ in 0..<60 {
             content.layoutSubtreeIfNeeded()
             highest = min(highest, grids(content).map(\.minY).min() ?? .infinity)
+            motion.clock.frames += 1
             guard motion.step(1 / 60) else { break }
         }
         #expect(highest >= StripMotion.height - 0.5, "A grid ran \(StripMotion.height - highest) pt up under the strip.")

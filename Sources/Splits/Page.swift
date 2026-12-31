@@ -55,9 +55,15 @@ import WebKit
         /// Silences the page's sound or lets it out again, with WebKit's own call, while its media plays on.
         func mute(_ muted: Bool) { (self as AnyObject)._setPageMuted?(muted ? 1 : 0) }
     }
-    private(set) var address: URL
+    private(set) var address: URL {
+        didSet {
+            guard address.site != oldValue.site else { return }
+            iconLoad?.cancel()
+            icon = nil
+        }
+    }
     private(set) var problem: Problem?
-    /// The page's icon, once it has loaded one.
+    /// The page's icon, once it has loaded one, which every page of its site shares.
     private(set) var icon: NSImage?
     private(set) var title = ""
     private(set) var isLoading = false
@@ -145,7 +151,6 @@ import WebKit
             // A page's own scripts move its address without a navigation, as a single-page app's links do.
             onChange(of: \.url) { page in
                 guard page.problem == nil, let url = page.view.url else { return }
-                if !Self.isSameSite(url, page.address) { page.icon = nil }
                 page.address = url
                 if !page.view.isLoading { page.matchUnderPage() }
             },
@@ -168,10 +173,6 @@ import WebKit
     }
 
     func load(_ url: URL) {
-        if !Self.isSameSite(url, address) {
-            iconLoad?.cancel()
-            icon = nil
-        }
         address = url
         problem = nil
         // An empty web tab loads nothing, and shows the canvas until a page is asked for.
@@ -237,17 +238,6 @@ import WebKit
         return error.domain == NSURLErrorDomain && refused.contains(error.code) && Location(address).isLocal
     }
 
-    /// The page's site as the strip names it: its host, and its port when the address has one, since two local
-    /// servers differ only by port.
-    var site: String {
-        (address.host(percentEncoded: false) ?? "") + (address.port.map { ":\($0)" } ?? "")
-    }
-
-    /// Whether two addresses are on one site, which shares its icon. Two servers on this Mac differ by their ports.
-    static func isSameSite(_ one: URL, _ other: URL) -> Bool {
-        one.host() == other.host() && one.port == other.port
-    }
-
     /// How long waiting rests before its next try, from a quarter second, doubling up to two seconds.
     static func delay(afterTries tries: Int) -> Duration {
         .milliseconds(min(250 << min(tries, 3), 2_000))
@@ -303,10 +293,9 @@ import WebKit
     }
 
     /// Loads the first of the page's icons that decodes, then the site's `/favicon.ico`, beside the navigations, so
-    /// a slow icon never holds them up. The icon only takes its place while the page is still on its site.
+    /// a slow icon never holds them up.
     private func loadIcon() {
         iconLoad?.cancel()
-        let site = address
         iconLoad = Task { [weak self, view] in
             let links = try? await view.callAsyncJavaScript("""
                 return [...document.querySelectorAll('link[rel~="icon"]')].map(link => link.href)
@@ -317,7 +306,7 @@ import WebKit
             for url in urls where ["http", "https", "data"].contains(url.scheme?.lowercased()) {
                 let request = URLRequest(url: url, timeoutInterval: 10)
                 guard let (data, response) = try? await URLSession.shared.data(for: request) else { continue }
-                guard !Task.isCancelled, let self, Self.isSameSite(self.address, site) else { return }
+                guard !Task.isCancelled, let self else { return }
                 if (response as? HTTPURLResponse)?.statusCode ?? 200 == 200, let image = NSImage(data: data) {
                     icon = image
                     return
@@ -396,10 +385,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     }
 
     package func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        if let url = webView.url {
-            if !Self.isSameSite(url, address) { icon = nil }
-            address = url
-        }
+        if let url = webView.url { address = url }
         problem = nil
         hasCommitted = true
     }

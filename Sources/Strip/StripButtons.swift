@@ -24,13 +24,7 @@ struct NewTabButton: View {
                 .background { if hovered == .newTabList || motion.list == .newTab { HoverFill(inset: .all) } }
         }
         .frame(width: StripMotion.newTabWidth, height: StripMotion.capsuleHeight)
-        // The line after the pinned tabs, which says the halves do different things.
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(Hairline.ink)
-                .frame(width: 1, height: 16)
-                .offset(x: StripMotion.capsuleHeight - 0.5)
-        }
+        .overlay(alignment: .leading) { Hairline.upright(16).offset(x: StripMotion.capsuleHeight - 0.5) }
         .surface(Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("New Tab")
@@ -61,12 +55,7 @@ struct CornerButton: View {
                 .accessibilityAction { controller.toggleSettings(selectingFirst: true) }
         }
         .frame(width: StripMotion.cornerWidth, height: StripMotion.capsuleHeight)
-        // The line between the halves, which says they do different things.
-        .overlay {
-            Capsule()
-                .fill(Hairline.ink)
-                .frame(width: 1, height: 16)
-        }
+        .overlay { Hairline.upright(16) }
         .surface(Capsule())
         .padding(.trailing, StripMotion.spacing)
         .padding(.top, StripMotion.capsuleY)

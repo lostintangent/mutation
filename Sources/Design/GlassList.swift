@@ -35,19 +35,22 @@ struct GlassRow: ViewModifier {
     }
 }
 
-/// The line between a glass list's groups.
+/// The line between a glass list's groups, or upright between a capsule's parts.
 struct Hairline: View {
     /// The line and the room above and below it.
     static let height: CGFloat = 11
-    /// What every hairline in the glass draws in, a list's or one between a capsule's parts.
-    static var ink: some ShapeStyle { Ink() }
 
     var body: some View {
         Capsule()
-            .fill(Self.ink)
+            .fill(Ink())
             .frame(height: 1)
             .padding(.horizontal, 8)
             .padding(.vertical, (Self.height - 1) / 2)
+    }
+
+    /// The line between a capsule's parts, which says they do different things.
+    static func upright(_ height: CGFloat) -> some View {
+        Capsule().fill(Ink()).frame(width: 1, height: height)
     }
 
     /// The label color at 20% in Dark and 30% in Light, which keeps a hairline about 1.6:1 against the glass beside it

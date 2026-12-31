@@ -119,6 +119,14 @@ struct Location: Codable, Hashable {
     }
 }
 
+extension URL {
+    /// Its host, and its port when it has one, since two servers on this Mac differ only by port.
+    var site: String {
+        let host = URLComponents(url: self, resolvingAgainstBaseURL: false)?.encodedHost ?? ""
+        return host + (port.map { ":\($0)" } ?? "")
+    }
+}
+
 extension Location {
     /// What's typed in the location field: somewhere to go, or a command to run.
     enum Entry: Equatable {
@@ -222,7 +230,7 @@ extension Window {
     /// Whether a page in the window, the float's included, is on an address's site, as the page a local address names
     /// stays while a person moves around it.
     func isOpen(_ address: URL) -> Bool {
-        allTabs.contains { $0.splits.values.contains { $0.page.map { Page.isSameSite($0.address, address) } == true } }
+        allTabs.contains { $0.splits.values.contains { $0.page?.address.site == address.site } }
     }
 }
 

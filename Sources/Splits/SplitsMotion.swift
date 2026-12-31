@@ -49,8 +49,6 @@ import SwiftUI
     @ObservationIgnored private(set) var closingDividers: [ClosingDivider] = []
     /// The split drawn over the others: the maximized one, and the one that was until it's back in its place.
     @ObservationIgnored private(set) var covering: UUID?
-    /// Counts the frames the springs have moved, so a view that follows them draws each one.
-    private var frames = 0
     @ObservationIgnored private var layout: Layout?
     /// Where splits coming back from the float start, which the next layout takes up.
     @ObservationIgnored private var arrivals: [UUID: CGRect] = [:]
@@ -64,16 +62,7 @@ import SwiftUI
     /// place as it lands. With Reduce Motion each new place has a new number, so the slab cross-fades rather than
     /// gliding.
     package private(set) var slab: (id: Int, split: Split, frame: CGRect, isLanding: Bool)?
-    @ObservationIgnored private var clock: FrameClock!
-
-    init() {
-        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
-    }
-
-    /// Follows the display `view` is on, and stops for nil.
-    func attach(to view: NSView?) {
-        clock.attach(to: view)
-    }
+    @ObservationIgnored private(set) lazy var clock = FrameClock { [weak self] in self?.step($0) ?? false }
 
     /// Has a split the next layout brings in fly from `frame`, where the float showed it, rather than enter beside its
     /// neighbor.
@@ -93,7 +82,7 @@ import SwiftUI
     /// over its neighbors, as their dividers open its place onto an empty canvas, or into a tab of its own in its first
     /// layout.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
-        _ = frames
+        _ = clock.frames
         defer { arrivals = [:] }
         let layout = Layout(tree: tab.tree, maximized: tab.isMaximized ? tab.focus : nil, bounds: bounds)
         guard layout != self.layout else { return }
@@ -189,11 +178,7 @@ import SwiftUI
             rect.move(to: divider.value, on: spring)
             dividers[divider.key] = rect
         }
-        guard isMoving else { return }
-        // A stopped clock would first step on the display's next frame, so the motion takes its first step here, in
-        // the frame of the change that started it.
-        if !clock.isRunning { advance(clock.interval) }
-        clock.start()
+        if isMoving { clock.startNow() }
     }
 
     /// The empty canvas under the place a split flying in from the float lands in, which the neighbors' dividers
@@ -354,14 +339,8 @@ import SwiftUI
         canvases.contains { $0.frame.isMoving || $0.ink.isMoving } || dividers.values.contains(where: \.isMoving)
     }
 
-    /// Moves everything on by a frame of `seconds` and draws it, and returns whether anything still moves.
-    func step(_ seconds: Double) -> Bool {
-        frames &+= 1
-        return advance(seconds)
-    }
-
     /// Moves everything on by a frame of `seconds`, and returns whether anything still moves.
-    @discardableResult private func advance(_ seconds: Double) -> Bool {
+    func step(_ seconds: Double) -> Bool {
         var canvases = canvases
         for index in canvases.indices {
             canvases[index].frame.step(seconds)

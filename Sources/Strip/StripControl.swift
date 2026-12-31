@@ -57,11 +57,6 @@ struct StripControl: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            motion.attach(to: self)
-        }
-
         override func hitTest(_ point: NSPoint) -> NSView? {
             let local = convert(point, from: superview)
             guard bounds.contains(local), !motion.trailingFrame.contains(local) else { return nil }
@@ -187,7 +182,7 @@ struct StripControl: NSViewRepresentable {
                 }
             case .close(let id):
                 guard let slot = motion.slot(id), motion.closeFrame(of: slot).contains(point) else { return }
-                motion.keepWidths()
+                motion.keepWidths(closing: slot)
                 close(slot.tab)
             case .sound(let id, _):
                 guard let slot = motion.slot(id), motion.hasSoundButton(slot),

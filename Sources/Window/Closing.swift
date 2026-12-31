@@ -28,11 +28,9 @@ extension WindowController {
         close([split], titled: Self.closing(split.title)) { Workspace.shared.close(split) }
     }
 
-    /// Asks before the window's close button or ⇧⌘W closes a window that's running a program.
+    /// Closes the window for its close button or ⇧⌘W as anything in it closes, at once or after the sheet asks.
     package func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard sender.attachedSheet == nil, model.closing == nil else { return false }
-        guard let message = Self.message(closing: model.orderedSplits) else { return true }
-        model.closing = Closing(title: "Close this window?", message: message) { sender.close() }
+        if sender.attachedSheet == nil { close(model.orderedSplits, titled: "Close this window?") { sender.close() } }
         return false
     }
 

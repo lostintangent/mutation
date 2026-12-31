@@ -92,15 +92,13 @@ import SwiftUI
     @ObservationIgnored private var leaving: [Sheet] = []
     /// Every sheet, the float's over those on their way out.
     var sheets: [Sheet] { leaving + [current].compactMap(\.self) }
-    /// Counts the frames the springs have moved, so a view that follows them draws each one.
-    private var frames = 0
     /// Where the next float lifts from: its split's canvas below the strip.
     @ObservationIgnored var start: CGRect?
     /// The window size the sheet was last placed in.
     @ObservationIgnored private(set) var size: CGSize?
     /// Whether the float's handle shows.
     let handles = Handles()
-    @ObservationIgnored private var clock: FrameClock!
+    @ObservationIgnored private(set) lazy var clock = FrameClock { [weak self] in self?.step($0) ?? false }
 
     /// The least, and most, a sheet can be.
     static let margin: CGFloat = 8
@@ -112,15 +110,6 @@ import SwiftUI
     nonisolated static let sliver: CGFloat = 24
     /// The fastest a throw sends the sheet on its way, in points a second, so a flick can't fling it past the window.
     private static let fastest: CGFloat = 2000
-
-    init() {
-        clock = FrameClock { [weak self] seconds in self?.step(seconds) ?? false }
-    }
-
-    /// Follows the display `view` is on, and stops for nil.
-    func attach(to view: NSView?) {
-        clock.attach(to: view)
-    }
 
     /// Whether the float's sheet is in a person's hand, dragged or resized.
     var isHeld: Bool { current?.grabbed != nil }
@@ -196,7 +185,7 @@ import SwiftUI
     /// A float that goes without ``handOff()`` or ``fadeOut()`` has closed: its text fades in 0.1 s, then its sheet in
     /// 0.15 s.
     func follow(_ float: Window.Float?, corner: Window.Float.Corner, size kept: CGSize?, in size: CGSize) {
-        _ = frames
+        _ = clock.frames
         let isTucked = float?.isTucked ?? false
         let target = Self.frame(at: corner, size: kept, isTucked: isTucked, in: size)
         if current?.float === float,
@@ -274,7 +263,7 @@ import SwiftUI
             NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
             run()
         }
-        frames &+= 1
+        clock.frames &+= 1
     }
 
     /// Lets the held sheet go, moving at `velocity`, with its speed carrying it `projected` from where it was taken.
@@ -292,7 +281,7 @@ import SwiftUI
                                         height: clamp(velocity.height)))
         }
         // Where it rests may be where it was, so it follows its window again whether or not the window changes.
-        frames &+= 1
+        clock.frames &+= 1
         run()
         return rest
     }
@@ -312,7 +301,7 @@ import SwiftUI
         let along = axes.contains(.vertical) ? (corner.isTop ? 1 : -1) * translation.height : 0
         current?.frame.move(to: Self.frame(at: corner, size: CGSize(width: grabbed.width + across,
                                                                     height: grabbed.height + along), in: size), on: nil)
-        frames &+= 1
+        clock.frames &+= 1
     }
 
     /// Lets the inner edges go where they are.
@@ -336,19 +325,11 @@ import SwiftUI
 
     /// Runs the clock while anything moves.
     private func run() {
-        guard isMoving else { return }
-        if !clock.isRunning { advance(clock.interval) }
-        clock.start()
-    }
-
-    /// Moves everything on by a frame of `seconds` and draws it, and returns whether anything still moves.
-    func step(_ seconds: Double) -> Bool {
-        frames &+= 1
-        return advance(seconds)
+        if isMoving { clock.startNow() }
     }
 
     /// Moves everything on by a frame of `seconds`, and returns whether anything still moves.
-    @discardableResult private func advance(_ seconds: Double) -> Bool {
+    func step(_ seconds: Double) -> Bool {
         current?.step(seconds)
         for index in leaving.indices {
             // Its sheet fades once its text has.
