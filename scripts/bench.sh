@@ -156,11 +156,13 @@ for moment in report["moments"]:
 print("\nEvery motion meets the bar." if met else "\nSome motions miss the bar.")
 memory = True
 if build := report.get("build"):
-    memory = build["appMemory"] < 250 and build["serverMemory"] < 250
+    memory = build["appMemory"] < 235 and build["serverMemory"] < 250
     hidden = build["hiddenStream"] < build["shownStream"]
     print(f"\n{build['tabs']} tabs of a build at {build['columns']} columns, each with 10,000 rows of history, take "
-          f"{build['appMemory']:.0f} MiB in the app and {build['serverMemory']:.0f} MiB in its server, against 250 MiB "
-          f"each.{'' if memory else '  over'}\nAt rest the app uses {build['idleWork']:.2f} ms of processor time a "
+          f"{build['appMemory']:.0f} MiB in the app and {build['serverMemory']:.0f} MiB in its server, against 235 and 250 "
+          f"MiB.{'' if memory else '  over'}\nThe window server still held {build['releasedSurfaces']:.0f} MiB of surfaces "
+          "the app had let go, which Activity Monitor counts in the app's Memory too.\n"
+          f"At rest the app uses {build['idleWork']:.2f} ms of processor time a "
           f"second, and its main thread woke {build['idleWakes']} times in 5 s, "
           f"{'with the cursor blinking' if build['idleBlinks'] else 'with no cursor blinking'}"
           f". With nothing taking typing it uses {build['steadyWork']:.2f} ms and woke {build['steadyWakes']} times.\n"

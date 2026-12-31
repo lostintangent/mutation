@@ -122,9 +122,12 @@ import os
     struct Build: Encodable {
         var tabs: Int
         var columns: Int
-        /// The memory the app and its server take, as Activity Monitor counts it, in MiB.
+        /// The memory the app and its server hold, in MiB. Activity Monitor's Memory, the app's physical footprint,
+        /// also counts the surfaces the app has let go that the window server still holds, which the app's memory
+        /// leaves out and `releasedSurfaces` reports.
         var appMemory: Double
         var serverMemory: Double
+        var releasedSurfaces: Double
         /// Over five seconds with nothing changing, the app's processor time each second in milliseconds, and the
         /// times its main thread woke. The app rests first as the last tab left it, which blinks its cursor while the
         /// app is active, then with nothing taking typing.
@@ -602,7 +605,7 @@ import os
             // The app is quiet once its clients have taken the last of the output.
             while CACurrentMediaTime() < deadline, await processorTime(over: 0.5) > 50 {}
 
-            guard let appMemory = Self.footprint(of: getpid()),
+            guard let (appMemory, releasedSurfaces) = Self.ownFootprint(),
                   let server = TerminalServer.process(file: Server.file),
                   let serverMemory = Self.footprint(of: server) else {
                 return fail("The run couldn't read the memory the app and its server take")
@@ -630,7 +633,8 @@ import os
             for _ in 0..<50 where client.program != nil { await rest(0.1) }
             guard client.program == nil else { return fail("The stream didn't end at Control-C") }
             return Build(tabs: window.tabs.count, columns: client.size?.columns ?? 0, appMemory: appMemory,
-                         serverMemory: serverMemory, idleWork: idleWork, idleWakes: idleWakes, idleBlinks: idleBlinks,
+                         serverMemory: serverMemory, releasedSurfaces: releasedSurfaces, idleWork: idleWork,
+                         idleWakes: idleWakes, idleBlinks: idleBlinks,
                          steadyWork: steadyWork, steadyWakes: steadyWakes,
                          shownStream: shownStream, hiddenStream: hiddenStream)
         }
@@ -789,6 +793,22 @@ import os
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(process, RUSAGE_INFO_V4, $0) }
             }
             return result == 0 ? Double(usage.ri_phys_footprint) / 1_048_576 : nil
+        }
+
+        /// The app's physical footprint in two parts, in MiB: the memory it holds, which it maps or has compressed, and
+        /// its graphics memory, then the memory it owns and no longer maps. That's the surfaces it has let go, which the
+        /// window server keeps for seconds to a minute or more before it frees them.
+        private static func ownFootprint() -> (holds: Double, released: Double)? {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            guard result == KERN_SUCCESS else { return nil }
+            let holds = Double(info.internal) + Double(info.compressed) + Double(info.ledger_tag_graphics_footprint)
+            return (holds / 1_048_576, max(Double(info.phys_footprint) - holds, 0) / 1_048_576)
         }
 
         // MARK: The pointer

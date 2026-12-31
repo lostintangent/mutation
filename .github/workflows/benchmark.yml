@@ -102,8 +102,8 @@ jobs:
                                   for app in apps) for kind in ("wall", "work")]
               print(f"| {step.capitalize()} | " + " | ".join(cells) + " |")
           print("\n| Memory | MiB |\n| --- | ---: |")
-          for name, key in (("App", "appMemory"), ("Server", "serverMemory")):
-              print(f"| {name} | " + " / ".join(median([run["build"][key] for run in reports[app] if run.get("build")], 0)
+          for name, key in (("App", "appMemory"), ("Server", "serverMemory"), ("Released surfaces", "releasedSurfaces")):
+              print(f"| {name} | " + " / ".join(median([run["build"].get(key) for run in reports[app] if run.get("build")], 0)
                                                 for app in apps) + " |")
           PY
           exit $status

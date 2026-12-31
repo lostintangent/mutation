@@ -5,7 +5,7 @@
 - A key, click or shortcut changes the screen in the next frame, and a keystroke's echo draws within the library's budget.
 - Every tab and split motion, divider drag, window resize and the quick terminal's summon and dismiss finishes each frame's main-thread work in under 8.3 ms, so it holds 120 Hz, and the display never shows a frame twice in a scripted minute of each. The reference Mac's display runs at 60 Hz, so the user confirms 120 Hz on a ProMotion display before each release.
 - With nothing changing, the app draws no frames and uses no CPU, and a hidden tab streaming a build costs less than a shown one.
-- Tabs of build output at 80 columns, each with 10,000 rows of history, take under 250 MiB in the app and under 250 MiB in its server.
+- Tabs of build output at 80 columns, each with 10,000 rows of history, take under 235 MiB in the app, leaving out the surfaces it has let go, and under 250 MiB in its server.
 
 The run measures the frame, launch, idle and memory bars. Of the response bar, it measures that a key, click or shortcut changes the screen in the next frame, and Thrush's [Mac echo check](https://github.com/lostintangent/thrush/blob/main/docs/testing.md#mac) measures that a keystroke's echo draws within the library's budget.
 
@@ -31,7 +31,7 @@ scripts/bench.sh -- --each 60
 Each round of motions ends where it began, and `--each` with a number of seconds repeats each round for that long, for the bar's scripted minute of each. Arguments after `--` reach the app, such as `-reduceMotion YES`.
 
 **The build.** After the motions, with the window's 20 tabs, the run makes the window 80 columns wide, and has each tab's shell print a build's log of 10,100 colored lines, so each keeps 10,000 rows of history. Once the app is quiet, it reads:
-- **Memory:** the physical footprint of the app and of its server, the number Activity Monitor shows as Memory. A slower Mac doesn't change it, so memory over its bar fails the run on any Mac, as a moment that didn't happen does. A hosted Mac's window server keeps each closed tab's last surface for 37 to 95 s, which the app's footprint counts, 1.5 MiB a tab at the run's size, so New Tab at 20 and Reopen at 20, which close each tab they open, play once the build has read its memory.
+- **Memory:** what the app and its server hold. Activity Monitor shows each one's physical footprint as Memory, and the app's also counts the surfaces it has let go that the window server hasn't freed yet, 1.2 to 1.5 MiB each at the run's size, which the window server keeps for a few seconds to over a minute. So the run reads the app's footprint in two parts: what it holds, the memory it maps or has compressed and its graphics memory, against the bar, and the memory it owns but no longer maps, its released surfaces, on a line of its own. A slower Mac doesn't change either, so memory over its bar fails the run on any Mac, as a moment that didn't happen does.
 - **Idle:** the processor time the app uses over 5 s with nothing changing, and how often its main thread wakes, counted once the main thread has slept through a quarter second. The app rests twice, first as the last tab left it, whose cursor blinks only while the app is active, then with nothing taking typing.
 - **Streaming:** the processor time the app spends each second while one tab streams the log at about 1,000 lines a second, shown and then hidden behind another tab.
 
@@ -39,7 +39,7 @@ Each round of motions ends where it began, and `--each` with a number of seconds
 
 Runs on one Mac take turns. Every checkout's copy shares the bundle ID's folder, defaults and saved state, and two runs at once would time each other's frames.
 
-**On a hosted Mac.** The [Benchmark workflow](../.github/workflows/benchmark.yml) plays the run on a hosted Apple M1 (Virtual), with the Mac a person has as the UI tests set it up. That Mac is slower and busier than the reference Mac, so its times judge a change against what came before it, never the bars. Memory over its bar still fails the run there. Given a base, it builds the base's app too and alternates the two apps' runs, so each round compares them under the same load, and the job's summary shows the median of each motion, each launch step and the app's and server's memory as base then head. It keeps every report with the run.
+**On a hosted Mac.** The [Benchmark workflow](../.github/workflows/benchmark.yml) plays the run on a hosted Apple M1 (Virtual), with the Mac a person has as the UI tests set it up. That Mac is slower and busier than the reference Mac, so its times judge a change against what came before it, never the bars. Memory over its bar still fails the run there. Given a base, it builds the base's app too and alternates the two apps' runs, so each round compares them under the same load, and the job's summary shows the median of each motion, each launch step, the app's and server's memory and the app's released surfaces as base then head. It keeps every report with the run.
 
 ```sh
 gh workflow run benchmark.yml --ref BRANCH -f base=main
@@ -127,7 +127,7 @@ Most of the 21 miss in the frame that carries the motion's change, such as a new
 | The window draws | **476 to 678**, work 249 to 266 | 300 | **No** |
 | The selected shell takes keys | **551 to 765**, work 301 to 340 | 500 | **No** |
 | Every tab restored | 877 to **1,078**, work 537 to 562 | 1,000 | In 1 of 3 |
-| The app's memory with 20 tabs of 10,000 rows | **265 MiB** | 250 MiB | **No** |
+| The app's memory with 20 tabs of 10,000 rows | 265 MiB, read with its released surfaces | 235 MiB without them | Not read yet |
 | The server's memory | 129 MiB | 250 MiB | Yes |
 | Processor time at rest | 0.56 to 1.0 ms a second, 4 or 5 wakes in 5 s, no cursor blinking | None | Yes |
 | With nothing taking typing | 0.10 to 0.84 ms a second, 1 to 26 wakes in 5 s | None | Yes |
@@ -147,7 +147,7 @@ Most of the 21 miss in the frame that carries the motion's change, such as a new
 
 **New Tab at 20 read the run, not the app, in these runs.** It plays first after the build, and their stopwatch started again with no display tick since the build began, so its first frame spanned the whole build and memory read, about 27 s, or 1,600 frames at 60 Hz. The run now waits for a tick before it plays, but these runs came before that, so its worst frame and missed frames don't count. Its first frame, the median over its plays, took 9.0 to 23.9 ms.
 
-The run didn't measure the scripted minute of each motion, memory at 5 tabs or Thrush's echo check. A hosted Mac reads the app's memory at 214 MiB, and where this Mac's other 51 MiB go isn't measured.
+The run didn't measure the scripted minute of each motion, memory at 5 tabs or Thrush's echo check. This Mac's 265 MiB counted the app's released surfaces, as a hosted Mac's 211 to 219 MiB did, so it needs reading again now that the bar leaves them out. A hosted Mac reads 197 to 199 MiB without them, beside 14 to 20 MiB of released surfaces.
 
 ### What the misses would take
 
