@@ -31,10 +31,7 @@ struct SplitTreeTests {
     }
 
     @Test func closingASplitSharesItsSpaceAndKeepsStacksAlternating() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
-        tree.insert(d, beside: c, on: .horizontal)
+        var tree = SplitTree(a).right(b).down(c).right(d)
         // a | (b / (c | d)): closing b leaves c | d inside the row, which joins it.
         let removedB = tree.remove(b)
         #expect(removedB)
@@ -53,10 +50,7 @@ struct SplitTreeTests {
     }
 
     @Test func framesFallOnWholePointsAndFillTheBounds() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .horizontal)
-        tree.insert(d, beside: c, on: .vertical)
+        let tree = SplitTree(a).right(b).right(c).down(d)
         let frames = tree.frames(in: bounds, spacing: 1)
         #expect(frames.splits[a] == CGRect(x: 0, y: 0, width: 400, height: 600))
         #expect(frames.splits[b] == CGRect(x: 401, y: 0, width: 199, height: 600))
@@ -70,8 +64,7 @@ struct SplitTreeTests {
     }
 
     @Test func aDividerKeepsItsNameWhenSplitsOpenAndCloseAroundIt() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
+        var tree = SplitTree(a).right(b)
         let divider = SplitTree.Divider(axis: .horizontal, next: b)
         tree.insert(c, beside: a, on: .vertical)
         tree.insert(d, beside: b, on: .horizontal)
@@ -81,10 +74,7 @@ struct SplitTreeTests {
     }
 
     @Test func draggingADividerStopsAtTheLeastSizeOfEachSide() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
-        tree.insert(d, beside: c, on: .horizontal)
+        var tree = SplitTree(a).right(b).down(c).right(d)
         let divider = SplitTree.Divider(axis: .horizontal, next: b)
         tree.move(divider, by: 100, in: bounds, spacing: 1, minimum: 50)
         #expect(tree.frames(in: bounds, spacing: 1).splits[a]?.width == 500)
@@ -126,9 +116,7 @@ struct SplitTreeTests {
     /// A pointer within a divider's reach lights it, one just past it lights nothing, and one on the square where
     /// dividers meet lights them all.
     @MainActor @Test func aPointerLightsTheDividersItCouldDrag() throws {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        let tree = SplitTree(a).right(b).down(c)
         let frames = tree.frames(in: bounds, spacing: 1)
         let column = try #require(frames.dividers.first { $0.key.axis == .horizontal })
         let row = try #require(frames.dividers.first { $0.key.axis == .vertical })
@@ -142,9 +130,7 @@ struct SplitTreeTests {
 
     /// A divider's end at the window's edge stops short, and one that meets another divider joins it.
     @Test func aDividerJoinsOnlyTheDividersItMeets() throws {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        var tree = SplitTree(a).right(b).down(c)
         let frames = tree.frames(in: bounds, spacing: 1)
         let column = try #require(frames.dividers.keys.first { $0.axis == .horizontal })
         let row = try #require(frames.dividers.keys.first { $0.axis == .vertical })
@@ -184,17 +170,13 @@ struct SplitTreeTests {
     }
 
     @Test func eveningAStackGivesEachPartTheSameShare() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .horizontal)
+        var tree = SplitTree(a).right(b).right(c)
         tree.even(.init(axis: .horizontal, next: c))
         #expect(tree.root == .stack(.horizontal, [a, b, c].map { .init(node: .split($0), share: 1.0 / 3) }))
     }
 
     @Test func movingASplitClosesItWhereItWasAndOpensItOnTheTargetsEdge() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .horizontal)
+        var tree = SplitTree(a).right(b).right(c)
         tree.move(a, beside: [c], at: .up)
         #expect(tree.root == .stack(.horizontal, [
             .init(node: .split(b), share: 0.5),
@@ -210,10 +192,7 @@ struct SplitTreeTests {
     /// d over a beside b over c: moving a below the group it leaves puts it below b over c, though they then join d's
     /// stack, and d keeps its half.
     @Test func aSplitMovedBesideItsOwnGroupLandsBesideWhatIsLeftOfIt() {
-        var tree = SplitTree(d)
-        tree.insert(a, beside: d, on: .vertical)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        var tree = SplitTree(d).down(a).right(b).down(c)
         tree.move(a, beside: [a, b, c], at: .down)
         #expect(tree.root == .stack(.vertical, [
             .init(node: .split(d), share: 0.5), .init(node: .split(b), share: 0.125),
@@ -233,10 +212,8 @@ struct SplitTreeTests {
     /// Another tab's splits land on an edge arranged as they were, in half the split's space, and a row of them
     /// dropped beside a split in a row joins that row.
     @Test func anotherTabsSplitsLandOnAnEdgeArrangedAsTheyWere() {
-        var other = SplitTree(c)
-        other.insert(d, beside: c, on: .horizontal)
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
+        let other = SplitTree(c).right(d)
+        var tree = SplitTree(a).right(b)
         var row = tree
         row.move(other, beside: [b], at: .right)
         #expect(row.root == .stack(.horizontal, [
@@ -259,8 +236,7 @@ struct SplitTreeTests {
 
     @Test func aDropTakesTheLevelWhosePartOfAnEdgesThirdHoldsItAndNoneInTheMiddle() {
         // a | b, each 300 points square.
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
+        let tree = SplitTree(a).right(b)
         let tiles = tree.frames(in: CGRect(x: 0, y: 0, width: 600, height: 300), spacing: 0).splits
         func level(_ x: CGFloat, _ y: CGFloat) -> String? { tree.level(at: CGPoint(x: x, y: y), in: tiles).map(named) }
         #expect(level(20, 150) == "a left")
@@ -280,9 +256,7 @@ struct SplitTreeTests {
     /// line, on the split's own axis, adds none.
     @Test func aStackAcrossTheLineAddsNoLevel() {
         // a | (b / c)
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        let tree = SplitTree(a).right(b).down(c)
         #expect(tree.levels(of: c, at: .right) == [[c], [b, c]])
         #expect(tree.levels(of: c, at: .down) == [[c], [a, b, c]])
         #expect(tree.levels(of: c, at: .up) == [[c]])
@@ -295,9 +269,7 @@ struct SplitTreeTests {
     /// and puts a drop beside the whole stack nearer the window's edge, in one slab from the top of the edge to the
     /// bottom.
     @MainActor @Test func aStackOfThreeTakesHalfASplitOrHalfTheWholeTabFromTheSameEdge() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .vertical)
-        tree.insert(c, beside: b, on: .vertical)
+        var tree = SplitTree(a).down(b).down(c)
         tree.even(.init(axis: .vertical, next: b))
         #expect(tree.levels(of: b, at: .right) == [[b], [a, b, c]])
         #expect(tree.levels(of: b, at: .up) == [[b]])
@@ -335,10 +307,7 @@ struct SplitTreeTests {
     /// beside the whole stack, between Vim and it, or in half the server, and on Vim's side in half of Vim.
     @Test func anInnerDividerTakesTheStackBesideItOrHalfTheSplit() {
         let vim = UUID()
-        var tree = SplitTree(vim)
-        tree.insert(a, beside: vim, on: .horizontal)
-        tree.insert(b, beside: a, on: .vertical)
-        tree.insert(c, beside: b, on: .vertical)
+        let tree = SplitTree(vim).right(a).down(b).down(c)
         let tiles = tree.frames(in: CGRect(x: 0, y: 0, width: 900, height: 700), spacing: 0).splits
         func level(_ x: CGFloat, _ y: CGFloat) -> (group: Set<UUID>, edge: SplitTree.Direction)? {
             tree.level(at: CGPoint(x: x, y: y), in: tiles)
@@ -373,10 +342,7 @@ struct SplitTreeTests {
 
     @MainActor @Test func aDropTakesALevelOnlyWhereItRearrangesTheSplitsAndShrinksNoneBelowTheLeast() {
         // a | b | c | d, each column 225 points wide.
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .horizontal)
-        tree.insert(d, beside: c, on: .horizontal)
+        var tree = SplitTree(a).right(b).right(c).right(d)
         tree.even(.init(axis: .horizontal, next: b))
         var bounds = CGRect(x: 0, y: 0, width: 903, height: 600)
         func level(_ item: SplitTree, _ x: CGFloat, _ y: CGFloat) -> String? {
@@ -397,16 +363,13 @@ struct SplitTreeTests {
         // Another tab's split can take b's lower half, but its row of two would be two columns 112 points wide there,
         // though not beside the whole row.
         let (e, f) = (UUID(), UUID())
-        var row = SplitTree(e)
-        row.insert(f, beside: e, on: .horizontal)
+        let row = SplitTree(e).right(f)
         #expect(level(e, 340, 480) == "b down")
         #expect(level(row, 340, 480) == nil)
         #expect(level(row, 340, 570) == "abcd down")
 
         // a / (b | c), where a is already shorter than four rows below the strip.
-        tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .vertical)
-        tree.insert(c, beside: b, on: .horizontal)
+        tree = SplitTree(a).down(b).right(c)
         bounds = CGRect(x: 0, y: 0, width: 901, height: 220)
         #expect(level(c, 30, 165) == "abc left")
         #expect(level(c, 100, 165) == "b left")
@@ -416,15 +379,12 @@ struct SplitTreeTests {
 
     @Test func dividersMeetWhereOneEndsAtAnotherAndFourSplitsMeetAtOneCorner() {
         // a | (b / c): the row's divider ends at the column's.
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        var tree = SplitTree(a).right(b).down(c)
         let bounds = CGRect(x: 0, y: 0, width: 901, height: 601)
         let column = SplitTree.Divider(axis: .horizontal, next: b), row = SplitTree.Divider(axis: .vertical, next: c)
         #expect(tree.frames(in: bounds, spacing: 1).corners == [.init(across: column, ending: [row]): CGPoint(x: 450.5, y: 300.5)])
         // (a | b) / (c | d): both columns' dividers end at the row's from either side, so one corner moves all three.
-        tree = SplitTree(a)
-        tree.insert(c, beside: a, on: .vertical)
+        tree = SplitTree(a).down(c)
         tree.insert(b, beside: a, on: .horizontal)
         tree.insert(d, beside: c, on: .horizontal)
         let corners = tree.frames(in: bounds, spacing: 1).corners
@@ -436,9 +396,7 @@ struct SplitTreeTests {
     }
 
     @Test func aDragWhereDividersMeetMovesEachAlongItsOwnAxisAndHoldsEachOnItsOwn() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
+        var tree = SplitTree(a).right(b).down(c)
         let bounds = CGRect(x: 0, y: 0, width: 901, height: 601)
         let column = SplitTree.Divider(axis: .horizontal, next: b), row = SplitTree.Divider(axis: .vertical, next: c)
         func minimum(_ axis: SplitTree.Axis) -> CGFloat { axis == .horizontal ? 100 : 50 }
@@ -458,8 +416,7 @@ struct SplitTreeTests {
     }
 
     @Test func theSplitsAlongTheTopKeepTheirFloorBelowWhatCoversThem() {
-        var tree = SplitTree(a)
-        tree.insert(c, beside: a, on: .vertical)
+        var tree = SplitTree(a).down(c)
         tree.insert(b, beside: a, on: .horizontal)
         let row = SplitTree.Divider(axis: .vertical, next: c)
         tree.move(row, by: -1000, in: bounds, spacing: 1, minimum: 50, covered: 52)
@@ -471,10 +428,7 @@ struct SplitTreeTests {
 
     @Test func focusMovesToTheNearestSplitItOverlapsMost() {
         // a | (b / (c | d))
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
-        tree.insert(d, beside: c, on: .horizontal)
+        let tree = SplitTree(a).right(b).down(c).right(d)
         #expect(tree.neighbor(of: a, toward: .right) == b)
         #expect(tree.neighbor(of: a, toward: .left) == nil)
         #expect(tree.neighbor(of: d, toward: .left) == c)
@@ -501,10 +455,7 @@ struct SplitTreeTests {
 
     @Test func anArrowMovesTheDividerOnTheSideItFacesOrElseTheFarOne() {
         // a | (b / (c | d))
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
-        tree.insert(d, beside: c, on: .horizontal)
+        let tree = SplitTree(a).right(b).down(c).right(d)
         let column = SplitTree.Divider(axis: .horizontal, next: b), row = SplitTree.Divider(axis: .vertical, next: c)
         #expect(tree.divider(of: a, toward: .right) == column)
         #expect(tree.divider(of: a, toward: .left) == column)
@@ -518,10 +469,7 @@ struct SplitTreeTests {
 
     @MainActor @Test func aDividerReadsTheFirstSplitOnEachSide() {
         // a | (b / (c | d)), where the column's middle falls on the gap between b and c | d.
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
-        tree.insert(c, beside: b, on: .vertical)
-        tree.insert(d, beside: c, on: .horizontal)
+        let tree = SplitTree(a).right(b).down(c).right(d)
         let frames = tree.frames(in: bounds, spacing: SplitsView.spacing)
         let column = SplitTree.Divider(axis: .horizontal, next: b), row = SplitTree.Divider(axis: .vertical, next: c)
         #expect(frames.split(beside: column, toward: .left) == a)
@@ -559,8 +507,7 @@ struct SplitTreeTests {
     }
 
     @MainActor @Test func aKeyboardStepMovesADividerOneColumnOfTheSplitUntilItsLeastSize() {
-        var tree = SplitTree(a)
-        tree.insert(b, beside: a, on: .horizontal)
+        var tree = SplitTree(a).right(b)
         let divider = SplitTree.Divider(axis: .horizontal, next: b), cell = CGSize(width: 8, height: 17)
         func columns() -> Int? {
             tree.frames(in: bounds, spacing: SplitsView.spacing).splits[a]
@@ -585,5 +532,17 @@ struct SplitTreeTests {
                   minimum: SplitsView.minimum(on: .horizontal), covered: StripMotion.height)
         #expect(step(.left) == nil)
         #expect(step(.right) != nil)
+    }
+}
+
+private extension SplitTree {
+    /// The tree with a split opened after its last one, as Split Right and Split Down do.
+    func right(_ id: UUID) -> SplitTree { opening(id, on: .horizontal) }
+    func down(_ id: UUID) -> SplitTree { opening(id, on: .vertical) }
+
+    private func opening(_ id: UUID, on axis: Axis) -> SplitTree {
+        var tree = self
+        tree.insert(id, beside: splits.last!, on: axis)
+        return tree
     }
 }

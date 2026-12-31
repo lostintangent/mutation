@@ -4,8 +4,7 @@ import Thrush
 @testable import Mutation
 @testable import MutationBench
 
-@MainActor @Suite(.enabled(if: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
-struct SplitsMotionTests {
+@MainActor @Suite(.disabled(if: Motion.reducesMotion)) struct SplitsMotionTests {
     private let bounds = CGRect(x: 0, y: 0, width: 800, height: 500)
     private let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 800, height: 500), styleMask: .borderless,
                                   backing: .buffered, defer: true)
@@ -13,9 +12,7 @@ struct SplitsMotionTests {
     @Test func aNewSplitsDividerUncoversItsTerminalAtItsFinalSize() throws {
         let first = Split.terminal()
         let tab = Tab(first)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         let second = Split.terminal()
         tab.insert(second, beside: first.id, on: .horizontal)
         motion.follow(tab, in: bounds, animated: true)
@@ -39,9 +36,7 @@ struct SplitsMotionTests {
         let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: .vertical)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         _ = tab.remove(second.id)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -68,9 +63,7 @@ struct SplitsMotionTests {
         let tab = Tab(splits[0])
         tab.insert(splits[1], beside: splits[0].id, on: .horizontal)
         tab.insert(splits[2], beside: splits[1].id, on: .horizontal)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         _ = tab.remove(splits[index].id)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -98,9 +91,7 @@ struct SplitsMotionTests {
         tab.insert(top, beside: left.id, on: .horizontal)
         tab.insert(right, beside: top.id, on: .horizontal)
         tab.insert(bottom, beside: top.id, on: .vertical)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         _ = tab.remove(top.id)
         // Following the first close takes its first step, so a second close after it lands a frame later.
         if aFrameApart { motion.follow(tab, in: bounds, animated: true) }
@@ -117,9 +108,7 @@ struct SplitsMotionTests {
         let tab = Tab(top)
         tab.insert(right, beside: top.id, on: .horizontal)
         tab.insert(bottom, beside: top.id, on: .vertical)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         _ = tab.remove(right.id)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -132,9 +121,7 @@ struct SplitsMotionTests {
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: .horizontal)
         tab.isMaximized = true
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         _ = tab.remove(second.id)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -152,9 +139,7 @@ struct SplitsMotionTests {
             $0.axis == .vertical
         })
         tab.resize([stack], from: tab.tree, by: CGSize(width: 0, height: -150), in: bounds)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         tab.move(bottom.id, beside: [acrossColumns ? left.id : top.id], at: acrossColumns ? .down : .up)
         motion.follow(tab, in: bounds, animated: true)
 
@@ -171,16 +156,12 @@ struct SplitsMotionTests {
     @Test(arguments: [false, true]) func aSplitPutBackOpensItsPlaceOntoAnEmptyCanvas(justFloated: Bool) {
         let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
+        if justFloated { tab.insert(second, beside: first.id, on: .horizontal) }
+        let motion = motion(of: tab)
         if justFloated {
-            tab.insert(second, beside: first.id, on: .horizontal)
-            motion.follow(tab, in: bounds, animated: true)
             _ = tab.remove(second.id)
             motion.follow(tab, in: bounds, animated: true)
             for _ in 0..<6 { _ = motion.step(1.0 / 120) }
-        } else {
-            motion.follow(tab, in: bounds, animated: true)
         }
         motion.arrive(second.id, from: CGRect(x: 392, y: 232, width: 400, height: 260))
         tab.insert(second, beside: first.id, on: .horizontal)
@@ -200,14 +181,36 @@ struct SplitsMotionTests {
         let first = Split.terminal(), second = Split.terminal()
         let tab = Tab(first)
         tab.insert(second, beside: first.id, on: edge == .left || edge == .right ? .vertical : .horizontal)
-        let motion = SplitsMotion()
-        motion.clock.attach(to: window.contentView)
-        motion.follow(tab, in: bounds, animated: true)
+        let motion = motion(of: tab)
         tab.move(second.id, beside: [first.id], at: edge)
         motion.follow(tab, in: bounds, animated: true)
 
         expectTiled(motion)
         #expect(Set(motion.canvases.map(\.id)) == [first.id, second.id])
+    }
+
+    /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
+    @Test func aLandedSlabGoesOnceItHasFaded() async throws {
+        let split = Split.terminal(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let motion = SplitsMotion()
+        motion.showSlab(split, over: frame)
+        motion.landSlab()
+        #expect(motion.slab?.isLanding == true)
+        #expect(await settles { motion.slab == nil })
+
+        motion.showSlab(split, over: frame)
+        motion.landSlab()
+        motion.showSlab(split, over: frame.insetBy(dx: 100, dy: 100))
+        try await Task.sleep(for: .seconds(SplitsMotion.slabLanding * 2))
+        #expect(motion.slab?.isLanding == false)
+    }
+
+    /// A tab's motion on the window's display, once it has laid the tab out.
+    private func motion(of tab: Tab) -> SplitsMotion {
+        let motion = SplitsMotion()
+        motion.clock.attach(to: window.contentView)
+        motion.follow(tab, in: bounds, animated: true)
+        return motion
     }
 
     /// Plays the motion out, checking that on every frame the canvases, each where it shows, cover the tab with no gap
@@ -234,22 +237,6 @@ struct SplitsMotionTests {
 /// there, and never appears under the pointer, so a click meant for the terminal can't land on one of its buttons. Its
 /// grip grows into its buttons only while the pointer is on it.
 @MainActor struct SplitHandleTests {
-    /// A landing slab goes once it has faded, and one shown again as it lands, as another drag's would be, stays.
-    @Test func aLandedSlabGoesOnceItHasFaded() async throws {
-        let split = Split.terminal(), frame = CGRect(x: 0, y: 0, width: 400, height: 300)
-        let motion = SplitsMotion()
-        motion.showSlab(split, over: frame)
-        motion.landSlab()
-        #expect(motion.slab?.isLanding == true)
-        #expect(await settles { motion.slab == nil })
-
-        motion.showSlab(split, over: frame)
-        motion.landSlab()
-        motion.showSlab(split, over: frame.insetBy(dx: 100, dy: 100))
-        try await Task.sleep(for: .seconds(SplitsMotion.slabLanding * 2))
-        #expect(motion.slab?.isLanding == false)
-    }
-
     @Test func aHandleShowsAfterAMomentInItsReachAndNeverAppearsUnderThePointer() async throws {
         let handles = Handles(), split = UUID(), other = UUID()
         handles.pointer(reaching: split, onHandle: false)

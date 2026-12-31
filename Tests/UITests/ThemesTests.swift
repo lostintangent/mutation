@@ -12,7 +12,6 @@ final class ThemesTests: AppTestCase {
     func testTheGallery() throws {
         // Each run starts on Thrush, whatever the last one kept.
         try launch(["-theme", "Thrush"])
-        defer { app.terminate() }
 
         // The eight colors and their bright forms as blocks, then the six hues a row shows, as text.
         let colors = run(#"printf '\e]2;colors\a'; for i in 0 1 2 3 4 5 6 7; do printf '\e[4%dm      ' $i; done; "#

@@ -9,7 +9,6 @@ import XCTest
 final class QuickTerminalTests: AppTestCase {
     func testTheQuickTerminalComesAndGoesOverAnotherApp() throws {
         try launch()
-        defer { app.terminate() }
 
         // Settings records the hotkey from the next key typed with a modifier.
         openSettings()
@@ -145,8 +144,6 @@ final class QuickTerminalTests: AppTestCase {
                       "The terminal should come back after the app opens again. \(text(terminal))")
         save("relaunched", of: XCUIScreen.main)
     }
-
-    private var frontmost: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
 
     private func text(_ terminal: XCUIElement) -> String {
         terminal.exists ? terminal.value as? String ?? "" : ""

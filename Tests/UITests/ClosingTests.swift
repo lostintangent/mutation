@@ -9,7 +9,6 @@ final class ClosingTests: AppTestCase {
 
     func testClosingARunningProgramAsksFirst() throws {
         try launch()
-        defer { app.terminate() }
         let first = run("echo first")
         app.typeKey("t", modifierFlags: .command)
         let busy = run("echo busy", notIn: [first])

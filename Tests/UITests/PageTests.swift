@@ -10,7 +10,6 @@ final class PageTests: AppTestCase {
 
     func testWaitingFindingAndFailing() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
 
         // A local address waits for its server, here a dev server the terminal starts once the page's tab is open,
@@ -83,7 +82,6 @@ final class PageTests: AppTestCase {
     /// below the strip, and only its row is checked.
     func testANewWebTabNeverFlashesLight() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let newTab = window.buttons["New Tab"]
         XCTAssertTrue(newTab.waitForExistence(timeout: 10), app.debugDescription)
@@ -146,12 +144,7 @@ final class PageTests: AppTestCase {
             if parts.row > 0.25 || checksPage && parts.page > 0.25 {
                 light.append(String(format: "%@ at %+.2f s: row %.0f%% light, page %.0f%%", name, time - start,
                                     parts.row * 100, parts.page * 100))
-                if light.count == 1 {
-                    let attachment = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
-                    attachment.name = "mutation__light-\(name.replacingOccurrences(of: " ", with: "-"))__"
-                    attachment.lifetime = .keepAlways
-                    add(attachment)
-                }
+                if light.count == 1 { keep(shot, as: "light-\(name.replacingOccurrences(of: " ", with: "-"))") }
             }
         }
         print(String(format: "%@: %d frames over %.1f s, %d light", name, shots.count,

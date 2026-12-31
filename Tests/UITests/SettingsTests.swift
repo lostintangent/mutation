@@ -9,7 +9,6 @@ final class SettingsTests: AppTestCase {
 
     func testOpenTerminalsFollowSettings() throws {
         try launch()
-        defer { app.terminate() }
         // A short prompt keeps the cursor beside it, where Settings' list doesn't cover it.
         app.typeText("PS1='%% '; clear\n")
 
@@ -79,7 +78,6 @@ final class SettingsTests: AppTestCase {
 
     func testNewTerminalsStartTheShellSettingsNames() throws {
         try launch()
-        defer { app.terminate() }
         XCTAssertEqual(self.shell(), "zsh", "The server starts zsh.")
 
         // Other… closes Settings and picks bash in the open panel, so a new tab starts it, and the terminal that was
@@ -122,9 +120,6 @@ final class SettingsTests: AppTestCase {
         closeSettings()
         app.typeKey("t", modifierFlags: .command)
         XCTAssertEqual(self.shell(), "zsh", "With no shell named, a new terminal should start the server's.")
-        app.typeKey("w", modifierFlags: .command)
-        app.typeKey("2", modifierFlags: .command)
-        app.typeKey("w", modifierFlags: .command)
     }
 
     /// The shell the focused terminal runs, bash or zsh, from the variable each sets.

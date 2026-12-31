@@ -25,7 +25,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = {source.stem.removesuffix("Tests").lower(): source
          for source in sorted((ROOT / "Tests/UITests").glob("*Tests.swift"))}
-# The UI-test bundle every test builds into.
+# The UI-test bundle the tests build into.
 BUNDLE = "UITests"
 # The bundle ID of the tests' copy of the app, which keeps its windows, settings and pages apart.
 E2E_APP = "dev.thrush.mutation.e2e"
@@ -40,23 +40,10 @@ INTERRUPT_GRACE = 120
 FAILURE = re.compile(r"^.*(?::\d+: error: |recorded an issue|Fatal error: ).*$", re.M)
 
 
-def wait(description, condition, timeout=22, process=None):
-    """Polls until `condition` returns something, failing early if `process` exits."""
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        value = condition()
-        if value:
-            return value
-        if process is not None and process.poll() is not None:
-            raise RuntimeError(f"{process.args[0]} exited with status {process.returncode} before {description}")
-        time.sleep(0.1)
-    raise TimeoutError(f"Timed out waiting for {description}")
-
-
-def run_logged(args, log, timeout, append=False):
+def run_logged(args, log, timeout, append=False, env=None):
     start = log.stat().st_size if append and log.exists() else 0
     with log.open("a" if append else "w") as output, \
-            subprocess.Popen(args, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT) as result:
+            subprocess.Popen(args, cwd=ROOT, env=env, stdout=output, stderr=subprocess.STDOUT) as result:
         try:
             result.wait(timeout=timeout)
         finally:
@@ -75,16 +62,6 @@ def run_logged(args, log, timeout, append=False):
                            + "\n".join(text.splitlines()[-12:]))
 
 
-def report_failures(out):
-    """Ends the traceback of any error this run doesn't catch with its first line and the folder of captures and logs,
-    so the last lines of a hosted job say what failed and where to look."""
-    def report(kind, error, trace):
-        sys.__excepthook__(kind, error, trace)
-        first = next(iter(str(error).splitlines()), "")
-        print(f"\nFirst failure: {kind.__name__}: {first}\nCaptures and logs: {out}", file=sys.stderr)
-    sys.excepthook = report
-
-
 class LoopbackServer(http.server.ThreadingHTTPServer):
     """An HTTP server for a loopback address. HTTPServer looks up its own name as it binds, and on a hosted Mac that
     lookup can raise "Allow Python to find devices on local networks?", which then covers every test after it."""
@@ -94,79 +71,55 @@ class LoopbackServer(http.server.ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def build_test_runner(work, out, tests):
-    """Builds one UI-test bundle of the tests' XCTest sources, named UITests, and returns its test plan. Support.swift
-    holds what the tests share, and builds with them."""
-    # XCUITest needs a UI-test bundle, which only an Xcode project builds, so a disposable one holds the sources.
-    name = BUNDLE
-    project = work / (name + ".xcodeproj")
-    shared = project / "xcshareddata/xcschemes"
-    shared.mkdir(parents=True)
-    sources = [*tests, ROOT / "Tests/UITests/Support.swift"]
-    for file in sources:
-        (work / file.name).symlink_to(file)
-    objects = {}
+@contextmanager
+def serving(handler):
+    """Serves `handler` on a free loopback port and yields its address."""
+    with LoopbackServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
 
-    def item(key, isa, **values):
-        objects[key] = {"isa": isa, **values}
 
-    item("PROJECT", "PBXProject", mainGroup="GROUP", productRefGroup="PRODUCTS", buildConfigurationList="CFG",
-         targets=["TARGET"], projectDirPath="", projectRoot="", compatibilityVersion="Xcode 14.0",
-         developmentRegion="en", knownRegions=["en", "Base"])
-    item("GROUP", "PBXGroup", children=[f"SOURCE{index}" for index in range(len(sources))] + ["PRODUCTS"],
-         sourceTree="<group>")
-    item("PRODUCTS", "PBXGroup", children=["BUNDLE"], name="Products", sourceTree="<group>")
-    for index, file in enumerate(sources):
-        item(f"SOURCE{index}", "PBXFileReference", lastKnownFileType="sourcecode.swift", path=file.name,
-             sourceTree="<group>")
-        item(f"BUILD{index}", "PBXBuildFile", fileRef=f"SOURCE{index}")
-    item("BUNDLE", "PBXFileReference", explicitFileType="wrapper.cfbundle", path=name + ".xctest",
-         sourceTree="BUILT_PRODUCTS_DIR")
-    item("TARGET", "PBXNativeTarget", name=name, productName=name, productReference="BUNDLE",
-         productType="com.apple.product-type.bundle.ui-testing", buildConfigurationList="TARGETCFG",
-         buildPhases=["COMPILE", "LINK"], buildRules=[], dependencies=[])
-    compiled = [f"BUILD{index}" for index in range(len(sources))]
-    for key, kind, files in [("COMPILE", "PBXSourcesBuildPhase", compiled), ("LINK", "PBXFrameworksBuildPhase", [])]:
-        item(key, kind, buildActionMask="2147483647", files=files, runOnlyForDeploymentPostprocessing="0")
-    for key, debug, settings in [
-        ("CFG", "DEBUG", dict(SDKROOT="macosx", MACOSX_DEPLOYMENT_TARGET="27.0", SWIFT_VERSION="5.0",
-                              CLANG_ENABLE_MODULES="YES")),
-        ("TARGETCFG", "TARGETDEBUG", dict(PRODUCT_NAME=name, PRODUCT_BUNDLE_IDENTIFIER="dev.thrush.mutation.uitests",
-                                         GENERATE_INFOPLIST_FILE="YES", CODE_SIGN_IDENTITY="-")),
-    ]:
-        item(key, "XCConfigurationList", buildConfigurations=[debug], defaultConfigurationIsVisible="0",
-             defaultConfigurationName="Debug")
-        item(debug, "XCBuildConfiguration", name="Debug", buildSettings=settings)
-    with (project / "project.pbxproj").open("wb") as file:
-        plistlib.dump(dict(archiveVersion="1", objectVersion="56", classes={}, objects=objects, rootObject="PROJECT"),
-                      file)
-    ref = (f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="TARGET" '
-           f'BuildableName="{name}.xctest" BlueprintName="{name}" ReferencedContainer="container:{project.name}"/>')
-    (shared / (name + ".xcscheme")).write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+def build_tests(work, out):
+    """Builds every UI test into one bundle and returns its test plan."""
+    # Only an Xcode project builds a UI-test bundle, so a disposable one takes in the tests' folder.
+    project = work / f"{BUNDLE}.xcodeproj"
+    schemes = project / "xcshareddata/xcschemes"
+    schemes.mkdir(parents=True)
+    objects = dict(
+        PROJECT=dict(isa="PBXProject", mainGroup="GROUP", targets=["TARGET"], buildConfigurationList="CONFIGURATIONS"),
+        GROUP=dict(isa="PBXGroup", children=["TESTS", "PRODUCT"], sourceTree="<group>"),
+        TESTS=dict(isa="PBXFileSystemSynchronizedRootGroup", path=str(ROOT / "Tests/UITests"), sourceTree="<absolute>"),
+        PRODUCT=dict(isa="PBXFileReference", explicitFileType="wrapper.cfbundle", path=f"{BUNDLE}.xctest",
+                     sourceTree="BUILT_PRODUCTS_DIR"),
+        TARGET=dict(isa="PBXNativeTarget", name=BUNDLE, productType="com.apple.product-type.bundle.ui-testing",
+                    productReference="PRODUCT", fileSystemSynchronizedGroups=["TESTS"], buildPhases=["COMPILE"],
+                    buildConfigurationList="CONFIGURATIONS"),
+        COMPILE=dict(isa="PBXSourcesBuildPhase"),
+        CONFIGURATIONS=dict(isa="XCConfigurationList", buildConfigurations=["DEBUG"]),
+        DEBUG=dict(isa="XCBuildConfiguration", name="Debug", buildSettings=dict(
+            SDKROOT="macosx", MACOSX_DEPLOYMENT_TARGET="27.0", SWIFT_VERSION="5.0", PRODUCT_NAME=BUNDLE,
+            PRODUCT_BUNDLE_IDENTIFIER="dev.thrush.mutation.uitests", GENERATE_INFOPLIST_FILE="YES",
+            CODE_SIGN_IDENTITY="-")),
+    )
+    (project / "project.pbxproj").write_bytes(plistlib.dumps(dict(
+        archiveVersion="1", objectVersion="77", objects=objects, rootObject="PROJECT")))
+    # XCTest's recording of the screen through a test is how the app's motion is judged, so the scheme keeps it when the
+    # test passes, as XCTest does when it fails.
+    (schemes / f"{BUNDLE}.xcscheme").write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme version="1.7">
-  <BuildAction parallelizeBuildables="NO" buildImplicitDependencies="YES"><BuildActionEntries>
-    <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO"
-      buildForAnalyzing="YES">{ref}</BuildActionEntry>
-  </BuildActionEntries></BuildAction>
-  <TestAction buildConfiguration="Debug"><Testables><TestableReference skipped="NO">{ref}</TestableReference>
-  </Testables></TestAction>
+  <TestAction buildConfiguration="Debug" systemAttachmentLifetime="keepAlways"><Testables><TestableReference>
+    <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="TARGET" BlueprintName="{BUNDLE}"
+      BuildableName="{BUNDLE}.xctest" ReferencedContainer="container:{project.name}"/>
+  </TestableReference></Testables></TestAction>
 </Scheme>
 """)
     derived = work / "DerivedData"
-    run_logged(["xcodebuild", "-project", project, "-scheme", name, "-derivedDataPath", derived,
+    run_logged(["xcodebuild", "-project", project, "-scheme", BUNDLE, "-derivedDataPath", derived,
                 "-destination", "platform=macOS", "build-for-testing"], out / "runner-build.log", 300)
     return next((derived / "Build/Products").glob("*.xctestrun"))
-
-
-def configure(plan, built, **environment):
-    """Sets environment variables for the plan's one test target, starting from the plan as it was `built`, and keeps
-    XCTest's recording of the screen through the test when it passes, as it does when it fails, since the recording is
-    how the app's motion is judged."""
-    settings = plistlib.loads(built)
-    target, = (value for key, value in settings.items() if not key.startswith("__"))
-    target["EnvironmentVariables"].update(environment)
-    target["SystemAttachmentLifetime"] = "keepAlways"
-    plan.write_bytes(plistlib.dumps(settings))
 
 
 def export_attachments(result, out, work):
@@ -209,7 +162,7 @@ def build_server(out):
     thrush = next(package["path"] for package in dependencies["dependencies"] if package["identity"] == "thrush")
     build = ["swift", "build", "--package-path", thrush, "--scratch-path", str(ROOT / ".build/thrush-server"),
              "-c", "release"]
-    with (out / "server-build.log").open("xb") as log:
+    with (out / "server-build.log").open("wb") as log:
         subprocess.run([*build, "--product", "thrush-server"], stdout=log, stderr=subprocess.STDOUT,
                        timeout=900, check=True)
         directory = subprocess.check_output([*build, "--show-bin-path"], stderr=log, text=True, timeout=60).strip()
@@ -225,9 +178,12 @@ def thrush_server(executable, data, log):
     ) as process:
         try:
             # Trust only the port bound by this process, read from its own output.
-            listener = wait("thrush-server's loopback listener", lambda: re.search(
-                r"Listening on: (http://127\.0\.0\.1:\d+)/", log.read_text(errors="replace")), 30, process)
-            yield listener[1]
+            deadline = time.monotonic() + 30
+            while not (address := re.search(r"Listening on: (http://127\.0\.0\.1:\d+)/", log.read_text())):
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError(f"thrush-server didn't start listening. The whole log is {log}.")
+                time.sleep(0.1)
+            yield address[1]
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)
@@ -334,8 +290,7 @@ def feed(bundle, work, signing):
                 self.path = "/running.json"
             super().do_GET()
 
-    with LoopbackServer(("127.0.0.1", 0), functools.partial(Files, directory=site)) as server:
-        address = f"http://127.0.0.1:{server.server_port}"
+    with serving(functools.partial(Files, directory=site)) as address:
         def listing(tag):
             return json.dumps({"tag_name": f"v{tag}", "html_url": f"{address}/notes", "body": RELEASE_NOTES,
                 "published_at": "2026-12-07T20:30:00Z",
@@ -347,11 +302,7 @@ def feed(bundle, work, signing):
         for folder in (site / "latest/download", site / f"download/v{version}"):
             folder.mkdir(parents=True)
             (folder / "release.json").write_text(release)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            yield dict(MUTATION_UPDATE=version), dict(updates=f"{address}/latest/download/release.json")
-        finally:
-            server.shutdown()
+        yield dict(MUTATION_UPDATE=version), dict(updates=f"{address}/latest/download/release.json")
 
 
 @contextmanager
@@ -379,12 +330,8 @@ def page():
         def log_message(self, *args):
             pass
 
-    with LoopbackServer(("127.0.0.1", 0), Page) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}/"
-        finally:
-            server.shutdown()
+    with serving(Page) as address:
+        yield f"{address}/"
 
 
 def system_events(command):
@@ -457,7 +404,7 @@ def persons_mac(appearance, reduces_transparency=False, reduces_motion=False):
             system_events(f'set picture of every desktop to "{BLACK}"')
 
 
-def run(name, source, out, work, plan, built, app, server_executable, args):
+def run(name, source, out, work, plan, app, server_executable, args):
     """Runs one file's tests, each on its own after the app forgets, against a copy of the app, a server, a page and,
     for the update test, a feed of its own, so it starts as it would alone."""
     # A copy under its own bundle ID keeps its own windows, defaults and saved state. Without the login item, and
@@ -475,7 +422,9 @@ def run(name, source, out, work, plan, built, app, server_executable, args):
         server = stack.enter_context(thrush_server(server_executable, work / "data", out / "server.log"))
         address = stack.enter_context(page())
         update, defaults = stack.enter_context(feed(bundle, work, signing)) if updates else ({}, {})
-        configure(plan, built, MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
+        given = dict(MUTATION_APP=str(bundle), MUTATION_SERVER=server, MUTATION_PAGE=address, **update)
+        # xcodebuild hands the tests each variable that starts with TEST_RUNNER_, without that part of its name.
+        env = os.environ | {f"TEST_RUNNER_{key}": value for key, value in given.items()}
         failures = []
         with persons_mac(args.appearance, args.reduce_transparency, args.reduce_motion):
             # Each test runs on its own after the app forgets, so it starts as a first launch does, whatever the
@@ -488,7 +437,7 @@ def run(name, source, out, work, plan, built, app, server_executable, args):
                     run_logged(["xcodebuild", "test-without-building", "-xctestrun", plan,
                                 "-destination", "platform=macOS", "-parallel-testing-enabled", "NO",
                                 "-only-testing", f"{BUNDLE}/{source.stem}/{test}",
-                                "-resultBundlePath", result], out / (name + ".log"), 900, append=True)
+                                "-resultBundlePath", result], out / (name + ".log"), 900, append=True, env=env)
                 except RuntimeError as failure:
                     failures.append(failure)
                 finally:
@@ -515,33 +464,28 @@ def main():
     if any(name not in TESTS for name in names) or not (names or args.build_only):
         parser.error(f"Choose all or any of {', '.join(TESTS)}.")
     os.environ.setdefault("DEVELOPER_DIR", "/Applications/Xcode.app/Contents/Developer")
+    # What the tests share, the builds' logs and what the app was built from, lands beside each test's folder.
     ui = ROOT / ".build/ui"
-    # What the tests share, the bundle's build log and what the app was built from, lands beside each test's folder.
-    shared = ui / ("all" if not names else "")
-    outs = {name: ui / name for name in names}
-    for folder in [*outs.values(), *([shared] if not names else [])]:
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(parents=True)
-    for log in ("runner-build.log", "server-build.log", "source.json"):
-        (shared / log).unlink(missing_ok=True)
-    report_failures(ui)
+    ui.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        shutil.rmtree(ui / name, ignore_errors=True)
+        (ui / name).mkdir()
     with tempfile.TemporaryDirectory(prefix="mutation-ui-test-") as directory:
         work = Path(directory)
-        # CI compiles every UI test on each push, since only a dispatched run drives one.
-        plan = build_test_runner(work, shared, [TESTS[name] for name in names] or list(TESTS.values()))
+        plan = build_tests(work, ui)
+        # CI compiles the UI tests on each push, since only a dispatched run drives one.
         if args.build_only:
             return
-        built = plan.read_bytes()
-        app, server_executable = build_app(shared, args.app and args.app.resolve()), build_server(shared)
+        app, server_executable = build_app(ui, args.app and args.app.resolve()), build_server(ui)
         failed = 0
         for name in names:
             (work / name).mkdir()
             try:
-                run(name, TESTS[name], outs[name], work / name, plan, built, app, server_executable, args)
+                run(name, TESTS[name], ui / name, work / name, plan, app, server_executable, args)
             except Exception as failure:
                 failed += 1
                 first = next(iter(str(failure).splitlines()), "")
-                print(f"{TESTS[name].stem} failed: {type(failure).__name__}: {first}\nCaptures and logs: {outs[name]}",
+                print(f"{TESTS[name].stem} failed: {type(failure).__name__}: {first}\nCaptures and logs: {ui / name}",
                       flush=True)
             else:
                 print(f"{TESTS[name].stem} passed.", flush=True)

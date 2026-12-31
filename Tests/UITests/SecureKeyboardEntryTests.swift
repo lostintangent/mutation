@@ -11,7 +11,6 @@ final class SecureKeyboardEntryTests: AppTestCase {
         XCTAssertFalse(IsSecureEventInputEnabled(),
                        "Another app holds secure input, so Mutation's can't be told apart.")
         try launch(["-quickTerminalHotkey", "50 ⌃`"])
-        defer { app.terminate() }
 
         toggle()
         XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should turn on while Mutation has the keys.")
@@ -29,7 +28,7 @@ final class SecureKeyboardEntryTests: AppTestCase {
         textEdit.typeKey("`", modifierFlags: .control)
         let sheet = app.dialogs["Quick Terminal"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, "com.apple.TextEdit")
+        XCTAssertEqual(frontmost, "com.apple.TextEdit")
         XCTAssertTrue(wait { IsSecureEventInputEnabled() }, "It should turn on while the quick terminal has the keys.")
         save("quick-terminal", of: XCUIScreen.main)
 

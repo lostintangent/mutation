@@ -8,7 +8,6 @@ final class FullServerTests: AppTestCase {
 
     func testATerminalWaitsForAFreeOneWhenTheServerIsFull() throws {
         try launch()
-        defer { app.terminate() }
         let first = run("echo first")
         for _ in 1..<15 {
             app.typeKey("t", modifierFlags: .command)

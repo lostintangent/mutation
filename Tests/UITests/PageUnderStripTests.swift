@@ -7,7 +7,6 @@ import XCTest
 final class PageUnderStripTests: AppTestCase {
     func testThePagesColorRunsUpUnderTheStrip() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let port = try makeSite()
         app.typeText("python3 - $site <<'EOF'\n")
@@ -24,13 +23,8 @@ final class PageUnderStripTests: AppTestCase {
         ] { app.typeText(line + "\n") }
         serveSite()
         Thread.sleep(forTimeInterval: 1)
-        for (index, name) in ["Dark", "Bare", "Inner", "Sticky"].enumerated() {
-            app.typeKey("l", modifierFlags: .command)
-            XCTAssertTrue(window.textFields.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-            app.typeKey("a", modifierFlags: .command)
-            app.typeText("http://127.0.0.1:\(port)/\(name.lowercased()).html")
-            // The first page opens in a split beside the terminal, and each after it in its place.
-            app.typeKey(.return, modifierFlags: index == 0 ? .option : [])
+        for name in ["Dark", "Bare", "Inner", "Sticky"] {
+            open("http://127.0.0.1:\(port)/\(name.lowercased()).html", inSplit: true)
             let heading = app.webViews.staticTexts["\(name) page"].firstMatch
             XCTAssertTrue(heading.waitForExistence(timeout: 20), app.debugDescription)
             XCTAssertGreaterThanOrEqual(heading.frame.minY, window.frame.minY + 52, "A page's content should start below the strip.")
@@ -50,6 +44,7 @@ final class PageUnderStripTests: AppTestCase {
             }
             app.typeKey(.pageDown, modifierFlags: [])
             save("under-strip-\(name.lowercased())-scrolled")
+            app.typeKey("w", modifierFlags: .command)
         }
     }
 

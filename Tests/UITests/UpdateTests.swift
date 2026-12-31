@@ -16,10 +16,7 @@ final class UpdateTests: AppTestCase {
         let version = try XCTUnwrap(env["MUTATION_UPDATE"])
         let info = bundle.appending(path: "Contents/Info.plist")
         let identifier = try XCTUnwrap(NSDictionary(contentsOf: info)?["CFBundleIdentifier"] as? String)
-        app = XCUIApplication(url: bundle)
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        try launch(onItsOwnServer: true)
         let shell = try process(after: "before")
         let executable = try XCTUnwrap(Bundle(url: bundle)?.executableURL)
         let server = try self.server(of: identifier)

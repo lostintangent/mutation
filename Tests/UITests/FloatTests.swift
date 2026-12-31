@@ -7,7 +7,6 @@ final class FloatTests: AppTestCase {
 
     func testFloatingASplitAndPuttingItBack() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let first = run("echo one")
         app.typeKey("d", modifierFlags: .command)
@@ -48,8 +47,7 @@ final class FloatTests: AppTestCase {
         // away until the 24 pt sliver shows there. A rest on the sliver hangs its tab's title card beside it, and a
         // click on it shows the float in its corner again.
         let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
-        let row = window.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
+        let row = point(x: held.x, y: held.y)
         let past = row.withOffset(CGVector(dx: window.frame.maxX + 40 - held.x, dy: 0))
         row.click(forDuration: 0.2, thenDragTo: past, withVelocity: .default, thenHoldForDuration: 0.3)
         let show = window.buttons["Show"]
@@ -95,11 +93,7 @@ final class FloatTests: AppTestCase {
         let port = try makeSite(["float.html": Data(page.utf8)])
         serveSite()
         Thread.sleep(forTimeInterval: 1)
-        app.typeKey("l", modifierFlags: .command)
-        XCTAssertTrue(window.textFields.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText("http://127.0.0.1:\(port)/float.html")
-        app.typeKey(.return, modifierFlags: .option)
+        open("http://127.0.0.1:\(port)/float.html", inSplit: true)
         XCTAssertTrue(app.webViews.staticTexts["Floated page"].waitForExistence(timeout: 20), app.debugDescription)
         app.typeKey("f", modifierFlags: [.command, .option])
         let address = window.buttons["Address"]
@@ -115,7 +109,6 @@ final class FloatTests: AppTestCase {
     /// from another tab while it floats.
     func testThrowingAFloatAndFloatingAnother() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let first = run("echo one")
         app.typeKey("d", modifierFlags: .command)
@@ -126,9 +119,7 @@ final class FloatTests: AppTestCase {
 
         // Let go past the window's middle, it coasts on into the top leading corner, under the strip. A throw too fast
         // would carry it past the leading edge, where it tucks away.
-        let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
-        let row = window.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
+        let row = point(x: corner.minX + 60, y: corner.minY - 14)
         row.click(forDuration: 0.2, thenDragTo: row.withOffset(CGVector(dx: -280, dy: -170)), withVelocity: 600,
                   thenHoldForDuration: 0)
         let topLeading = { (float: CGRect) in
@@ -174,7 +165,6 @@ final class FloatTests: AppTestCase {
     /// its tab rather than leaving with the window.
     func testAFloatBecomesItsWindowsLastTab() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let first = run("echo one")
         app.typeKey("d", modifierFlags: .command)

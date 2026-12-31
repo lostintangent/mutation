@@ -46,7 +46,6 @@ final class BrowseTests: AppTestCase {
 
     func testWindowsOpenAsTabsAndSignInsOverTheirPage() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let port = try makeSite(Self.site.mapValues { Data($0.utf8) })
         serveSite()

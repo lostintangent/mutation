@@ -158,13 +158,6 @@ import Testing
     }
 
     @Test func aKeyTypedAsANewTabOpensReachesItsTerminal() async throws {
-        // Each time the key passes the app's monitors on its way to a view, the view with the keyboard then.
-        var reached: [NSResponder?] = []
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated { if event.characters == "q" { reached.append(event.window?.firstResponder) } }
-            return event
-        }
-        defer { monitor.map(NSEvent.removeMonitor) }
         let window = Window(tabs: [Tab(.terminal(a))])
         let (controller, nsWindow, content) = try Self.open(window)
         func shown() -> NSView? { keyboard(at: CGPoint(x: content.frame.width / 2, y: content.frame.height / 3), in: content) }
@@ -173,25 +166,14 @@ import Testing
         // A key typed ahead, in the turn the tab opens, comes before the window's update, and the new tab's canvas joins
         // a frame after that. So the key waits for the new terminal.
         window.insert(Tab(.terminal(b)), at: window.tabs.count)
-        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
-                                                timestamp: ProcessInfo.processInfo.systemUptime,
-                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "q",
-                                                charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12))
-        NSApp.sendEvent(key)
-        let new = try #require(await settles { content.layoutSubtreeIfNeeded(); return shown() !== old } ? shown() : nil)
-        #expect(await settles { reached.last.flatMap { $0 } === new })
-        #expect(reached.filter { $0 === new }.count == 1)
+        #expect(await key("q", code: 12, sentTo: nsWindow) {
+            content.layoutSubtreeIfNeeded()
+            return shown() === old ? nil : shown()
+        })
         controller.close()
     }
 
     @Test func aKeyTypedInASplitUnderAnotherReachesIt() async throws {
-        // Its key is its own, since the tests run at once and each hears every key.
-        var reached: [NSResponder?] = []
-        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated { if event.characters == "w" { reached.append(event.window?.firstResponder) } }
-            return event
-        }
-        defer { monitor.map(NSEvent.removeMonitor) }
         let tab = Tab(.terminal(a))
         tab.insert(.terminal(b), beside: a, on: .vertical)
         tab.insert(.terminal(c), beside: b, on: .vertical)
@@ -210,12 +192,7 @@ import Testing
         content.layoutSubtreeIfNeeded()
         #expect(tab.focus == b)
         try await Task.sleep(for: .milliseconds(100))
-        let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
-                                                timestamp: ProcessInfo.processInfo.systemUptime,
-                                                windowNumber: nsWindow.windowNumber, context: nil, characters: "w",
-                                                charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13))
-        NSApp.sendEvent(key)
-        #expect(await settles { reached.last.flatMap { $0 } === view })
+        #expect(await key("w", code: 13, sentTo: nsWindow) { view })
         controller.close()
     }
 
@@ -259,6 +236,24 @@ import Testing
         let controller = WindowController(window: window)
         let nsWindow = try #require(controller.window)
         return (controller, nsWindow, try #require(nsWindow.contentView))
+    }
+
+    /// Whether a key sent to a window reaches `view` once, as the view with the keyboard when the key passes the app's
+    /// monitors. Each test's key is its own, since the tests run at once and each hears every key.
+    private func key(_ character: String, code: UInt16, sentTo window: NSWindow, reaches view: () -> NSView?) async -> Bool {
+        var reached: [NSResponder] = []
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated {
+                if event.characters == character, let holder = event.window?.firstResponder { reached.append(holder) }
+            }
+            return event
+        }
+        defer { monitor.map(NSEvent.removeMonitor) }
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                         timestamp: ProcessInfo.processInfo.systemUptime,
+                                         windowNumber: window.windowNumber, context: nil, characters: character,
+                                         charactersIgnoringModifiers: character, isARepeat: false, keyCode: code)!)
+        return await settles { view().map { reached.last === $0 } ?? false } && reached.count { $0 === view() } == 1
     }
 
     /// The view on top at a point in the window that takes the keyboard.

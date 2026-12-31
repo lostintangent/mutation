@@ -7,18 +7,13 @@ import XCTest
 final class PaletteTests: AppTestCase {
 
     func testThePalette() throws {
-        // Hosted Macs reduce motion, and the recording should show the panel grow as it comes in.
-        try launch(["-reduceMotion", "NO"])
-        defer { app.terminate() }
+        try launch()
 
         // Three tabs like the design's, and two folders opened from ⌘L, which become recents. Each folder's tab closes
         // again, so the palette's tabs are the three.
         let thrush = run("printf '\\e]2;thrush\\a'; mkdir -p /tmp/palette/splash /tmp/palette/thrush-specs; echo thrush")
-        let field = app.windows.firstMatch.textFields.firstMatch
         for folder in ["splash", "thrush-specs"] {
-            app.typeKey("l", modifierFlags: .command)
-            XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
-            app.typeText("/tmp/palette/\(folder)\n")
+            open("/tmp/palette/\(folder)")
             run("echo \(folder)", notIn: [thrush])
             app.typeKey("w", modifierFlags: .command)
             XCTAssertTrue(wait { self.terminal(thrush) != nil }, "⌘W should close \(folder)'s tab.")

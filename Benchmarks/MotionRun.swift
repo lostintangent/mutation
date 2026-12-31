@@ -18,7 +18,7 @@ import os
 /// The run plays in process. It presses, drags and clicks the strip with events sent to the window, types into the
 /// terminal that has the keyboard, presses the quick terminal's hotkey with the event the system sends for it, and
 /// calls the actions the menus and keys call for the rest, so it needs no permission and never moves the pointer.
-/// `scripts/bench-app.sh` plays it on a copy of the app.
+/// `scripts/bench.sh` plays it on a copy of the app.
 @MainActor enum MotionRun {
     /// Starts the run once the app has opened its windows, when the app was launched for one.
     static func installIfRequested() {
@@ -248,18 +248,11 @@ import os
                 }
             }
             await round {
-                // Two tabs apart among those clear of the row's faded ends, since selecting a tab under a fade
-                // scrolls the row to show it, which Select doesn't play.
-                let clear = self.strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
-                let shown = self.strip.slots.indices.filter {
-                    clear.contains(self.strip.frame(of: self.strip.slots[$0]))
-                }
+                // Two tabs apart among those that show.
+                let shown = self.shownTabs
                 let first = shown.first ?? 0
                 for index in [first, min(first + 3, shown.last ?? 0)] {
-                    await self.play("Select") {
-                        await self.click(self.strip.frame(of: self.strip.slots[index]))
-                        return window.selection == window.tabs[index].id
-                    }
+                    await self.play("Select") { await self.select(index) }
                 }
             }
             await round {
@@ -286,11 +279,7 @@ import os
                 await self.play("Type", for: 5) { await self.typeLine() }
             }
             await round {
-                await self.play("Palette") {
-                    self.palette.toggle()
-                    await self.rest(0.2)
-                    return self.paletteField != nil
-                }
+                await self.play("Palette") { await self.openPalette() }
                 await self.play("Palette typing") {
                     guard let field = self.paletteField else { return false }
                     for (character, code) in [("s", UInt16(1)), ("p", 35)] {
@@ -302,11 +291,7 @@ import os
                 await self.play("Palette closes") { await self.closePalette() }
                 // Open again, warm, and time each letter on its own, since the first changes every row and the second
                 // only narrows them.
-                await self.play("Palette reopens") {
-                    self.palette.toggle()
-                    await self.rest(0.2)
-                    return self.paletteField != nil
-                }
+                await self.play("Palette reopens") { await self.openPalette() }
                 let letters = [("Palette first letter", "s", UInt16(1)), ("Palette second letter", "p", 35)]
                 for (name, character, code) in letters {
                     await self.play(name) {
@@ -415,18 +400,10 @@ import os
             }
             await rest(1.5)
             await round {
-                // The first and last of the tabs clear of the row's faded ends, as Select picks.
                 for _ in 0..<3 {
-                    let clear = self.strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
-                    let shown = self.strip.slots.indices.filter {
-                        clear.contains(self.strip.frame(of: self.strip.slots[$0]))
-                    }
-                    guard let first = shown.first, let last = shown.last, first != last else { break }
+                    guard let first = self.shownTabs.first, let last = self.shownTabs.last, first != last else { break }
                     for index in [first, last] {
-                        await self.play("Select at 20") {
-                            await self.click(self.strip.frame(of: self.strip.slots[index]))
-                            return window.selection == window.tabs[index].id
-                        }
+                        await self.play("Select at 20") { await self.select(index) }
                     }
                 }
                 // The first tab and the last, which the row scrolls to, selected as ⌘1 and ⌘9 select them.
@@ -536,6 +513,19 @@ import os
             return window.tabs.count == count - 1
         }
 
+        /// The tabs clear of the row's faded ends, by index, since selecting a tab under a fade scrolls the row to show
+        /// it, which Select doesn't play.
+        private var shownTabs: [Int] {
+            let clear = strip.capsuleFrame.insetBy(dx: StripMotion.fade, dy: 0)
+            return strip.slots.indices.filter { clear.contains(strip.frame(of: strip.slots[$0])) }
+        }
+
+        /// Selects a tab with a click.
+        private func select(_ index: Int) async -> Bool {
+            await click(strip.frame(of: strip.slots[index]))
+            return window.selection == window.tabs[index].id
+        }
+
         private func split(_ axis: SplitTree.Axis) -> Bool {
             let count = window.selectedTab.splits.count
             workspace.split(window, on: axis)
@@ -589,19 +579,15 @@ import os
 
         // MARK: A build's output
 
-        /// Opens tabs until there are 20, sizes the window to 80 columns and has each tab's terminal print the build's
-        /// log, which fills its history. Once the app is quiet it measures their memory, five seconds of nothing
-        /// changing, and the build streaming in a tab while it's shown and then hidden.
+        /// Sizes the window to 80 columns and has the terminal in each of its 20 tabs print the build's log, which fills
+        /// its history. Once the app is quiet it measures their memory, five seconds of nothing changing, and the build
+        /// streaming in a tab while it's shown and then hidden.
         private func play(build folder: URL) async -> Build? {
             func fail(_ reason: String) -> Build? {
                 failures.append("\(clockFormat.string(from: .now)) \(reason)")
                 return nil
             }
             func path(_ name: String) -> String { folder.appending(path: name).path(percentEncoded: false) }
-            while window.tabs.count < 20 {
-                _ = newTab()
-                await rest(0.2)
-            }
             guard await fit(columns: 80) else { return fail("The window didn't fit 80 columns") }
             for (index, tab) in window.tabs.enumerated() {
                 guard await type("cat '\(path("build.log"))'; touch '\(path("\(index).done"))'", in: tab) else {
@@ -724,8 +710,14 @@ import os
         /// Why the last wait for a terminal's keyboard gave up, for the failure that reports it.
         private var keyboardMiss = ""
 
-        /// Hands a key press to the terminal directly, as the pointer's events go to their view.
         private var palette: Palette { workspace.controller(of: window)!.palette }
+
+        /// Opens the palette, and returns whether its field took the keyboard.
+        private func openPalette() async -> Bool {
+            palette.toggle()
+            await rest(0.2)
+            return paletteField != nil
+        }
 
         /// Closes the palette with Esc, and returns whether it closed.
         private func closePalette() async -> Bool {
@@ -755,6 +747,7 @@ import os
             NSApp.postEvent(event, atStart: false)
         }
 
+        /// Hands a key press to the view with the keyboard directly, as the pointer's events go to their view.
         private func press(_ input: NSResponder, _ characters: String, ignoringModifiers: String? = nil, code: UInt16,
                            flags: NSEvent.ModifierFlags = []) {
             guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
@@ -815,9 +808,7 @@ import os
             let start = center(of: strip.frame(of: strip.slots[source]))
             let end = center(of: strip.frame(of: strip.slots[destination]))
             send(.leftMouseDown, at: start)
-            await follow(over: duration) { progress in
-                self.send(.leftMouseDragged, at: CGPoint(x: start.x + (end.x - start.x) * progress, y: start.y))
-            }
+            await follow(from: start, to: end, over: duration) { self.send(.leftMouseDragged, at: $0) }
             send(.leftMouseUp, at: end)
         }
 
@@ -882,10 +873,7 @@ import os
             await play("Pick up split") {
                 let move = Move(split, of: tab, from: controller)
                 controller.move = move
-                await self.follow(over: 0.3) { progress in
-                    move.drag(to: CGPoint(x: start.x + (end.x - start.x) * progress,
-                                          y: start.y + (end.y - start.y) * progress))
-                }
+                await self.follow(from: start, to: end, over: 0.3) { move.drag(to: $0) }
                 return controller.motion(of: tab).slab?.isLanding == false
             }
             await play(name) {
@@ -913,9 +901,7 @@ import os
             controller.move = lifted
             guard let first = strip.slots.first(where: { $0.id == tab.id }) else { return }
             let from = self.screen(center(of: strip.frame(of: first)))
-            await follow(over: 0.3) { progress in
-                lifted.drag(to: CGPoint(x: from.x + (off.x - from.x) * progress, y: from.y + (off.y - from.y) * progress))
-            }
+            await follow(from: from, to: off, over: 0.3) { lifted.drag(to: $0) }
             await play("Drop off every window", for: 1) {
                 controller.move = nil
                 lifted.end()
@@ -936,10 +922,7 @@ import os
             let start = tornWindow.convertPoint(toScreen: CGPoint(x: strip.capsuleFrame.minX + 40,
                                                                   y: tornWindow.frame.height - StripMotion.height / 2))
             let end = self.screen(CGPoint(x: strip.capsuleFrame.minX + 10, y: StripMotion.height / 2))
-            await follow(over: 0.3) { progress in
-                dropped.drag(to: CGPoint(x: start.x + (end.x - start.x) * progress,
-                                         y: start.y + (end.y - start.y) * progress))
-            }
+            await follow(from: start, to: end, over: 0.3) { dropped.drag(to: $0) }
             await play("Drop in another window", for: 1.2) {
                 tornController.move = nil
                 dropped.end()
@@ -1017,6 +1000,14 @@ import os
             }
             nsWindow.setFrame(frame, display: true)
             if nsWindow.responds(to: end) { nsWindow.perform(end) }
+        }
+
+        /// Calls `step` once a display frame with a point that travels from `start` to `end` over `duration`.
+        private func follow(from start: CGPoint, to end: CGPoint, over duration: Double,
+                            _ step: (CGPoint) -> Void) async {
+            await follow(over: duration) { progress in
+                step(CGPoint(x: start.x + (end.x - start.x) * progress, y: start.y + (end.y - start.y) * progress))
+            }
         }
 
         /// Calls `step` once a display frame with how far through `duration` it is.

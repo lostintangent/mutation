@@ -9,19 +9,18 @@ import XCTest
     /// Counts the test's commands, so each one's marker is its own and an earlier run's line never answers.
     var step = 0
 
-    /// Ends the app even when a failure stops the test partway, where the test's own `defer` never runs, so the next
-    /// test launches its own copy rather than finding this one still open.
+    /// Ends the app however the test ends, so the next test launches its own copy rather than finding this one still open.
     override func tearDown() async throws {
         app?.terminate()
         try await super.tearDown()
     }
 
-    /// Opens Mutation against the test's server, with any arguments of the test's own, and waits for its window's
-    /// first terminal.
-    func launch(_ arguments: [String] = []) throws {
+    /// Opens Mutation against the test's server, or running its own as it does for a person, with any arguments of the
+    /// test's own, and waits for its window's first terminal.
+    func launch(_ arguments: [String] = [], onItsOwnServer: Bool = false) throws {
         let env = ProcessInfo.processInfo.environment
         app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(env["MUTATION_APP"])))
-        app.launchArguments = ["-server", try XCTUnwrap(env["MUTATION_SERVER"])] + arguments
+        app.launchArguments = (onItsOwnServer ? [] : ["-server", try XCTUnwrap(env["MUTATION_SERVER"])]) + arguments
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
@@ -37,13 +36,17 @@ import XCTest
         let mine = { (value: String) in
             others.allSatisfy { !value.contains($0) } && (terminal.map { value.contains($0) } ?? true)
         }
-        let focused = app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         XCTAssertTrue(wait { focused.exists && mine(focused.value as? String ?? "") },
                       "The terminal should have the keyboard. \(app.debugDescription)")
         app.typeText("\(command)-\(step)\n")
         XCTAssertTrue(wait(timeout: 20) { self.terminal(output).map { mine($0.value as? String ?? "") } ?? false },
                       "\(command) should run. \(app.debugDescription)")
         return output
+    }
+
+    /// The terminal with the keyboard.
+    var focused: XCUIElement {
+        app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
     }
 
     /// The terminal on screen that printed a command's marker, which shows once as typed and again as printed.
@@ -104,13 +107,18 @@ import XCTest
         return textEdit
     }
 
-    /// Opens a page or folder from ⌘L's field, in a new tab beside the selected one.
-    func open(_ entry: String) {
+    /// The bundle ID of the app in front.
+    var frontmost: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+    /// Opens a page or a folder, or runs a command, from ⌘L's field, in a new tab beside the selected one, or with
+    /// ⌥Return in a split beside the focused one.
+    func open(_ entry: String, inSplit: Bool = false) {
         app.typeKey("l", modifierFlags: .command)
         let field = app.windows.firstMatch.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
         app.typeKey("a", modifierFlags: .command)
-        app.typeText(entry + "\n")
+        app.typeText(entry)
+        app.typeKey(.return, modifierFlags: inSplit ? .option : [])
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
@@ -177,20 +185,23 @@ import XCTest
         return rows.firstMatch.exists ? rows.firstMatch : nil
     }
 
+    /// A point on the screen, to click or drag from, in the front window.
+    func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
+        let window = app.windows.firstMatch
+        return window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: x - window.frame.minX, dy: y - window.frame.minY))
+    }
+
     /// Grows the handle of the split on screen at `frame`: moves the pointer in the split so its grip shows, then onto
     /// the grip, 5 pt below the strip at the split's top center, which grows into the buttons. It returns the grip's
     /// place, which the grown handle covers.
     @discardableResult
     func grow(_ frame: CGRect) -> XCUICoordinate {
         let window = app.windows.firstMatch
-        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-            window.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: x - window.frame.minX, dy: y - window.frame.minY))
-        }
         // The grip shows 0.1 s into the glide, and the next glide comes before the focused split's 0.5 s rest hides it.
-        point(frame.minX + frame.width * 0.3, frame.minY + frame.height * 0.6).hover()
+        point(x: frame.minX + frame.width * 0.3, y: frame.minY + frame.height * 0.6).hover()
         Thread.sleep(forTimeInterval: 0.1)
-        let grip = point(frame.midX, max(frame.minY, window.frame.minY + 52) + 14)
+        let grip = point(x: frame.midX, y: max(frame.minY, window.frame.minY + 52) + 14)
         grip.hover()
         let close = window.buttons["Close Split"]
         XCTAssertTrue(wait { close.exists && close.isHittable }, "The pointer on the grip should grow it. \(app.debugDescription)")
@@ -229,7 +240,11 @@ import XCTest
     /// Keeps a shot of the app's window, or of another window or the whole screen, once a moment's motion settles.
     func save(_ name: String, of subject: (any XCUIScreenshotProviding)? = nil) {
         Thread.sleep(forTimeInterval: 0.4)
-        let shot = (subject ?? app.windows.firstMatch).screenshot()
+        keep((subject ?? app.windows.firstMatch).screenshot(), as: name)
+    }
+
+    /// Keeps a shot under the name scripts/ui-test.py saves it by.
+    func keep(_ shot: XCUIScreenshot, as name: String) {
         let attachment = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
         attachment.name = "mutation__\(name)__"
         attachment.lifetime = .keepAlways

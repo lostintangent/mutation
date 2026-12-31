@@ -8,8 +8,7 @@ import XCTest
 final class AccessibilityTests: AppTestCase {
 
     func testStrip() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         let first = run("echo one")
         app.typeKey("t", modifierFlags: .command)
         let second = run("printf '\\e]2;server\\a'; echo two", notIn: [first])
@@ -20,7 +19,7 @@ final class AccessibilityTests: AppTestCase {
         // Each tab is a tab button that says whether it's selected and has a close button, and a click where it says
         // it is selects it.
         let window = app.windows.firstMatch
-        XCTAssertEqual(window.tabGroups["Tabs"].tabs.count, 4, app.debugDescription)
+        XCTAssertEqual(window.tabGroups["Tabs"].tabs.count, 3, app.debugDescription)
         let server = tabs("server", in: window).firstMatch
         XCTAssertFalse(server.isSelected, app.debugDescription)
         XCTAssertTrue(server.buttons["Close Tab"].exists, app.debugDescription)
@@ -29,8 +28,7 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testWebCapsuleAndNewTab() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         let window = app.windows.firstMatch
         open(try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_PAGE"]))
         XCTAssertTrue(app.webViews.staticTexts["Mutation page"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
@@ -49,36 +47,28 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testLocationField() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         open("/tmp")
         run("echo folder")
         app.typeKey("l", modifierFlags: .command)
         XCTAssertTrue(app.windows.firstMatch.textFields.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         app.typeText("/")
         audit("location")
-        app.typeKey(.escape, modifierFlags: [])
     }
 
     func testPalette() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         let first = run("echo one")
         app.typeKey("t", modifierFlags: .command)
         run("echo two", notIn: [first])
-        app.typeKey("p", modifierFlags: [.command, .shift])
-        let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Actions, tabs and folders"))
-            .firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+        openPalette()
         audit("palette")
         app.typeText("sp")
         audit("palette-typed")
-        app.typeKey(.escape, modifierFlags: [])
     }
 
     func testSplits() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         let first = run("echo one")
         app.typeKey("d", modifierFlags: .command)
         let second = run("echo two", notIn: [first])
@@ -88,8 +78,7 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testCloseSheet() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         run("echo first")
         app.typeText("sleep 600\n")
         Thread.sleep(forTimeInterval: 2)
@@ -101,8 +90,7 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testNotices() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         open("localhost:8999")
         XCTAssertTrue(app.staticTexts["Waiting for localhost:8999"].waitForExistence(timeout: 20), app.debugDescription)
         audit("notice-waiting")
@@ -112,8 +100,7 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testQuickTerminal() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         let item = app.statusItems["Quick Terminal"]
         XCTAssertTrue(item.waitForExistence(timeout: 10), app.debugDescription)
         item.click()
@@ -121,33 +108,26 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(sheet.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         audit("quick-terminal", front: sheet)
-        item.click()
     }
 
     func testFind() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         run("echo findable")
         app.typeKey("f", modifierFlags: .command)
         let find = app.windows.firstMatch.searchFields.firstMatch
         XCTAssertTrue(find.waitForExistence(timeout: 10), app.debugDescription)
         app.typeText("findable")
         audit("find")
-        app.typeKey(.escape, modifierFlags: [])
     }
 
     func testSettings() throws {
-        try launchFresh()
-        defer { app.terminate() }
-        app.typeKey(",", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Quick Terminal Hotkey"].waitForExistence(timeout: 10), app.debugDescription)
+        try launch()
+        openSettings()
         audit("settings")
-        app.typeKey("w", modifierFlags: .command)
     }
 
     func testUpdater() throws {
-        try launchFresh()
-        defer { app.terminate() }
+        try launch()
         app.menuBars.menuBarItems["Mutation"].click()
         let check = app.menuItems["Check for Updates…"]
         XCTAssertTrue(check.waitForExistence(timeout: 10), app.debugDescription)
@@ -157,12 +137,6 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertTrue(ok.waitForExistence(timeout: 20), app.debugDescription)
         audit("updater-alert", front: app.dialogs.firstMatch)
         ok.click()
-    }
-
-    /// Opens the app with a new terminal selected, since the server keeps the tabs of earlier tests and they come back.
-    private func launchFresh() throws {
-        try launch()
-        app.typeKey("t", modifierFlags: .command)
     }
 
     /// Audits what's on screen, keeps a shot of it, and fails with every issue the audit finds that isn't one of the

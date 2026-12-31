@@ -9,7 +9,6 @@ final class StripTests: AppTestCase {
 
     func testNewTabAndTheLocationField() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let first = run("echo one")
         let newTab = window.buttons["New Tab"]
@@ -93,9 +92,7 @@ final class StripTests: AppTestCase {
         // one in a split.
         step += 1
         let ran = "ran-\(step)"
-        app.typeKey("l", modifierFlags: .command)
-        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
-        app.typeText("echo \(ran)-$((6*7)); pwd\n")
+        open("echo \(ran)-$((6*7)); pwd")
         XCTAssertTrue(wait(timeout: 20) { self.terminal(ran) != nil },
                       "The field should run a command in a new tab. \(app.debugDescription)")
         let ranText = { self.terminal(ran)?.value as? String ?? "" }
@@ -109,10 +106,7 @@ final class StripTests: AppTestCase {
         save("command")
         step += 1
         let split = "split-\(step)"
-        app.typeKey("l", modifierFlags: .command)
-        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
-        app.typeText("echo \(split)-$((6*7))")
-        app.typeKey(.return, modifierFlags: .option)
+        open("echo \(split)-$((6*7))", inSplit: true)
         XCTAssertTrue(wait(timeout: 20) { (self.terminal(split)?.value as? String ?? "").contains("\(split)-42") },
                       "⌥Return should run a command in a new split. \(app.debugDescription)")
         XCTAssertNotNil(terminal(ran), "The split should open beside the terminal it split.")
@@ -215,7 +209,6 @@ final class StripTests: AppTestCase {
     /// window's least.
     func testAFullRow() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let newTab = window.buttons["New Tab"]
         XCTAssertTrue(newTab.waitForExistence(timeout: 10), app.debugDescription)
@@ -239,13 +232,11 @@ final class StripTests: AppTestCase {
     /// WorkspaceTests prove that a given title is saved and that clearing it brings back the automatic one.
     func testRenamingATab() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let automatic = window.title
         XCTAssertFalse(automatic.isEmpty, app.debugDescription)
         let tab = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 170, dy: 26))
         let field = window.textFields["Tab Title"]
-        let keyboard = app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
 
         tab.doubleClick()
         XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
@@ -256,7 +247,7 @@ final class StripTests: AppTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "Return should keep the title. \(app.debugDescription)")
         XCTAssertTrue(wait { window.title == "API server" }, "The window should take the tab's title: \(window.title)")
-        XCTAssertTrue(wait { keyboard.exists }, "The terminal should get the keyboard back. \(app.debugDescription)")
+        XCTAssertTrue(wait { focused.exists }, "The terminal should get the keyboard back. \(app.debugDescription)")
         save("renamed")
 
         tab.rightClick()
@@ -273,7 +264,6 @@ final class StripTests: AppTestCase {
     /// row, it goes.
     func testTheTitleCard() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let folder = try makeFolders("cards", ["alpha", "beta"])
         open(folder + "/alpha")

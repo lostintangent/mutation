@@ -7,7 +7,6 @@ final class WorkspaceTests: AppTestCase {
 
     func testTabsSplitsAndPages() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         var first = run("echo one")
         save("launch")
@@ -228,12 +227,6 @@ final class WorkspaceTests: AppTestCase {
 
     /// The handle at the top center of a terminal's split, once its grip has grown.
     private func handle(of marker: String) -> XCUICoordinate { grow(frame(of: marker)) }
-
-    private func point(x: CGFloat, y: CGFloat) -> XCUICoordinate {
-        let window = app.windows.firstMatch
-        return window.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: x - window.frame.minX, dy: y - window.frame.minY))
-    }
 
     private func near(_ frame: CGRect, _ other: CGRect) -> Bool {
         [frame.minX - other.minX, frame.minY - other.minY, frame.width - other.width, frame.height - other.height]

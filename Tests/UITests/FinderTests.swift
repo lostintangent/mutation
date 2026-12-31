@@ -9,7 +9,6 @@ final class FinderTests: AppTestCase {
 
     func testFoldersFromFinderAndTheDockOpenTabs() throws {
         try launch()
-        defer { app.terminate() }
         let bundle = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["MUTATION_APP"]))
 
         let files = FileManager.default
@@ -56,8 +55,6 @@ final class FinderTests: AppTestCase {
         XCTAssertTrue(wait(timeout: 20) { self.folder().hasSuffix("/gamma") }, "The package's folder should open.")
         save("service")
     }
-
-    private var frontmost: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
 
     private func open(_ urls: [URL], with bundle: URL) {
         let done = expectation(description: "open")

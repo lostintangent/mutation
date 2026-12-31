@@ -60,8 +60,11 @@ jobs:
         run: |
           swift package update
           jq -r '.pins[] | select(.identity == "thrush") | "Thrush \(.state.revision) from \(.state.branch)"' Package.resolved
+      # The hosted image reduces motion, which skips the tests of how splits and floats move.
       - name: Build and test
-        run: swift test
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool false
+          swift test
       # Only a dispatched UI run drives the UI tests.
       - name: Package the app and the benchmark, and compile the UI tests
         run: |

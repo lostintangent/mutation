@@ -8,12 +8,7 @@ import XCTest
 /// `split` opens a third split in the second's folder, whose shell `run` can use as soon as `split` answers.
 final class CLITests: AppTestCase {
     func testListRunAndReadReachAnotherSplit() throws {
-        let env = ProcessInfo.processInfo.environment
-        app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(env["MUTATION_APP"])))
-        app.launchArguments = ["-shell", "/bin/zsh"]
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        try launch(["-shell", "/bin/zsh"], onItsOwnServer: true)
 
         app.typeText("echo \"listed=$(mutation list | awk '/^[*]/ { print $2 }')-${MUTATION_SPLIT%%-*}.\"\n")
         let listed = try XCTUnwrap(printed("listed"), app.debugDescription)

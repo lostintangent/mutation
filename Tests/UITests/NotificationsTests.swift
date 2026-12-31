@@ -8,7 +8,6 @@ final class NotificationsTests: AppTestCase {
 
     func testMarks() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
 
         // Five tabs start something that ends a moment later, and a sixth after them is the one in front by then. The
@@ -38,21 +37,17 @@ final class NotificationsTests: AppTestCase {
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertTrue(wait { bells.count == 1 }, "A tab's mark should go as it comes in front. \(app.debugDescription)")
         save("seen")
-
-        for _ in 0..<6 { app.typeKey("w", modifierFlags: .command) }
     }
 
     /// A split mutes from its menu and a tab from the Window menu. The muted tab shows the muted symbol, and a click on
     /// it unmutes the tab. NotificationsTests in MutationTests prove that a muted split raises nothing and keeps nothing.
     func testMutingFromTheMenus() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let quiet = run("echo quiet")
 
         app.typeKey("d", modifierFlags: .command)
         XCTAssertTrue(wait { self.visibleTerminals().count == 2 }, app.debugDescription)
-        let focused = app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         XCTAssertTrue(wait { focused.exists && !(focused.value as? String ?? "").contains(quiet) },
                       "The new split should have the keyboard. \(app.debugDescription)")
         focused.rightClick()
@@ -76,14 +71,11 @@ final class NotificationsTests: AppTestCase {
         unmute.click()
         XCTAssertTrue(unmute.waitForNonExistence(timeout: 10), "A click should unmute the tab. \(app.debugDescription)")
         save("unmuted")
-
-        for _ in 0..<3 { app.typeKey("w", modifierFlags: .command) }
     }
 
     /// ⇧⌘A selects the last command's output, below its command line, which ⌘C then copies.
     func testSelectOutput() throws {
         try launch()
-        defer { app.terminate() }
         let marker = run("printf 'one\\ntwo\\n'; echo three")
         NSPasteboard.general.clearContents()
         let copied = { NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) }

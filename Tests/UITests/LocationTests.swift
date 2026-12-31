@@ -7,7 +7,6 @@ final class LocationTests: AppTestCase {
 
     func testFavoritesAndRecents() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         let folder = try makeFolders("project", ["alpha", "beta"])
         let folderTabs = tabs("project", in: window)
@@ -93,7 +92,6 @@ final class LocationTests: AppTestCase {
 
     func testALocalAddress() throws {
         try launch()
-        defer { app.terminate() }
         let window = app.windows.firstMatch
         // The terminal serves a page in the foreground, so Control-C stops it.
         let port = try makeSite(["index.html": Data("<title>Local page</title><h1>Local page</h1>".utf8)])
@@ -106,8 +104,7 @@ final class LocationTests: AppTestCase {
         save("local-offered")
         // The empty row beside it still drags the window.
         let before = window.frame
-        let row = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-            dx: (window.buttons["New Tab"].frame.maxX + button.frame.minX) / 2 - before.minX, dy: 26))
+        let row = point(x: (window.buttons["New Tab"].frame.maxX + button.frame.minX) / 2, y: before.minY + 26)
         row.click(forDuration: 0.2, thenDragTo: row.withOffset(CGVector(dx: 60, dy: 40)), withVelocity: .slow,
                   thenHoldForDuration: 0.1)
         XCTAssertTrue(wait { abs(window.frame.minX - before.minX - 60) <= 2 && abs(window.frame.minY - before.minY - 40) <= 2 },

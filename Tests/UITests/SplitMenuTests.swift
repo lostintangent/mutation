@@ -8,7 +8,6 @@ final class SplitMenuTests: AppTestCase {
 
     func testSplittingAndMaximizingFromATerminalsMenu() throws {
         try launch()
-        defer { app.terminate() }
         let first = run("echo one")
         let terminal = try XCTUnwrap(self.terminal(first), app.debugDescription)
 
@@ -96,11 +95,10 @@ final class SplitMenuTests: AppTestCase {
     /// menu of both kinds under it, and the handle works as before once the menu has gone.
     func testTheHandleSplitsTheOtherKind() throws {
         try launch()
-        defer { app.terminate() }
         let first = run("echo one")
         let window = app.windows.firstMatch
         grow(try XCTUnwrap(terminal(first), app.debugDescription).frame)
-        try XCUIElement.perform(withKeyModifiers: .option) {
+        XCUIElement.perform(withKeyModifiers: .option) {
             let web = window.buttons["Split Right (Web)"]
             XCTAssertTrue(wait { web.exists && web.isHittable }, "Option should turn Split Right to the web. \(app.debugDescription)")
             XCTAssertTrue(window.buttons["Split Down (Web)"].exists, app.debugDescription)

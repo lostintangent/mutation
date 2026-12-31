@@ -44,7 +44,7 @@ jobs:
         run: |
           failed=0
           ci=$(scripts/passed-run.sh ci.yml "$GITHUB_SHA") || failed=1
-          scripts/passed-run.sh ui.yml "$GITHUB_SHA" --title "UI tests all" > /dev/null || failed=1
+          scripts/passed-run.sh ui.yml "$GITHUB_SHA" "UI tests all" > /dev/null || failed=1
           echo "ci=$ci" >> "$GITHUB_OUTPUT"
           exit $failed
       - name: Take the app CI built and the UI tests drove

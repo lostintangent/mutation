@@ -2,7 +2,7 @@ import AppKit
 import Mutation
 import WebKit
 
-/// Holds the motions the benchmark plays to what [the design](../../docs/app/design.md) says of them. While a
+/// Holds the motions the benchmark plays to what [the design](../docs/design.md) says of them. While a
 /// moment plays it notes where every tab, every canvas and the quick terminal's sheet are in each display frame, on
 /// the run's own display link, and when the run ends it prints what each rule measured at its worst, with the
 /// design's own words beside one that broke.
@@ -156,11 +156,8 @@ import WebKit
             "Resize window"].contains(moment) {
             found.append((.underStrip, tops.max() ?? 0))
             found.append((.apart, covers.map(\.apart).max() ?? 0))
-        }
-        // A maximized split lies over its neighbors, which keep drawing under it.
-        if ["Split", "Drag divider", "Drag corner", "Move within column", "Move across columns", "Even", "Close split",
-            "Resize window"].contains(moment) {
-            found.append((.overlap, covers.map(\.overlap).max() ?? 0))
+            // A maximized split lies over its neighbors, which keep drawing under it.
+            if moment != "Maximize" { found.append((.overlap, covers.map(\.overlap).max() ?? 0)) }
         }
         return found
     }
@@ -322,7 +319,7 @@ import WebKit
 
     /// Prints what every rule measured at its worst, and the design's words beside each one that broke.
     static func finish() {
-        var lines = ["", "Each motion against docs/app/design.md, at its worst:"]
+        var lines = ["", "Each motion against docs/design.md, at its worst:"]
         var broken = 0
         for (moment, rule, value) in worst {
             let holds = rule.allowed.contains(value)
