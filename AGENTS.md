@@ -16,7 +16,7 @@ Mutation is a native Mac terminal built on [Thrush](https://github.com/lostintan
 - The app uses only Thrush's public products, `Thrush` and `ThrushServer`, as any app would. Anything it needs from the terminal, the views, the client or the server lands in Thrush, with Thrush's tests and benchmarks, so every app gets it. `scripts/build.sh` checks that nothing else from Thrush is imported.
 - Add behavior only when living in the app needs it.
 - Every noun earns its place. Each type is a noun from the design, or a mechanism a reader already knows, and each concept has one word across the menus, the docs and the code. "Thrush" means the library, and the theme of that name.
-- Each piece of state lives in one place, and nothing is left over from an approach the app moved past.
+- Each piece of state lives in one place, and nothing is left over from an approach the app moved past. The app reads only what its current version writes, and carries nothing forward from an earlier version of Mutation.
 - Wherever macOS already does something, use it as macOS does. The app requires macOS 27 and checks for no earlier version.
 - The app makes three private calls, all WebKit's, since a page is WebKit's `WKWebView`: `_setBackgroundColor:`, `_isPlayingAudio` and `_setPageMuted:`. Each says why where it's made and does without on a macOS that lacks it. Make no others.
 - Build the app in SwiftUI with the newest APIs macOS 27 offers, and start every view, control and window there. Drop to AppKit only for a need you've validated, where SwiftUI measurably costs speed or can't do the job, and name that need in a comment where the AppKit lives. Move existing AppKit to SwiftUI only when the move keeps every behavior, the benchmarks and the feel exactly as they are.
