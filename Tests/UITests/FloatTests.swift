@@ -56,7 +56,10 @@ final class FloatTests: AppTestCase {
         XCTAssertTrue(wait { show.exists && abs(show.frame.maxX - window.frame.maxX) <= 1
                           && abs(show.frame.width - 24) <= 1 },
                       "A float dragged past the edge should tuck away into a 24 pt sliver. \(app.debugDescription)")
+        // SwiftUI can miss the one move a hover makes, where a hand sends many, so a second move a few points on rests
+        // the pointer there for sure.
         show.hover()
+        show.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 4)).hover()
         let card = app.helpTags.firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10),
                       "A rest on the sliver should show its card. \(app.debugDescription)")
@@ -121,11 +124,12 @@ final class FloatTests: AppTestCase {
         app.typeKey("f", modifierFlags: [.command, .option])
         let corner = restingFrame(of: try XCTUnwrap(terminal(second), app.debugDescription))
 
-        // Let go past the window's middle with its speed, it coasts on into the top leading corner, under the strip.
+        // Let go past the window's middle, it coasts on into the top leading corner, under the strip. A throw too fast
+        // would carry it past the leading edge, where it tucks away.
         let held = CGPoint(x: corner.minX + 60, y: corner.minY - 14)
         let row = window.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: held.x - window.frame.minX, dy: held.y - window.frame.minY))
-        row.click(forDuration: 0.2, thenDragTo: row.withOffset(CGVector(dx: -280, dy: -170)), withVelocity: 1500,
+        row.click(forDuration: 0.2, thenDragTo: row.withOffset(CGVector(dx: -280, dy: -170)), withVelocity: 600,
                   thenHoldForDuration: 0)
         let topLeading = { (float: CGRect) in
             abs(float.minX - (window.frame.minX + 8)) <= 2 && abs(float.minY - (window.frame.minY + 52 + 28)) <= 2
