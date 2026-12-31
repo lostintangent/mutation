@@ -217,7 +217,7 @@ extension Tab {
 
 extension Window {
     /// The local addresses the window's terminals printed, the selected tab's first, each once.
-    var localAddresses: [URL] { unique(([selectedTab] + tabs).flatMap(\.localAddresses)) }
+    var localAddresses: [URL] { unique(([selectedTab] + allTabs).flatMap(\.localAddresses)) }
 
     /// Whether a page in the window, the float's included, is on an address's site, as the page a local address names
     /// stays while a person moves around it.

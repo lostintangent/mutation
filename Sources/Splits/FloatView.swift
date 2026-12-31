@@ -15,7 +15,7 @@ struct FloatView: View {
             let isChipInHand = ChipPanel.shared.isInHand
             ZStack(alignment: .topLeading) {
                 ForEach(motion.sheets) { sheet in
-                    FloatSheet(sheet: sheet, controller: controller)
+                    FloatSheet(sheet: sheet, isLeaving: sheet.id != motion.current?.id, controller: controller)
                 }
                 if let sheet = motion.current, sheet.sliver.value > 0 || sheet.isTucked {
                     Sliver(sheet: sheet, width: proxy.size.width, controller: controller)
@@ -43,7 +43,7 @@ struct FloatView: View {
     func gesture(onClick click: @escaping () -> Void) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { drag in
-                if motion.grabbed == nil {
+                if !motion.isHeld {
                     controller.strip.card.dismiss()
                     motion.hold()
                 }
@@ -52,7 +52,7 @@ struct FloatView: View {
             .onEnded { drag in
                 guard let rest = motion.release(velocity: drag.velocity, projected: drag.predictedEndTranslation)
                 else { return }
-                if !SplitsView.travels(drag) { return click() }
+                if !drag.travels { return click() }
                 if controller.model.floatCorner != rest.corner { controller.model.floatCorner = rest.corner }
                 if float.isTucked != rest.isTucked { float.isTucked = rest.isTucked }
             }
@@ -69,46 +69,45 @@ private struct InnerEdges: View {
 
     var body: some View {
         let corner = controller.model.floatCorner
-        // Where the inner edges are: the leading one from a trailing corner, and the top one from a bottom corner.
+        // The inner edges are the trailing one from a leading corner and the bottom one from a top corner.
         let x = corner.isLeading ? frame.maxX : frame.minX, y = corner.isTop ? frame.maxY : frame.minY
-        let outX: CGFloat = corner.isLeading ? 1 : -1, outY: CGFloat = corner.isTop ? 1 : -1
-        let across = CGRect(x: min(x + 5 * outX, x - 2 * outX), y: frame.minY, width: 7, height: frame.height)
-        let along = CGRect(x: frame.minX, y: min(y + 5 * outY, y - 2 * outY), width: frame.width, height: 7)
-        let both = CGRect(x: min(x + 5 * outX, x - 7 * outX), y: min(y + 5 * outY, y - 7 * outY), width: 12, height: 12)
-        let position: FrameResizePosition = switch (corner.isTop, corner.isLeading) {
-        case (true, true): .bottomTrailing
-        case (true, false): .bottomLeading
-        case (false, true): .topTrailing
-        case (false, false): .topLeading
+        let across = CGRect(x: corner.isLeading ? x - 2 : x - 5, y: frame.minY, width: 7, height: frame.height)
+        let along = CGRect(x: frame.minX, y: corner.isTop ? y - 2 : y - 5, width: frame.width, height: 7)
+        let both = CGRect(x: corner.isLeading ? x - 7 : x - 5, y: corner.isTop ? y - 7 : y - 5, width: 12, height: 12)
+        let position: FrameResizePosition = switch corner {
+        case .topLeading: .bottomTrailing
+        case .topTrailing: .bottomLeading
+        case .bottomLeading: .topTrailing
+        case .bottomTrailing: .topLeading
         }
         ZStack(alignment: .topLeading) {
-            zone(across, edges: .across, pointer: .frameResize(position: corner.isLeading ? .trailing : .leading))
-            zone(along, edges: .along, pointer: .frameResize(position: corner.isTop ? .bottom : .top))
-            zone(both, edges: [.across, .along], pointer: .frameResize(position: position))
+            zone(across, resizing: [.horizontal], position: corner.isLeading ? .trailing : .leading)
+            zone(along, resizing: [.vertical], position: corner.isTop ? .bottom : .top)
+            zone(both, resizing: [.horizontal, .vertical], position: position)
         }
     }
 
-    private func zone(_ rect: CGRect, edges: FloatMotion.Edges, pointer: PointerStyle) -> some View {
+    private func zone(_ rect: CGRect, resizing axes: Set<SplitTree.Axis>, position: FrameResizePosition) -> some View {
         Color.clear
             .frame(width: rect.width, height: rect.height)
             .contentShape(Rectangle())
-            .pointerStyle(pointer)
-            .gesture(resizing(edges))
+            .pointerStyle(.frameResize(position: position))
+            .gesture(resizing(along: axes))
             .padding(.leading, rect.minX)
             .padding(.top, rect.minY)
     }
 
     /// Drags the edges, with the float's tab resizing so its terminal's size shows on the badge, and keeps the size it
     /// lets go at for the window's floats.
-    private func resizing(_ edges: FloatMotion.Edges) -> some Gesture {
+    private func resizing(along axes: Set<SplitTree.Axis>) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { drag in
                 let motion = controller.floatMotion
-                if motion.grabbed == nil {
+                if !motion.isHeld {
                     motion.holdEdges()
                     float.tab.isResizing = true
                 }
-                motion.resize(edges, by: drag.translation, at: controller.model.floatCorner)
+                motion.resize(along: axes, by: drag.translation, at: controller.model.floatCorner)
             }
             .onEnded { _ in
                 let motion = controller.floatMotion
@@ -171,10 +170,11 @@ private struct Sliver: View {
 /// and grows or shrinks its text is clipped, never scaled.
 private struct FloatSheet: View {
     let sheet: FloatMotion.Sheet
+    /// Whether it's on its way out, closed or gone back while its tab hides.
+    let isLeaving: Bool
     let controller: WindowController
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isOpaque) private var isOpaque
-    @GestureState private var isMoving = false
 
     private var float: Window.Float { sheet.float }
     private var split: Split { sheet.float.split }
@@ -187,11 +187,11 @@ private struct FloatSheet: View {
         // Lifted in a person's hand, the sheet grows to 102% around its middle, while its split keeps its size.
         let frame = sheet.drawn
         let grid = sheet.grid(of: CGRect(origin: .zero, size: sheet.frame.target.size))
-        let hasKeyboard = float.hasKeyboard && !sheet.isLeaving
+        let hasKeyboard = float.hasKeyboard && !isLeaving
         // A float that goes back into a tab that's hiding shows there at once, so its leaving sheet is empty. Wholly
         // the sliver, tucked away or held past the line, its output is out of sight, so its tab marks what arrives as
         // a hidden tab's does.
-        let showsSplit = (!sheet.isLeaving || split.isClosed) && sheet.sliver.value < 1
+        let showsSplit = (!isLeaving || split.isClosed) && sheet.sliver.value < 1
         // Its text goes under the canvas as it closes, and in the first half of its fade into the sliver's glass.
         let covered = max(1 - sheet.ink.value, min(1, 2 * sheet.sliver.value))
         let page = split.page.flatMap { $0.isEmpty ? nil : $0 }
@@ -210,16 +210,10 @@ private struct FloatSheet: View {
                     .padding(.top, grid.minY)
             }
             row(width: frame.width, page: page, hasKeyboard: hasKeyboard)
-            if !sheet.isLeaving, [handles.hovered, handles.flashed, handles.held].contains(split.id) {
-                let isGrip = handles.opened != split.id
-                let handle = FloatMotion.handle(in: frame.width, isGrip: isGrip)
-                SplitHandle(tab: float.tab, split: split, controller: controller, actions: Split.Action.floated,
-                            handles: handles, isGrip: isGrip)
-                    .gesture(handling)
-                    .position(x: handle.midX, y: handle.midY)
-                    .opacity(handles.held == split.id ? 0 : 1)
+            if !isLeaving, handles.shows(split.id) {
+                SplitHandle(split: split, tab: float.tab, controller: controller, actions: Split.Action.floated,
+                            handles: handles, frame: handle(on: frame.size))
                     .transition(.opacity)
-                    .id(Motion.reducesMotion && isGrip)
             }
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
@@ -227,32 +221,28 @@ private struct FloatSheet: View {
         .accessibilityLabel("Float")
         .accessibilityValue(float.tab.shownTitle)
         .accessibilityActions { actions }
-        .accessibilityHidden(sheet.isLeaving || sheet.isTucked)
+        .accessibilityHidden(isLeaving || sheet.isTucked)
         .clipShape(shape)
         .overlay { rim(shape).opacity(sheet.chrome.value) }
         .background { shadow(shape, in: frame.size, lift: sheet.lift.value).opacity(sheet.chrome.value) }
         .onContinuousHover(coordinateSpace: .local) { phase in
             // A float in hand, as its row drags it or its edges resize it, shows no grip, as a split doesn't while a
             // press drags a divider.
-            guard case .active(let point) = phase, controller.move == nil, !sheet.isLeaving,
-                  controller.floatMotion.grabbed == nil else {
+            guard case .active(let point) = phase, controller.move == nil, !isLeaving,
+                  !controller.floatMotion.isHeld else {
                 return handles.pointer(reaching: nil, onHandle: false)
             }
-            let handle = FloatMotion.handle(in: frame.width, isGrip: handles.opened != split.id)
-            handles.pointer(reaching: split.id, onHandle: handle.contains(point), isFocused: float.hasKeyboard)
+            handles.pointer(reaching: split.id, onHandle: handle(on: frame.size).contains(point),
+                            isFocused: float.hasKeyboard)
         }
         .compositingGroup()
         .opacity(sheet.opacity.value * (1 - sheet.sliver.value))
         .padding(.leading, frame.minX)
         .padding(.top, frame.minY)
-        .allowsHitTesting(!sheet.isLeaving && !sheet.isTucked)
-        .onChange(of: isMoving) { _, isMoving in
-            // A drag that ends without a drop, as when the float goes, puts the split back.
-            if !isMoving { letGo() }
-        }
+        .allowsHitTesting(!isLeaving && !sheet.isTucked)
         .onChange(of: showsSplit) { _, showsSplit in
             // A float with the keyboard carried back inside the line has it again as its split comes back.
-            if showsSplit, float.hasKeyboard, !sheet.isLeaving { controller.keyboard.focus(split.id) }
+            if showsSplit, float.hasKeyboard, !isLeaving { controller.keyboard.focus(split.id) }
         }
     }
 
@@ -281,45 +271,16 @@ private struct FloatSheet: View {
             .opacity(sheet.chrome.value)
     }
 
-    /// A press on the grip or the handle that travels 4 pt takes the split in hand as the chip, as a split's handle
-    /// does, and lands it where the pointer lets it go. One that doesn't is a click: on the grip it grows the handle,
-    /// whose buttons wait for a fresh click, as a split's do.
-    private var handling: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
-            .updating($isMoving) { drag, isMoving, _ in
-                if SplitsView.travels(drag) { isMoving = true }
-            }
-            .onChanged { drag in
-                guard SplitsView.travels(drag) else { return }
-                if controller.move == nil { controller.move = Move(split, of: float.tab, from: controller) }
-                controller.move?.drag(to: NSEvent.mouseLocation)
-            }
-            .onEnded { drag in
-                if SplitsView.travels(drag) {
-                    guard let move = controller.move, move.tab === float.tab, move.split != nil else { return }
-                    controller.move = nil
-                    return move.end()
-                }
-                guard handles.opened == split.id else { return handles.open(split.id) }
-                guard (NSApp.currentEvent?.clickCount ?? 1) < 2 else { return }
-                let actions = Split.Action.floated
-                guard let index = SplitHandle.button(at: drag.startLocation, in: actions),
-                      SplitHandle.button(at: drag.location, in: actions) == index else { return }
-                actions[index].perform(on: split, in: float.tab, controller: controller)
-            }
-    }
-
-    /// Puts back a split the float's handle still holds once its drag has gone.
-    private func letGo() {
-        guard let move = controller.move, move.tab === float.tab, move.split != nil else { return }
-        controller.move = nil
-        move.cancel()
+    /// Where the split's handle is on a sheet of `size`, as its grip or grown.
+    private func handle(on size: CGSize) -> CGRect {
+        SplitHandle.frame(atTopOf: CGRect(origin: .zero, size: size),
+                          offering: handles.opened == split.id ? Split.Action.floated : nil)
     }
 
     /// What VoiceOver offers on the float: its handle's buttons, the other corners and Tuck Away.
     @ViewBuilder private var actions: some View {
         ForEach(Split.Action.floated, id: \.self) { action in
-            Button(action.title(in: float.tab)) { action.perform(on: split, in: float.tab, controller: controller) }
+            Button(action.title) { action.perform(on: split, controller: controller) }
         }
         ForEach(Window.Float.Corner.allCases.filter { $0 != controller.model.floatCorner }, id: \.self) { corner in
             Button(corner.name) { controller.model.floatCorner = corner }
@@ -327,9 +288,7 @@ private struct FloatSheet: View {
         Button("Tuck Away") { float.isTucked = true }
     }
 
-    private func takeKeyboard() {
-        if !float.hasKeyboard { float.hasKeyboard = true }
-    }
+    private func takeKeyboard() { controller.model.focus(split.id) }
 
     /// The window's rim: in Dark a light line just inside the sheet's edge and a dark outline just outside it, and in
     /// Light the outline alone. With Reduce Transparency or Increase Contrast it's the theme's outline, as on opaque

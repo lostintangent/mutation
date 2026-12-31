@@ -74,11 +74,15 @@ import SwiftUI
         }
     }
 
-    /// Takes a split in hand by its handle.
+    /// Takes a split in hand by its handle, or its whole tab when it's the only one in a tab of the strip.
     package convenience init(_ split: Split, of tab: Tab, from source: WindowController) {
-        self.init(tab, split: split, from: source)
-        chip.pickUp(tab, split: split, at: NSEvent.mouseLocation)
-        withAnimation(Motion.animation(Motion.lift)) { handles?.held = split.id }
+        if tab.splits.count == 1, source.model.float?.tab !== tab {
+            self.init(lifting: tab, from: source)
+        } else {
+            self.init(tab, split: split, from: source)
+            chip.pickUp(tab, split: split, at: NSEvent.mouseLocation)
+            withAnimation(Motion.animation(Motion.lift)) { handles?.held = split.id }
+        }
     }
 
     /// Carries the chip to a point on the screen, and shows what a drop there would do: a gap in the strip under it, a
@@ -223,7 +227,7 @@ import SwiftUI
     /// Where the split in hand came from in its window: its handle.
     private var handle: CGRect? {
         if let sheet { return sheet.handle }
-        return splitFrame.map { SplitsView.handle(on: $0) }
+        return splitFrame.map { SplitHandle.frame(atTopOf: SplitsView.belowStrip($0)) }
     }
 
     /// The size of a window for the split in hand: the split's, with a strip of its own, and never smaller than a

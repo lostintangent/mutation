@@ -20,10 +20,8 @@ import Thrush
 
         /// The menus' items that split a split of this kind: Split Right and Split Down, which open more of its kind,
         /// then each again opening the other kind, such as Split Right (Web) beside a terminal.
-        var splits: [(title: String, symbol: String, axis: SplitTree.Axis, opening: Kind?)] {
-            [("Split Right", Symbol.splitRight, .horizontal, nil), ("Split Down", Symbol.splitDown, .vertical, nil),
-             ("Split Right (\(other.title))", other.symbol, .horizontal, other),
-             ("Split Down (\(other.title))", other.symbol, .vertical, other)]
+        var splits: [Action] {
+            [.split(.horizontal), .split(.vertical), .split(.horizontal, other), .split(.vertical, other)]
         }
     }
 

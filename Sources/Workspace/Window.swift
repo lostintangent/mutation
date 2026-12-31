@@ -320,6 +320,10 @@ extension Window {
         package enum Corner: String, Codable, CaseIterable {
             case topLeading, topTrailing, bottomLeading, bottomTrailing
 
+            init(isTop: Bool, isLeading: Bool) {
+                self = isTop ? (isLeading ? .topLeading : .topTrailing) : (isLeading ? .bottomLeading : .bottomTrailing)
+            }
+
             var isTop: Bool { self == .topLeading || self == .topTrailing }
             var isLeading: Bool { self == .topLeading || self == .bottomLeading }
 

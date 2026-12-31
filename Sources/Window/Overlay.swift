@@ -109,9 +109,10 @@ import Thrush
     func watchSize(of id: UUID) {
         guard let split = controller.model.allTabs.lazy.compactMap({ $0.splits[id] }).first, let client = split.client,
               watched.insert(id).inserted else { return }
-        withObservationTracking { _ = client.size } onChange: { [weak self] in
-            // The size is about to change, so the badge reads it a turn later.
-            Task { @MainActor in self?.resized(id, to: client.size) }
+        withObservationTracking { _ = client.size } onChange: { [weak self, weak client] in
+            // The size is about to change, so the badge reads it a turn later. The client keeps this closure until then,
+            // so one it held strongly would never go.
+            Task { @MainActor in self?.resized(id, to: client?.size) }
         }
     }
 

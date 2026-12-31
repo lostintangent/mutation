@@ -33,7 +33,7 @@ import UserNotifications
         center?.setNotificationCategories([UNNotificationCategory(identifier: Self.update, actions: [restart],
                                                                   intentIdentifiers: [])])
         Task {
-            let counts = Observations { Workspace.shared.windows.reduce(0) { $0 + $1.tabs.count { $0.mark != nil } } }
+            let counts = Observations { Workspace.shared.windows.flatMap(\.allTabs).count { $0.mark != nil } }
             for await count in counts { NSApp.dockTile.badgeLabel = count > 0 ? String(count) : nil }
         }
     }

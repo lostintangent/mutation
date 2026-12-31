@@ -5,17 +5,25 @@ import SwiftUI
 /// buttons act on its own split. It waits as a grip with an ellipsis, out of the way of what the split shows, until it
 /// grows into the buttons.
 struct SplitHandle: View {
-    let tab: Tab
     let split: Split
+    let tab: Tab
     let controller: WindowController
     /// What the split offers, and which split's handle shows, its tab's or the float's.
     let actions: [Split.Action]
     let handles: Handles
-    let isGrip: Bool
+    /// Where it is in the view around it, as ``frame(atTopOf:offering:)`` has it.
+    let frame: CGRect
     /// The button under the pointer, which shows a faint circle.
     @State private var hovered: Int?
     /// Whether Option is down, which turns the split buttons to the other kind.
     @State private var flipsKind = false
+    /// Whether a drag on the handle is under way, which goes back to false when it ends or is cancelled.
+    @GestureState private var isMoving = false
+    /// What opens the menu of both kinds once a press holds still on a split button, and how many times that menu has
+    /// opened. The menu takes the rest of the press, release included, so once it closes the handle takes a new
+    /// identity, which ends the press's gesture, and the next press starts afresh.
+    @State private var holding: Task<Void, Never>?
+    @State private var menusShown = 0
     @Environment(\.colorScheme) private var scheme
 
     static let height: CGFloat = 28
@@ -29,30 +37,31 @@ struct SplitHandle: View {
     private static let hairline: CGFloat = 13
 
     /// How wide a handle with `count` buttons is.
-    static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline + 2 * end }
+    private static func width(of count: Int) -> CGFloat { CGFloat(count) * button + hairline + 2 * end }
 
-    /// Where one of the first two buttons, the split buttons, is in a handle at `handle`.
-    static func frame(ofSplitButton index: Int, in handle: CGRect) -> CGRect {
-        CGRect(x: handle.minX + end + CGFloat(index) * button, y: handle.minY, width: button, height: height)
+    /// Where a split's handle is at the top center of `canvas`, the part of its canvas below the strip or the float's
+    /// sheet, clear of what a program or a site keeps in its corners. It's the grip until it's open with the `actions` it
+    /// offers, with the same top.
+    static func frame(atTopOf canvas: CGRect, offering actions: [Split.Action]? = nil) -> CGRect {
+        let size = actions.map { CGSize(width: width(of: $0.count), height: height) } ?? grip
+        return CGRect(origin: CGPoint(x: canvas.midX - size.width / 2, y: canvas.minY + 5), size: size)
     }
 
     /// Where the other kind's badge sits from the middle of a split button's glyph, over its bottom trailing corner.
     private static let badge = CGSize(width: 6, height: 4.5)
 
     /// How many of `actions` come before the hairline: the split buttons, or Put Back.
-    static func hairline(in actions: [Split.Action]) -> Int {
-        actions.firstIndex { ![.splitRight, .splitDown, .putBack].contains($0) } ?? actions.count
-    }
+    private static func hairline(in actions: [Split.Action]) -> Int { actions.prefix { $0.isSplit || $0 == .putBack }.count }
 
-    /// Which of `actions` a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
+    /// Which of the actions a point in the handle is on, or nil on the hairline or off the handle. Each end's glass
     /// belongs to the button beside it.
-    static func button(at point: CGPoint, in actions: [Split.Action]) -> Int? {
-        guard (0..<height).contains(point.y), (0..<width(of: actions.count)).contains(point.x) else { return nil }
-        let x = point.x - end, before = hairline(in: actions)
-        if x < CGFloat(before) * button { return max(0, Int(x / button)) }
-        let rest = x - CGFloat(before) * button - hairline
+    private func button(at point: CGPoint) -> Int? {
+        guard CGRect(origin: .zero, size: frame.size).contains(point) else { return nil }
+        let x = point.x - Self.end, before = Self.hairline(in: actions)
+        if x < CGFloat(before) * Self.button { return max(0, Int(x / Self.button)) }
+        let rest = x - CGFloat(before) * Self.button - Self.hairline
         guard rest >= 0 else { return nil }
-        return min(actions.count - 1, before + Int(rest / button))
+        return min(actions.count - 1, before + Int(rest / Self.button))
     }
 
     /// How the ellipsis and the buttons cross-fade as the grip grows or shrinks, in the first part of Grow, so the
@@ -60,8 +69,30 @@ struct SplitHandle: View {
     private static let fade = AnyTransition.opacity.animation(.easeInOut(duration: 0.12))
 
     var body: some View {
-        let size = isGrip ? Self.grip : CGSize(width: Self.width(of: actions.count), height: Self.height)
+        let isGrip = handles.opened != split.id
         // Both hang from the top, so the grip grows downward from under the strip.
+        ZStack(alignment: .top) {
+            glass(isGrip: isGrip)
+                .transition(.opacity)
+                // With Reduce Motion the grip and the handle are two views, so one fades into the other rather than
+                // growing.
+                .id(Motion.reducesMotion && isGrip)
+        }
+        .frame(width: frame.width, height: frame.height, alignment: .top)
+        .gesture(handling)
+        .id(menusShown)
+        // One in hand is the chip.
+        .opacity(handles.held == split.id ? 0 : 1)
+        .position(x: frame.midX, y: frame.midY)
+        // A drag that ends without a drop, as when the handle goes, puts the split back.
+        .onChange(of: isMoving) { _, isMoving in if !isMoving { letGo() } }
+        .onDisappear {
+            holding?.cancel()
+            letGo()
+        }
+    }
+
+    private func glass(isGrip: Bool) -> some View {
         ZStack(alignment: .top) {
             if isGrip {
                 Image(systemName: "ellipsis")
@@ -71,11 +102,11 @@ struct SplitHandle: View {
                     .accessibilityHidden(true)
                     .transition(Self.fade)
             } else {
-                buttons(actions)
+                buttons
                     .transition(Self.fade)
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .top)
+        .frame(width: frame.width, height: frame.height, alignment: .top)
         .clipShape(Capsule())
         .contentShape(Capsule())
         .onContinuousHover(coordinateSpace: .local) { phase in
@@ -84,7 +115,7 @@ struct SplitHandle: View {
             // which keeps it and grows the grip.
             if controller.move == nil { handles.pointer(reaching: split.id, onHandle: true) }
             guard !isGrip else { return }
-            let index = Self.button(at: point, in: actions)
+            let index = button(at: point)
             if index != hovered { hovered = index }
         }
         .surface(Capsule())
@@ -96,17 +127,15 @@ struct SplitHandle: View {
         .accessibilityLabel("Split")
     }
 
-    private func buttons(_ actions: [Split.Action]) -> some View {
-        let hairline = Self.hairline(in: actions)
-        return HStack(spacing: 0) {
+    private var buttons: some View {
+        HStack(spacing: 0) {
             ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
-                if index == hairline {
+                if index == Self.hairline(in: actions) {
                     Rectangle().fill(Hairline.ink).frame(width: 1, height: 14)
                         .frame(width: Self.hairline)
                 }
-                let item = flipsKind ? split.kind.splits.first { $0.opening != nil && $0.axis == action.axis } : nil
-                let title = item?.title ?? action.title(in: tab)
-                glyph(action, badge: item?.symbol)
+                let offered = flipsKind ? action.opening(split.kind.other) : action
+                glyph(action, badge: offered == action ? nil : offered.symbol)
                     .frame(width: Self.button, height: Self.height)
                     .background {
                         if hovered == index {
@@ -114,13 +143,11 @@ struct SplitHandle: View {
                                 .frame(width: Self.circle, height: Self.circle)
                         }
                     }
-                    .help(title)
+                    .help(offered.title)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(title)
+                    .accessibilityLabel(offered.title)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction {
-                        action.perform(on: split, in: tab, controller: controller, opening: item?.opening)
-                    }
+                    .accessibilityAction { offered.perform(on: split, controller: controller) }
             }
         }
         .padding(.horizontal, Self.end)
@@ -139,8 +166,8 @@ struct SplitHandle: View {
         let size: CGFloat = badge == Symbol.page ? 7.5 : 7
         let transition = Motion.reducesMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.appear))
         return ZStack {
-            Image(systemName: action.symbol(in: tab))
-                .font(.system(size: [.maximize, .close].contains(action) ? 10.5 : 11.5, weight: .medium))
+            Image(systemName: action.symbol)
+                .font(.system(size: [.maximize, .restore, .close].contains(action) ? 10.5 : 11.5, weight: .medium))
                 .mask { Cutout(diameter: badge == nil ? 0 : size + 3, center: Self.badge).fill(style: .init(eoFill: true)) }
             if let badge {
                 Image(systemName: badge)
@@ -151,6 +178,85 @@ struct SplitHandle: View {
         }
         .foregroundStyle(.primary.opacity(0.85))
     }
+
+    // MARK: Pressing it
+
+    /// A press on the handle, which focuses its split. Once it has moved 4 pt it takes the split in hand as the chip,
+    /// or the whole tab when the split is its only one, and lands it where the pointer lets it go. One that doesn't
+    /// move is a click on the button it's on.
+    private var handling: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($isMoving) { drag, isMoving, _ in if drag.travels { isMoving = true } }
+            .onChanged { drag in
+                if tab.focus != split.id { tab.focus = split.id }
+                if holding == nil, controller.move == nil, handles.opened == split.id,
+                   let index = button(at: drag.startLocation), actions[index].isSplit {
+                    holding = Task { await showKinds(under: index) }
+                }
+                guard drag.travels else { return }
+                if controller.move == nil { controller.move = Move(split, of: tab, from: controller) }
+                controller.move?.drag(to: NSEvent.mouseLocation)
+            }
+            .onEnded { drag in
+                holding?.cancel()
+                holding = nil
+                if drag.travels {
+                    guard let move = controller.move, move.split === split else { return }
+                    controller.move = nil
+                    return move.end()
+                }
+                // A click on the grip grows it, and the buttons wait for a fresh click, so a double click on the grip
+                // never lands on one.
+                guard handles.opened == split.id else { return handles.open(split.id) }
+                guard (NSApp.currentEvent?.clickCount ?? 1) < 2, let index = button(at: drag.startLocation),
+                      button(at: drag.location) == index else { return }
+                let isOther = NSApp.currentEvent?.modifierFlags.contains(.option) == true
+                let action = isOther ? actions[index].opening(split.kind.other) : actions[index]
+                action.perform(on: split, controller: controller)
+            }
+    }
+
+    /// Puts back a split the handle still holds once its drag has gone, as when the handle goes.
+    private func letGo() {
+        guard let move = controller.move, move.split === split else { return }
+        controller.move = nil
+        move.cancel()
+    }
+
+    /// How long a press holds still on a split button before it opens the menu of both kinds, as a system
+    /// click-and-hold waits, longer than any click.
+    private static let hold = 0.5
+
+    /// Once a press has held still on a split button, opens a menu under it with both kinds, the split's own first,
+    /// which takes the rest of the press as a system menu does, so letting go on a kind splits that way. The handle
+    /// stays open while the menu is, and closes with it unless the pointer is back on it with nothing picked.
+    private func showKinds(under index: Int) async {
+        try? await Task.sleep(for: .seconds(Self.hold))
+        guard !Task.isCancelled else { return }
+        holding = nil
+        // A press can end, or lose its handle as you type, scroll or change tabs, without its gesture hearing of it, so
+        // the menu opens only for a press still down and still, on an open handle on screen.
+        guard NSEvent.pressedMouseButtons & 1 == 1, controller.move == nil, tab.isSelected, handles.opened == split.id,
+              let view = controller.window?.contentView else { return }
+        let menu = NSMenu()
+        for kind in [split.kind, split.kind.other] {
+            menu.addItem(MenuItem(kind.title, kind.symbol) {
+                actions[index].opening(kind).perform(on: split, controller: controller)
+            })
+        }
+        handles.isShowingKinds = true
+        // The menu hangs 4 pt below the handle, and a menu draws its top edge 4 pt above the point it opens at.
+        let corner = CGPoint(x: frame.minX + Self.end + CGFloat(index) * Self.button, y: frame.maxY + 8)
+        let picked = menu.popUp(positioning: nil, at: corner, in: view)
+        let pointer = view.convert(view.window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+        handles.kindsClosed(picked: picked, onHandle: frame.contains(pointer))
+        menusShown += 1
+    }
+}
+
+extension DragGesture.Value {
+    /// Whether a press has traveled far enough to pick up what it's on, rather than click it.
+    var travels: Bool { hypot(translation.width, translation.height) >= 4 }
 }
 
 /// A rectangle with a circle `diameter` wide cut out of it at `center` from its middle, which masks a split button's
@@ -209,6 +315,10 @@ private struct Cutout: Shape {
     /// Whether a handle's menu of both kinds is open, which keeps the handle open under it, though the pointer has left
     /// its glass, until the menu closes.
     @ObservationIgnored var isShowingKinds = false
+
+    /// Whether a split's handle is in its view, as it shows or stands in hand as the chip, where it stays so its drag goes
+    /// on. A hidden one costs nothing.
+    func shows(_ split: UUID) -> Bool { [hovered, flashed, held].contains(split) }
 
     /// How long the pointer stays in a split before its handle shows, so sweeping across splits on the way to a tab
     /// shows nothing, how long it rests where the handle would be before the handle comes in under it, and how long it

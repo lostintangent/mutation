@@ -5,7 +5,7 @@ import SwiftUI
 /// drag, throw, tuck or resize it, and leaving as it goes back or closes. Its edges ride springs on the display link,
 /// as the splits' do. The view draws where the sheet is, while clicks land where it's going.
 @MainActor @Observable package final class FloatMotion {
-    /// The float's sheet, or one on its way out.
+    /// A float's sheet.
     package struct Sheet: Identifiable {
         /// Its split's.
         package let id: UUID
@@ -26,11 +26,36 @@ import SwiftUI
         var isTucked = false
         /// Where it goes once it has faded out, as it fades from place to place with Reduce Motion.
         var pending: CGRect?
-        /// Whether it's on its way out, closed or gone back while its tab hides.
-        var isLeaving = false
+        /// Where it was as a person took hold of it to drag or resize it, which it stays near until they let go.
+        var grabbed: CGRect?
 
         /// Where it's going.
         var destination: CGRect { pending ?? frame.target }
+
+        var isMoving: Bool {
+            frame.isMoving || [opacity, ink, chrome, lift, sliver].contains(where: \.isMoving) || pending != nil
+        }
+
+        /// Moves it on by a frame of `seconds`. Once it has faded out of one place it fades into the next.
+        mutating func step(_ seconds: Double) {
+            frame.step(seconds)
+            opacity.step(seconds)
+            ink.step(seconds)
+            chrome.step(seconds)
+            lift.step(seconds)
+            sliver.step(seconds)
+            if !opacity.isMoving { arrive(on: Motion.fade(0.15)) }
+        }
+
+        /// Puts it where it was fading to, as the sliver if it's tucked, and shows it there on `spring`, or at once for
+        /// nil.
+        mutating func arrive(on spring: Spring?) {
+            guard let pending else { return }
+            self.pending = nil
+            frame.move(to: pending, on: nil)
+            opacity.move(to: 1, on: spring)
+            sliver.move(to: isTucked ? 1 : 0, on: nil)
+        }
 
         /// Where its split is on the sheet at `frame`: under its row, raised by as much of the row as hasn't faded in, so
         /// a split lifting off its tab starts where the tab showed it.
@@ -61,24 +86,18 @@ import SwiftUI
         }
     }
 
-    /// Which of the float's edges a resize drags: the one facing into the window across it, the one facing in along
-    /// it, or both from the corner between them.
-    package struct Edges: OptionSet, Hashable {
-        package let rawValue: Int
-        package init(rawValue: Int) { self.rawValue = rawValue }
-        static let across = Edges(rawValue: 1)
-        static let along = Edges(rawValue: 2)
-    }
-
-    @ObservationIgnored package private(set) var sheets: [Sheet] = []
+    /// The float's sheet.
+    @ObservationIgnored package private(set) var current: Sheet?
+    /// Those on their way out, of floats that closed or went back while their tab hides.
+    @ObservationIgnored private var leaving: [Sheet] = []
+    /// Every sheet, the float's over those on their way out.
+    var sheets: [Sheet] { leaving + [current].compactMap(\.self) }
     /// Counts the frames the springs have moved, so a view that follows them draws each one.
     private var frames = 0
     /// Where the next float lifts from: its split's canvas below the strip.
     @ObservationIgnored var start: CGRect?
     /// The window size the sheet was last placed in.
     @ObservationIgnored private(set) var size: CGSize?
-    /// Where the sheet was as a person took hold of it to drag or resize it, which it stays near until they let go.
-    @ObservationIgnored private(set) var grabbed: CGRect?
     /// Whether the float's handle shows.
     let handles = Handles()
     @ObservationIgnored private var clock: FrameClock!
@@ -103,8 +122,8 @@ import SwiftUI
         clock.attach(to: view)
     }
 
-    /// The float's sheet that isn't leaving.
-    var current: Sheet? { sheets.last { !$0.isLeaving } }
+    /// Whether the float's sheet is in a person's hand, dragged or resized.
+    var isHeld: Bool { current?.grabbed != nil }
 
     /// Whether the float's sheet, or its sliver while it's tucked, is over `point` in the window, where the pointer is
     /// the float's.
@@ -116,15 +135,7 @@ import SwiftUI
 
     /// Where the float's grown handle is in the window.
     var handle: CGRect? {
-        current.map { Self.handle(in: $0.frame.target.width, isGrip: false).offsetBy(dx: $0.frame.target.minX,
-                                                                                   dy: $0.frame.target.minY) }
-    }
-
-    /// Where a float's grip, or its grown handle, is on a sheet `width` wide: at its row's center, 5 pt from its top.
-    static func handle(in width: CGFloat, isGrip: Bool) -> CGRect {
-        let size = isGrip ? SplitHandle.grip
-            : CGSize(width: SplitHandle.width(of: Split.Action.floated.count), height: SplitHandle.height)
-        return CGRect(x: width / 2 - size.width / 2, y: 5, width: size.width, height: size.height)
+        current.map { SplitHandle.frame(atTopOf: $0.frame.target, offering: Split.Action.floated) }
     }
 
     /// Where a float's split is on a sheet at `frame`: under its row.
@@ -163,14 +174,9 @@ import SwiftUI
     /// corner nearest `projected`, as picture in picture does.
     static func rest(released: CGRect, projected: CGRect,
                      in size: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool) {
-        let isTop = projected.midY < (StripMotion.height + size.height) / 2
-        let isLeading = isPast(released, in: size) ? released.midX < 0 : projected.midX < size.width / 2
-        let corner: Window.Float.Corner = switch (isTop, isLeading) {
-        case (true, true): .topLeading
-        case (true, false): .topTrailing
-        case (false, true): .bottomLeading
-        case (false, false): .bottomTrailing
-        }
+        let corner = Window.Float.Corner(
+            isTop: projected.midY < (StripMotion.height + size.height) / 2,
+            isLeading: isPast(released, in: size) ? released.midX < 0 : projected.midX < size.width / 2)
         return (corner, isPast(released, in: size) || isPast(projected, in: size))
     }
 
@@ -193,51 +199,52 @@ import SwiftUI
         _ = frames
         let isTucked = float?.isTucked ?? false
         let target = Self.frame(at: corner, size: kept, isTucked: isTucked, in: size)
-        let resized = size != self.size
         if current?.float === float,
-           float == nil || grabbed != nil || current?.destination == target && current?.isTucked == isTucked { return }
-        let animated = !resized && clock.isAttached
+           float == nil || isHeld || current?.destination == target && current?.isTucked == isTucked { return }
+        let animated = size == self.size && clock.isAttached
         self.size = size
-        var sheets = sheets
-        if let index = sheets.lastIndex(where: { !$0.isLeaving }), sheets[index].float !== float {
-            sheets[index].isLeaving = true
-            sheets[index].ink.move(to: 0, on: animated ? Motion.fade(0.1) : nil)
-            if !animated { sheets[index].opacity.move(to: 0, on: nil) }
-        }
-        if let float {
-            if let index = sheets.lastIndex(where: { !$0.isLeaving }) {
-                sheets[index].isTucked = isTucked
-                if animated, Motion.reducesMotion {
-                    // The sheet fades, or the sliver's glass while it's the sliver, and the sliver takes over or gives
-                    // way as it fades in again.
-                    sheets[index].opacity.move(to: 0, on: Motion.fade(0.1))
-                    sheets[index].pending = target
-                } else {
-                    sheets[index].frame.move(to: target, on: animated ? Motion.slide : nil)
-                    sheets[index].sliver.move(to: isTucked ? 1 : 0, on: animated ? Motion.slide : nil)
-                }
-            } else {
-                var sheet = Sheet(id: float.split.id, float: float, frame: SpringRect(target))
-                sheet.isTucked = isTucked
-                sheet.sliver = SpringValue(isTucked ? 1 : 0)
-                if animated, start != nil, Motion.reducesMotion {
+        if current?.float !== float { animated ? leave(on: Motion.fade(0.1)) : handOff() }
+        if let float, current == nil {
+            var sheet = Sheet(id: float.split.id, float: float, frame: SpringRect(target))
+            sheet.isTucked = isTucked
+            sheet.sliver = SpringValue(isTucked ? 1 : 0)
+            if animated, let start {
+                if Motion.reducesMotion {
                     sheet.opacity = SpringValue(0)
                     sheet.opacity.move(to: 1, on: Motion.fade(0.15))
-                } else if animated, let start {
+                } else {
                     sheet.frame = SpringRect(start)
                     sheet.frame.move(to: target, on: Motion.settle)
                     sheet.chrome = SpringValue(0)
                     sheet.chrome.move(to: 1, on: Motion.fade(0.15))
                 }
-                // A split that floats again before its last sheet has gone takes its place.
-                sheets.removeAll { $0.id == sheet.id }
-                sheets.append(sheet)
             }
+            // A split that floats again before its last sheet has gone takes its place.
+            leaving.removeAll { $0.id == sheet.id }
+            current = sheet
+        } else if animated, Motion.reducesMotion {
+            // The sheet fades, or the sliver's glass while it's the sliver, and the sliver takes over or gives way as
+            // it fades in again.
+            current?.isTucked = isTucked
+            current?.opacity.move(to: 0, on: Motion.fade(0.1))
+            current?.pending = target
+        } else {
+            current?.isTucked = isTucked
+            current?.frame.move(to: target, on: animated ? Motion.slide : nil)
+            current?.sliver.move(to: isTucked ? 1 : 0, on: animated ? Motion.slide : nil)
         }
         start = nil
-        sheets.removeAll { $0.isLeaving && !$0.opacity.isMoving && $0.opacity.value == 0 }
-        self.sheets = sheets
         run()
+    }
+
+    /// Sends the float's sheet out: its text fades on `spring`, or goes at once for nil, and then the sheet fades in
+    /// 0.15 s.
+    private func leave(on spring: Spring?) {
+        guard var sheet = current else { return }
+        current = nil
+        sheet.pending = nil
+        sheet.ink.move(to: 0, on: spring)
+        leaving.append(sheet)
     }
 
     // MARK: In hand
@@ -245,15 +252,9 @@ import SwiftUI
     /// Takes hold of the sheet as a press lands on its row or its sliver, lifting it to 102% on Lift, or without the
     /// lift with Reduce Motion.
     func hold() {
-        guard let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
-        grabbed = sheets[index].destination
-        if let pending = sheets[index].pending {
-            sheets[index].frame.move(to: pending, on: nil)
-            sheets[index].pending = nil
-            sheets[index].opacity.move(to: 1, on: nil)
-            sheets[index].sliver.move(to: sheets[index].isTucked ? 1 : 0, on: nil)
-        }
-        if !Motion.reducesMotion { sheets[index].lift.move(to: 1, on: Motion.lift) }
+        holdEdges()
+        current?.arrive(on: nil)
+        if !Motion.reducesMotion { current?.lift.move(to: 1, on: Motion.lift) }
         run()
     }
 
@@ -262,14 +263,14 @@ import SwiftUI
     /// becomes the sliver in hand over 0.15 s with a tick, and crossing back it's the sheet again, as a float pulled
     /// out of its sliver is.
     func drag(by translation: CGSize) {
-        guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
+        guard let size, let sheet = current, let grabbed = sheet.grabbed else { return }
         let x = min(max(grabbed.minX + translation.width, Self.sliver - grabbed.width), size.width - Self.sliver)
         let y = min(max(grabbed.minY + translation.height, 0), size.height - grabbed.height)
         let frame = CGRect(origin: CGPoint(x: x, y: y), size: grabbed.size)
-        sheets[index].frame.move(to: frame, on: nil)
+        current?.frame.move(to: frame, on: nil)
         let isPast = Self.isPast(frame, in: size)
-        if isPast != (sheets[index].sliver.target == 1) {
-            sheets[index].sliver.move(to: isPast ? 1 : 0, on: Motion.fade(0.15))
+        if isPast != (sheet.sliver.target == 1) {
+            current?.sliver.move(to: isPast ? 1 : 0, on: Motion.fade(0.15))
             NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
             run()
         }
@@ -280,16 +281,15 @@ import SwiftUI
     /// It returns where the float comes to rest, which travels there once its window says so. One that tucks away
     /// keeps none of its speed across, so it slides straight to the sliver.
     func release(velocity: CGSize, projected: CGSize) -> (corner: Window.Float.Corner, isTucked: Bool)? {
-        guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return nil }
-        self.grabbed = nil
-        let released = sheets[index].frame.value
-        let rest = Self.rest(released: released, projected: grabbed.offsetBy(dx: projected.width, dy: projected.height),
-                             in: size)
-        sheets[index].lift.move(to: 0, on: Motion.slide)
+        guard let size, let sheet = current, let grabbed = sheet.grabbed else { return nil }
+        releaseEdges()
+        let rest = Self.rest(released: sheet.frame.value,
+                             projected: grabbed.offsetBy(dx: projected.width, dy: projected.height), in: size)
+        current?.lift.move(to: 0, on: Motion.slide)
         if !Motion.reducesMotion {
             let clamp = { (speed: CGFloat) in min(max(speed, -Self.fastest), Self.fastest) }
-            sheets[index].frame.fling(CGSize(width: rest.isTucked ? 0 : clamp(velocity.width),
-                                             height: clamp(velocity.height)))
+            current?.frame.fling(CGSize(width: rest.isTucked ? 0 : clamp(velocity.width),
+                                        height: clamp(velocity.height)))
         }
         // Where it rests may be where it was, so it follows its window again whether or not the window changes.
         frames &+= 1
@@ -299,51 +299,40 @@ import SwiftUI
 
     /// Takes hold of the sheet's inner edges to resize it.
     func holdEdges() {
-        guard let current else { return }
-        grabbed = current.destination
+        let place = current?.destination
+        current?.grabbed = place
     }
 
-    /// Resizes the held sheet by its inner `edges`, `translation` from where they were taken, from its corner, between
-    /// 20 columns by 4 rows under its row and the window less its margins. It returns the sheet's new size.
-    @discardableResult
-    func resize(_ edges: Edges, by translation: CGSize, at corner: Window.Float.Corner) -> CGSize? {
-        guard let grabbed, let size, let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return nil }
+    /// Resizes the held sheet along `axes`, `translation` from where its inner edges were taken, from its corner,
+    /// between 20 columns by 4 rows under its row and the window less its margins.
+    func resize(along axes: Set<SplitTree.Axis>, by translation: CGSize, at corner: Window.Float.Corner) {
+        guard let size, let grabbed = current?.grabbed else { return }
         // The edges facing in are the trailing one from a leading corner and the bottom one from a top corner.
-        let across = edges.contains(.across) ? (corner.isLeading ? 1 : -1) * translation.width : 0
-        let along = edges.contains(.along) ? (corner.isTop ? 1 : -1) * translation.height : 0
-        let frame = Self.frame(at: corner, size: CGSize(width: grabbed.width + across, height: grabbed.height + along),
-                               in: size)
-        sheets[index].frame.move(to: frame, on: nil)
+        let across = axes.contains(.horizontal) ? (corner.isLeading ? 1 : -1) * translation.width : 0
+        let along = axes.contains(.vertical) ? (corner.isTop ? 1 : -1) * translation.height : 0
+        current?.frame.move(to: Self.frame(at: corner, size: CGSize(width: grabbed.width + across,
+                                                                    height: grabbed.height + along), in: size), on: nil)
         frames &+= 1
-        return frame.size
     }
 
     /// Lets the inner edges go where they are.
     func releaseEdges() {
-        grabbed = nil
+        current?.grabbed = nil
     }
 
     /// Takes the float's sheet away at once, as its split flies on from there into its tab, or lands where the chip
     /// carried it.
     func handOff() {
-        sheets.removeAll { !$0.isLeaving }
+        current = nil
     }
 
     /// Fades the float's sheet out in 0.15 s, as its split goes back into a tab that isn't showing.
     func fadeOut() {
-        guard let index = sheets.lastIndex(where: { !$0.isLeaving }) else { return }
-        sheets[index].isLeaving = true
-        sheets[index].ink.move(to: 0, on: nil)
-        sheets[index].opacity.move(to: 0, on: clock.isAttached ? Motion.fade(0.15) : nil)
+        clock.isAttached ? leave(on: nil) : handOff()
         run()
     }
 
-    private var isMoving: Bool {
-        sheets.contains {
-            $0.frame.isMoving || $0.opacity.isMoving || $0.ink.isMoving || $0.chrome.isMoving || $0.lift.isMoving
-                || $0.sliver.isMoving || $0.pending != nil
-        }
-    }
+    private var isMoving: Bool { current?.isMoving == true || !leaving.isEmpty }
 
     /// Runs the clock while anything moves.
     private func run() {
@@ -360,28 +349,15 @@ import SwiftUI
 
     /// Moves everything on by a frame of `seconds`, and returns whether anything still moves.
     @discardableResult private func advance(_ seconds: Double) -> Bool {
-        var sheets = sheets
-        for index in sheets.indices {
-            sheets[index].frame.step(seconds)
-            sheets[index].opacity.step(seconds)
-            sheets[index].ink.step(seconds)
-            sheets[index].chrome.step(seconds)
-            sheets[index].lift.step(seconds)
-            sheets[index].sliver.step(seconds)
-            // With Reduce Motion a sheet faded out of one place fades into the next, as the sliver if it's tucked.
-            if let pending = sheets[index].pending, !sheets[index].opacity.isMoving {
-                sheets[index].frame.move(to: pending, on: nil)
-                sheets[index].pending = nil
-                sheets[index].opacity.move(to: 1, on: Motion.fade(0.15))
-                sheets[index].sliver.move(to: sheets[index].isTucked ? 1 : 0, on: nil)
+        current?.step(seconds)
+        for index in leaving.indices {
+            // Its sheet fades once its text has.
+            if !leaving[index].ink.isMoving, leaving[index].opacity.target == 1 {
+                leaving[index].opacity.move(to: 0, on: Motion.fade(0.15))
             }
-            // A closed float's sheet fades once its text has.
-            if sheets[index].isLeaving, !sheets[index].ink.isMoving, sheets[index].opacity.target == 1 {
-                sheets[index].opacity.move(to: 0, on: Motion.fade(0.15))
-            }
+            leaving[index].step(seconds)
         }
-        sheets.removeAll { $0.isLeaving && !$0.opacity.isMoving && $0.opacity.value == 0 }
-        self.sheets = sheets
+        leaving.removeAll { !$0.opacity.isMoving && $0.opacity.value == 0 }
         return isMoving
     }
 }

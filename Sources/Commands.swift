@@ -47,16 +47,13 @@ struct WorkspaceCommands: Commands {
             Button("New Window", symbol: Symbol.newWindow) { newWindow() }
                 .keyboardShortcut("n")
             Divider()
-            Button("Split Right", symbol: Symbol.splitRight) { split(.horizontal) }
+            button(.split(.horizontal))
                 .keyboardShortcut("d")
                 .disabled(!shown.hasWindow)
-            Button("Split Down", symbol: Symbol.splitDown) { split(.vertical) }
+            button(.split(.vertical))
                 .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(!shown.hasWindow)
-            ForEach(shown.kind.splits.filter { $0.opening != nil }, id: \.title) { item in
-                Button(item.title, symbol: item.symbol) { split(item.axis, opening: item.opening) }
-                    .disabled(!shown.hasWindow)
-            }
+            ForEach(shown.kind.splits.dropFirst(2), id: \.self) { button($0).disabled(!shown.hasWindow) }
         }
         CommandGroup(replacing: .saveItem) {
             // The menu can't watch which window is in front, so Close is always on.
@@ -186,22 +183,27 @@ struct WorkspaceCommands: Commands {
                     .keyboardShortcut(direction.arrow, modifiers: [.command, .control])
                     .disabled(!shown.dividers.contains(direction))
             }
-            Button(shown.isMaximized ? "Restore Split" : "Maximize Split",
-                   symbol: shown.isMaximized ? Symbol.restore : Symbol.maximize) {
-                maximize()
-            }
+            button(shown.isMaximized ? .restore : .maximize)
                 .keyboardShortcut(.return, modifiers: [.command, .shift])
                 .disabled(!shown.canMaximize)
             // ⌥⌘F floats the focused split, or puts the float back while it has the keyboard.
-            Button("Float Split", symbol: Symbol.float) { float() }
+            button(.float)
                 .keyboardShortcut(shown.floatHasKeyboard ? nil : KeyboardShortcut("f", modifiers: [.command, .option]))
                 .disabled(!shown.canFloat)
-            Button("Put Back", symbol: Symbol.putBack) { putBack() }
+            button(.putBack)
                 .keyboardShortcut(shown.floatHasKeyboard ? KeyboardShortcut("f", modifiers: [.command, .option]) : nil)
                 .disabled(!shown.hasFloat)
             Divider()
             Button("Quick Terminal", symbol: Symbol.quickTerminal) { QuickTerminal.shared.toggle() }
             Divider()
+        }
+    }
+
+    /// A command that does an action to the selected tab's focused split, or for Put Back to the float.
+    private func button(_ action: Split.Action) -> Button<MenuLabel> {
+        Button(action.title, symbol: action.symbol) {
+            guard let window, let controller = workspace.controller(of: window) else { return }
+            action.perform(on: window.selectedTab.focused, controller: controller)
         }
     }
 
@@ -229,30 +231,6 @@ struct WorkspaceCommands: Commands {
 
     private func newWindow() {
         workspace.newWindow(in: window?.selectedTab.focused.folder)
-    }
-
-    private func split(_ axis: SplitTree.Axis, opening kind: Split.Kind? = nil) {
-        guard let window else { return }
-        workspace.split(window, on: axis, opening: kind)
-    }
-
-    /// Floats the selected tab's focused split over the window's tabs.
-    private func float() {
-        guard let window, !(window.float?.hasKeyboard ?? false) else { return }
-        workspace.controller(of: window)?.float(window.selectedTab.focused)
-    }
-
-    /// Puts the window's float back where it came from.
-    private func putBack() {
-        guard let window else { return }
-        workspace.controller(of: window)?.putBack()
-    }
-
-    /// Fills the tab with its focused split, whose dividers travel to the tab's edges over the others, or brings them
-    /// back.
-    private func maximize() {
-        guard let tab = window?.selectedTab, tab.splits.count > 1 else { return }
-        tab.isMaximized.toggle()
     }
 
     /// ⌘1 through ⌘8 show those tabs, and ⌘9 shows the last, as in Safari.

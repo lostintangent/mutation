@@ -25,6 +25,27 @@ import Thrush
         nsWindow.close()
     }
 
+    /// A closed terminal's client goes with its tab, and takes its history along.
+    @Test func aClosedTerminalLetsItsClientGo() async throws {
+        let window = Window(tabs: [Tab(.terminal())])
+        let controller = WindowController(window: window)
+        weak var client: TerminalClient?
+        func open() {
+            let split = Split.terminal()
+            client = split.client
+            window.insert(Tab(split))
+        }
+        open()
+        #expect(await settles { controller.motion(of: window.selectedTab).size != nil })
+        _ = window.remove(window.selectedTab)
+        // A window that isn't on screen draws no frames, so its strip's motion plays out here.
+        #expect(await settles {
+            while controller.strip.step(1.0 / 60) {}
+            return client == nil
+        })
+        controller.close()
+    }
+
     /// A terminal's grid starts right under the strip in every frame of a motion that carries its canvas up under the
     /// strip, as maximizing the split below another does, rather than running up under the strip and back.
     @Test func aGridStaysUnderTheStripAsItsCanvasRisesUnderIt() async throws {
