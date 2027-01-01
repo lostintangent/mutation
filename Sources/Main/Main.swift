@@ -11,8 +11,8 @@ enum Main {
         let name = URL(filePath: CommandLine.arguments[0]).lastPathComponent
         if name == CLI.name {
             CLI.run()
-        } else if let repository = Tool.repositories[name] {
-            Tool.run(name, from: repository)
+        } else if let tool = Tool(rawValue: name) {
+            tool.run()
         } else if CommandLine.arguments.contains(Server.argument) {
             Server.serve()
         } else {

@@ -9,8 +9,8 @@ struct ToolTests {
         try tool(in: own)
         try tool(in: other)
         let path = "\(own.path(percentEncoded: false)):\(other.path(percentEncoded: false))"
-        #expect(Tool.find("tern", on: path, skipping: own) == other.appending(path: "tern"))
-        #expect(Tool.find("tern", on: own.path(percentEncoded: false), skipping: own) == nil)
+        #expect(Tool.tern.find(on: path, skipping: own) == other.appending(path: "tern"))
+        #expect(Tool.tern.find(on: own.path(percentEncoded: false), skipping: own) == nil)
     }
 
     /// A script that fails gives its exit status, and one that ends well with no tool on PATH gives 1, so the stand-in
@@ -21,7 +21,7 @@ struct ToolTests {
         let script = try folder().appending(path: "install.sh")
         func install(_ body: String) throws -> Result<URL, Tool.Failure> {
             try Data(body.utf8).write(to: script)
-            return Tool.install("tern", from: script, path: path, skipping: own)
+            return Tool.tern.install(from: script, path: path, skipping: own)
         }
 
         #expect(try install("exit 3").failure?.status == 3)
@@ -31,7 +31,7 @@ struct ToolTests {
         let tern = installed.appending(path: "tern").path(percentEncoded: false)
         #expect(try install("printf '#!/bin/sh\\n' > \(tern) && chmod +x \(tern)") == .success(URL(filePath: tern)))
         let missing = own.appending(path: "missing.sh")
-        #expect(Tool.install("tern", from: missing, path: path, skipping: own).failure?.status != 0,
+        #expect(Tool.tern.install(from: missing, path: path, skipping: own).failure?.status != 0,
                 "A script that doesn't download never runs.")
     }
 

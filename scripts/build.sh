@@ -46,8 +46,8 @@ app="$stage/Mutation.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
 cp "$bin/$product" "$app/Contents/MacOS/Mutation"
 cp -R Bundle/Resources/. "$app/Contents/Resources/"
-# Each shell has the app's executable as the `mutation` command and as the stand-in for each tool in
-# Tool.repositories, from this folder on its PATH.
+# Each shell has the app's executable as the `mutation` command and as the stand-in for each of the tools,
+# tern, toy and toy-box, from this folder on its PATH.
 mkdir "$app/Contents/Resources/bin"
 for command in mutation tern toy toy-box; do ln -s ../../MacOS/Mutation "$app/Contents/Resources/bin/$command"; done
 cp Bundle/dev.thrush.mutation.server.plist "$app/Contents/Library/LaunchAgents/"

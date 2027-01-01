@@ -7,11 +7,17 @@ import Foundation
 /// Run, it finds the tool itself earlier on PATH and runs it in its place, or first installs it with the script in
 /// its repository, which puts it in a folder earlier on PATH: `~/.local/bin`, just before the stand-in's folder, or
 /// for `toy-box`, the folder of npm's global commands.
-package enum Tool {
-    /// Each tool's name, and the GitHub repository whose `scripts/install.sh` installs it.
-    package static let repositories = [
-        "tern": "lostintangent/tern", "toy": "lostintangent/toy-box-cli", "toy-box": "lostintangent/toy-box",
-    ]
+package enum Tool: String {
+    case tern, toy, toyBox = "toy-box"
+
+    /// The GitHub repository whose `scripts/install.sh` installs the tool.
+    var repository: String {
+        switch self {
+        case .tern: "lostintangent/tern"
+        case .toy: "lostintangent/toy-box-cli"
+        case .toyBox: "lostintangent/toy-box"
+        }
+    }
 
     /// Why a tool couldn't be installed, and the status the stand-in exits with.
     struct Failure: Error, Equatable {
@@ -19,26 +25,26 @@ package enum Tool {
         let status: Int32
     }
 
-    /// Runs the tool named `name` with the stand-in's arguments, installing it first when PATH has none.
-    package static func run(_ name: String, from repository: String) -> Never {
+    /// Runs the tool with the stand-in's arguments, installing it first when PATH has none.
+    package func run() -> Never {
         let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
         // zsh and bash remember where they found a command, so the stand-in can run after the tool is installed.
-        if let tool = find(name, on: path, skipping: CLI.folder) { exec(tool) }
-        say("Mutation is installing \(name) from github.com/\(repository).")
+        if let tool = find(on: path, skipping: CLI.folder) { Self.exec(tool) }
+        Self.say("Mutation is installing \(rawValue) from github.com/\(repository).")
         let script = URL(string: "https://raw.githubusercontent.com/\(repository)/HEAD/scripts/install.sh")!
-        switch install(name, from: script, path: path, skipping: CLI.folder) {
-        case .success(let tool): exec(tool)
+        switch install(from: script, path: path, skipping: CLI.folder) {
+        case .success(let tool): Self.exec(tool)
         case .failure(let failure):
-            say(failure.reason)
+            Self.say(failure.reason)
             exit(failure.status)
         }
     }
 
-    /// The first executable named `name` in a folder on `path`, other than `folder`, where its stand-in is.
-    static func find(_ name: String, on path: String, skipping folder: URL) -> URL? {
-        let own = canonical(folder.path(percentEncoded: false))
-        for entry in path.split(separator: ":") where entry.hasPrefix("/") && canonical(String(entry)) != own {
-            let tool = URL(filePath: String(entry), directoryHint: .isDirectory).appending(path: name)
+    /// The first executable named for the tool in a folder on `path`, other than `folder`, where its stand-in is.
+    func find(on path: String, skipping folder: URL) -> URL? {
+        let own = Self.canonical(folder.path(percentEncoded: false))
+        for entry in path.split(separator: ":") where entry.hasPrefix("/") && Self.canonical(String(entry)) != own {
+            let tool = URL(filePath: String(entry), directoryHint: .isDirectory).appending(path: rawValue)
             if FileManager.default.runs(tool.path(percentEncoded: false)) { return tool }
         }
         return nil
@@ -46,19 +52,21 @@ package enum Tool {
 
     /// Downloads the install script and runs it once, then finds the tool it installed. A download or script that
     /// fails gives its status, and a script that ends well without putting the tool on PATH gives 1.
-    static func install(_ name: String, from script: URL, path: String, skipping folder: URL) -> Result<URL, Failure> {
+    func install(from script: URL, path: String, skipping folder: URL) -> Result<URL, Failure> {
+        let name = rawValue
         let file = URL.temporaryDirectory.appending(path: "\(name)-install-\(UUID().uuidString).sh")
         defer { try? FileManager.default.removeItem(at: file) }
         // Piped into sh, a failed download would end in sh's 0, so the script runs only once it's all there.
-        let downloaded = run("/usr/bin/curl", ["-fsSL", "-o", file.path(percentEncoded: false), script.absoluteString])
+        let downloaded = Self.run("/usr/bin/curl",
+                                  ["-fsSL", "-o", file.path(percentEncoded: false), script.absoluteString])
         guard downloaded == 0 else {
             return .failure(Failure(reason: "Mutation couldn't download \(name)'s install script.", status: downloaded))
         }
-        let installed = run("/bin/sh", [file.path(percentEncoded: false)])
+        let installed = Self.run("/bin/sh", [file.path(percentEncoded: false)])
         guard installed == 0 else {
             return .failure(Failure(reason: "Mutation couldn't install \(name).", status: installed))
         }
-        guard let tool = find(name, on: path, skipping: folder) else {
+        guard let tool = find(on: path, skipping: folder) else {
             return .failure(Failure(reason: "\(name)'s install script ended, but \(name) isn't on PATH.", status: 1))
         }
         return .success(tool)
