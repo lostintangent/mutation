@@ -5,10 +5,13 @@ import Foundation
 ///
 /// Its name is a stand-in: a link to the app's executable in the folder the server puts last on each shell's PATH.
 /// Run, it finds the tool itself earlier on PATH and runs it in its place, or first installs it with the script in
-/// its repository, which puts it in `~/.local/bin`, just before the stand-in's folder.
+/// its repository, which puts it in a folder earlier on PATH: `~/.local/bin`, just before the stand-in's folder, or
+/// for `toy-box`, the folder of npm's global commands.
 package enum Tool {
     /// Each tool's name, and the GitHub repository whose `scripts/install.sh` installs it.
-    package static let repositories = ["tern": "lostintangent/tern", "toy": "lostintangent/toy-box-cli"]
+    package static let repositories = [
+        "tern": "lostintangent/tern", "toy": "lostintangent/toy-box-cli", "toy-box": "lostintangent/toy-box",
+    ]
 
     /// Why a tool couldn't be installed, and the status the stand-in exits with.
     struct Failure: Error, Equatable {

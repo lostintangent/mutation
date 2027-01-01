@@ -101,8 +101,8 @@ package enum Server {
     // MARK: The server
 
     /// Serves terminals at the app's address until the system ends the server. Each shell has the `mutation` command
-    /// and the tools' stand-ins, in a folder last on its PATH after `~/.local/bin`, where the tools install, and the ID
-    /// of its split in `MUTATION_SPLIT`.
+    /// and the tools' stand-ins, in a folder last on its PATH after `~/.local/bin`, where tools such as `tern` install,
+    /// and the ID of its split in `MUTATION_SPLIT`.
     package static func serve() {
         // The server leaves the app's process group, so it outlives the app that started it.
         setsid()
