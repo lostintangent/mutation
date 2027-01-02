@@ -696,7 +696,7 @@ The stand-in downloads the whole script before it runs it, so a failed download 
 
 Settings is a list in the window, with no window of its own. `gearshape` in [the corner's capsule](#the-strip) opens it, and so do ⌘,, Settings in the Mutation menu, Settings in the menu bar item's menu and Settings in the palette. It's the app's glass list, the one New Tab's chevron opens, at the strip's other end. It hangs 6 pt under the capsule with their trailing edges together, 340 pt wide, and stays 8 pt inside the window, scrolling when the window is shorter than it. It sits in the window's corner so the terminals it changes stay in view beside it.
 
-![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Eleven rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey in a field, and four switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its field reads “Type a hotkey” inside an accent ring.](settings.png)
+![Settings as a glass list under the gear at the strip's trailing corner, in Dark and Light. Twelve rows in three groups each show a value: a choice with a chevron, a size between two buttons, a hotkey in a field, and four switches. In Dark the pointer is on Font. In Light the hotkey's row is selected and its field reads “Type a hotkey” inside an accent ring.](settings.png)
 
 Each of its twelve rows shows its value, and a hairline divides them into three groups.
 
