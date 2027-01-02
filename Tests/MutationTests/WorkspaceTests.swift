@@ -13,7 +13,7 @@ import Testing
         let tabs = [
             Workspace.Saved.Tab(id: UUID(), color: .green, pinned: true, focus: pinned, tree: SplitTree(pinned),
                                 splits: [.init(id: pinned, location: folder)]),
-            Workspace.Saved.Tab(id: UUID(), title: "API", focus: terminal, tree: tree,
+            Workspace.Saved.Tab(id: UUID(), title: "API", maximized: true, focus: terminal, tree: tree,
                                 splits: [.init(id: page, location: address, zoom: 2, muted: true),
                                          .init(id: terminal, zoom: 2, muted: true)]),
         ]
@@ -37,6 +37,7 @@ import Testing
         #expect(second.splits[page]?.zoom == 2 && second.splits[page]?.page?.view.pageZoom == 1.25,
                 "A zoomed page opens again at its zoom.")
         #expect(second.isMuted, "A muted tab stays muted from one launch to the next.")
+        #expect(second.isMaximized && !first.isMaximized, "A maximized tab stays maximized from one launch to the next.")
         #expect(workspace.favorites == favorites, "Favorites kept since the launch are saved in the order they were kept.")
     }
 }
@@ -185,6 +186,29 @@ import Testing
         #expect(tab.splits.count == 4 && tab.focused.page == nil)
         workspace.split(window, on: .horizontal)
         #expect(tab.splits.count == 5 && tab.focused.page == nil)
+    }
+
+    /// A click on a local address opens the page beside the terminal that printed it, not the focused one, maximized
+    /// and with the keyboard, the float's too. Restore Split shows it beside its server.
+    @Test func aLocalAddressOpensMaximizedOverItsServer() throws {
+        let workspace = Workspace()
+        let (editor, server) = (workspace.makeTerminal(), workspace.makeTerminal())
+        let window = Window(tabs: [Tab(editor)])
+        let tab = window.selectedTab
+        tab.insert(server, beside: editor.id, on: .vertical)
+        tab.focus = editor.id
+        window.float = Window.Float(tab: Tab(.terminal()), origin: .tab(index: 1))
+        window.float?.hasKeyboard = true
+        let address = try #require(URL(string: "http://localhost:5173/"))
+
+        workspace.open(address, over: server, in: window)
+        let page = tab.focused
+        #expect(page.page?.address == address && tab.isMaximized && window.float?.hasKeyboard == false)
+        #expect(workspace.recents.first == Location(address))
+        tab.isMaximized = false
+        let frames = tab.tree.frames(in: CGRect(x: 0, y: 0, width: 800, height: 600), spacing: SplitsView.spacing).splits
+        let (left, right) = (try #require(frames[server.id]), try #require(frames[page.id]))
+        #expect(right.minY == left.minY && right.minX > left.maxX, "The page should open to the right of its server.")
     }
 
     /// `mutation split` opens a terminal beside the split it ran in, in that split's tab even while another tab shows,

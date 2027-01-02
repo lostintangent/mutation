@@ -221,6 +221,11 @@ extension Split {
 extension Tab {
     /// The local addresses the tab's terminals printed, the focused one's first, each once.
     var localAddresses: [URL] { unique(([focused] + orderedSplits).flatMap(\.localAddresses)) }
+
+    /// The terminal that printed a local address, the focused one first.
+    func split(printing address: URL) -> Split? {
+        ([focused] + orderedSplits).first { $0.localAddresses.contains(address) }
+    }
 }
 
 extension Window {

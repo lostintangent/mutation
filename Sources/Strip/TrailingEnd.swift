@@ -27,8 +27,13 @@ struct TrailingEnd: View {
                 .transition(.opacity)
                 .id(split.id)
             } else if let offered, !window.isLocating {
-                LocalAddressButton(address: offered) { inSplit in
-                    Workspace.shared.open(Location(offered), in: window, inSplit: inSplit)
+                LocalAddressButton(address: offered) { inTab in
+                    if inTab {
+                        Workspace.shared.open(Location(offered), in: window)
+                    } else {
+                        let tab = window.selectedTab
+                        Workspace.shared.open(offered, over: tab.split(printing: offered) ?? tab.focused, in: window)
+                    }
                 }
                 .transition(.opacity)
             }
@@ -87,10 +92,10 @@ extension TrailingEnd {
 }
 
 /// A local address as a glass button with `globe` and its host and port, or the globe alone where the row has no room
-/// for them. A click opens it in a tab beside this one, and an Option-click in a split.
+/// for them. A click opens it maximized over the terminal that printed it, and an Option-click in a tab beside this one.
 private struct LocalAddressButton: View {
     let address: URL
-    let open: (_ inSplit: Bool) -> Void
+    let open: (_ inTab: Bool) -> Void
 
     var body: some View {
         Button { open(NSEvent.modifierFlags.contains(.option)) } label: {

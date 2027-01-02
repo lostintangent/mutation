@@ -118,21 +118,25 @@ final class LocationTests: AppTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), app.debugDescription)
 
-        // An Option-click opens it in a split beside the terminal, and the button leaves while the page is open.
+        // A click opens it in a split beside the terminal, maximized over it, and the button leaves while the page is
+        // open. Restore Split shows the terminal beside it.
         let heading = app.webViews.staticTexts["Local page"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), app.debugDescription)
-        XCUIElement.perform(withKeyModifiers: .option) { button.click() }
-        XCTAssertTrue(heading.waitForExistence(timeout: 30), "An Option-click should open the page. \(app.debugDescription)")
-        XCTAssertTrue(terminalShows, "The page should open in a split beside the terminal.")
+        button.click()
+        XCTAssertTrue(heading.waitForExistence(timeout: 30), "A click should open the page. \(app.debugDescription)")
         XCTAssertTrue(button.waitForNonExistence(timeout: 10), "The button should leave once the page is open.")
+        XCTAssertTrue(wait { !self.terminalShows }, "The page should open maximized over the terminal.")
+        save("local-maximized")
+        app.typeKey(.return, modifierFlags: [.command, .shift])
+        XCTAssertTrue(wait { self.terminalShows }, "Restore Split should show the terminal beside the page.")
         save("local-split")
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Closing the page should offer the address again.")
 
-        // A click opens it in a tab, and the terminal's tab doesn't offer it while that tab is open.
-        button.click()
-        XCTAssertTrue(heading.waitForExistence(timeout: 30), "A click should open the page. \(app.debugDescription)")
-        XCTAssertFalse(terminalShows, "A click should open the page in a tab of its own.")
+        // An Option-click opens it in a tab, and the terminal's tab doesn't offer it while that tab is open.
+        XCUIElement.perform(withKeyModifiers: .option) { button.click() }
+        XCTAssertTrue(heading.waitForExistence(timeout: 30), "An Option-click should open the page. \(app.debugDescription)")
+        XCTAssertFalse(terminalShows, "An Option-click should open the page in a tab of its own.")
         app.typeKey("[", modifierFlags: [.command, .shift])
         XCTAssertTrue(wait { self.terminalShows }, app.debugDescription)
         XCTAssertFalse(button.waitForExistence(timeout: 4), "A page open in another tab shouldn't be offered.")

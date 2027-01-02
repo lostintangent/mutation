@@ -560,6 +560,18 @@ import Thrush
         open(makeSplit(at: Location(url)), beside: split)
     }
 
+    /// Opens a local address in a split beside the terminal that printed it, in the window's selected tab, maximized in
+    /// the same change, so the page fills the tab with its server running underneath. It takes the keyboard, from the
+    /// float too, and becomes the latest recent.
+    func open(_ address: URL, over server: Split, in window: Window) {
+        recents = Location.remembering(Location(address), in: recents)
+        let tab = window.selectedTab
+        tab.insert(makeSplit(at: Location(address)), beside: tab.splits[server.id] == nil ? tab.focus : server.id,
+                   on: .horizontal)
+        tab.isMaximized = true
+        window.float?.hasKeyboard = false
+    }
+
     // MARK: Saving
 
     struct Saved: Codable, Equatable {
@@ -585,6 +597,7 @@ import Thrush
             var title: String?
             var color: Tint?
             var pinned: Bool?
+            var maximized: Bool?
             var focus: UUID
             var tree: SplitTree
             var splits: [Split]
@@ -626,7 +639,8 @@ import Thrush
         }
         func saved(_ tab: Tab) -> Saved.Tab {
             Saved.Tab(id: tab.id, title: tab.title, color: tab.tint, pinned: tab.isPinned ? true : nil,
-                      focus: tab.focus, tree: tab.tree, splits: tab.orderedSplits.map(saved))
+                      maximized: tab.isMaximized ? true : nil, focus: tab.focus, tree: tab.tree,
+                      splits: tab.orderedSplits.map(saved))
         }
         func saved(_ float: Window.Float) -> Saved.Float {
             var saved = Saved.Float(tab: saved(float.tab), tucked: float.isTucked ? true : nil)
@@ -679,6 +693,7 @@ import Thrush
                 return split
             }, focus: saved.focus)
             tab.isPinned = saved.pinned ?? false
+            tab.isMaximized = saved.maximized == true && tab.splits.count > 1
             tab.title = saved.title
             tab.tint = saved.color
             return tab

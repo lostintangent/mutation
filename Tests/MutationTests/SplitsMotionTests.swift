@@ -151,6 +151,29 @@ import Thrush
         #expect(motion.canvases.allSatisfy { $0.frame.value == final[$0.id] && $0.grid == nil })
     }
 
+    /// A page opened maximized, as a local address opens, comes in from the trailing edge at its full size, and the
+    /// terminal it covers keeps its grid, so its text doesn't reflow in sight, until it's covered.
+    @Test func aSplitOpenedMaximizedComesInOverTheSplitItCoversWhichStaysStill() {
+        let server = Split.terminal(), page = Split.terminal()
+        let tab = Tab(server)
+        let motion = motion(of: tab)
+        tab.insert(page, beside: server.id, on: .horizontal)
+        tab.isMaximized = true
+        motion.follow(tab, in: bounds, animated: true)
+
+        #expect(motion.covering == page.id && motion.canvases.map(\.id) == [server.id, page.id])
+        let half = tab.tree.frames(in: bounds, spacing: SplitsView.spacing).splits[server.id]
+        repeat {
+            let covered = motion.canvases[0], over = motion.canvases[1]
+            #expect(abs(over.frame.value.maxX - bounds.maxX) < 0.01 && over.frame.value.minX < bounds.maxX)
+            if over.frame.isMoving { #expect(over.grid == bounds) }
+            if covered.frame.isMoving { #expect(covered.grid == bounds) }
+            #expect(covered.frame.value.maxX >= over.frame.value.minX, "Nothing should show between them.")
+        } while motion.step(1.0 / 120)
+        #expect(motion.canvases.map(\.frame.value) == [half, bounds])
+        #expect(motion.canvases.allSatisfy { $0.grid == nil })
+    }
+
     /// A split put back flies over its neighbors, and what their dividers open ahead of it is an empty canvas, whether
     /// it floated long ago or its canvas is still closing.
     @Test(arguments: [false, true]) func aSplitPutBackOpensItsPlaceOntoAnEmptyCanvas(justFloated: Bool) {
