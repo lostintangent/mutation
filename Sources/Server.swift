@@ -106,7 +106,7 @@ package enum Server {
     package static func serve() {
         // The server leaves the app's process group, so it outlives the app that started it.
         setsid()
-        KeepAwake.hold()
+        KeepAwake.followSettings()
         let tools = URL.homeDirectory.appending(path: ".local/bin").path(percentEncoded: false)
         let path = "/usr/bin:/bin:/usr/sbin:/sbin:\(tools):" + CLI.folder.path(percentEncoded: false)
         do {

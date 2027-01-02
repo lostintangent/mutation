@@ -168,7 +168,7 @@ import SwiftUI
             case .newTab: "New Tab"
             case .newTabList: "More ways to open a tab"
             case .palette: "Command Palette"
-            case .settings: ["Settings", KeepAwake.chosen.state].compactMap(\.self).joined(separator: ", ")
+            case .settings: ["Settings", TerminalSettings().keepAwake.state].compactMap(\.self).joined(separator: ", ")
             }
         }
 

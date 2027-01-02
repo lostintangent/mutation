@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 import Thrush
 
-/// The settings every terminal draws and types with, whether the Mac stays awake, whether its size shows while it's
-/// resized, whether closing one that's running a program or pasting several lines into one asks first, and the quick
-/// terminal's hotkey and menu bar item, saved in the app's defaults like any Mac app's. A launch argument such as `-optionAsMeta left` sets one for a
-/// single run.
+/// The settings every terminal draws and types with, whether its size shows while it's resized, whether closing one
+/// that's running a program or pasting several lines into one asks first, whether the Mac stays awake, and the quick
+/// terminal's hotkey and menu bar item, saved in the app's defaults like any Mac app's. A launch argument such as
+/// `-optionAsMeta left` sets one for a single run.
 struct TerminalSettings: DynamicProperty {
     @AppStorage("fontFamily") var fontFamily = ""
     @AppStorage("fontSize") var fontSize = 13.0
@@ -16,7 +16,7 @@ struct TerminalSettings: DynamicProperty {
     /// The path of the shell new terminals start, or empty for the login shell.
     @AppStorage("shell") var shell = ""
     /// Whether the server keeps this Mac awake, which it learns from `KeepAwake.changed()`.
-    @AppStorage(KeepAwake.key) var keepAwake = KeepAwake.off
+    @AppStorage("keepAwake") var keepAwake = KeepAwake.off
     @AppStorage("showsSizeWhileResizing") var showsSizeWhileResizing = true
     @AppStorage("asksBeforeClosing") var asksBeforeClosing = true
     @AppStorage("asksBeforePasting") var asksBeforePasting = true

@@ -62,19 +62,27 @@ import Thrush
         #expect(TerminalSettings().fontFamily == "Menlo")
     }
 
-    /// Keep Awake holds one assertion for its choice and none while it's off, and lets go of one this process held
-    /// before it ran a new build in its place, as the server does for an update, which it couldn't otherwise name.
-    @Test func keepAwakeHoldsOneAssertionForItsChoiceAndNoneLeftFromAnEarlierBuild() {
-        var earlier = IOPMAssertionID(0)
-        IOPMAssertionCreateWithName("PreventUserIdleSystemSleep" as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                    KeepAwake.Assertion.name as CFString, &earlier)
-        let assertion = KeepAwake.Assertion()
-        #expect(KeepAwake.Assertion.held().isEmpty)
-        assertion.hold(.mac)
-        #expect(KeepAwake.Assertion.held().map(\.type) == ["PreventUserIdleSystemSleep"])
-        assertion.hold(.display)
-        #expect(KeepAwake.Assertion.held().map(\.type) == ["PreventUserIdleDisplaySleep"])
-        assertion.hold(.off)
-        #expect(KeepAwake.Assertion.held().isEmpty)
+    /// The server holds the saved choice from its start, and then each one the app makes, as one assertion or, while
+    /// it's off, none.
+    @Test func theServerKeepsTheMacAwakeAsSettingsSay() async {
+        func holds(_ types: String...) async -> Bool {
+            await settles {
+                KeepAwake.held().compactMap { id in
+                    let assertion = IOPMAssertionCopyProperties(id)?.takeRetainedValue() as? [String: Any]
+                    return assertion?[kIOPMAssertionTypeKey] as? String
+                } == types
+            }
+        }
+        defer { UserDefaults.standard.removeObject(forKey: "keepAwake") }
+        let settings = TerminalSettings()
+        settings.keepAwake = .mac
+        KeepAwake.followSettings()
+        #expect(await holds("PreventUserIdleSystemSleep"))
+        settings.keepAwake = .display
+        KeepAwake.changed()
+        #expect(await holds("PreventUserIdleDisplaySleep"))
+        settings.keepAwake = .off
+        KeepAwake.changed()
+        #expect(await holds())
     }
 }

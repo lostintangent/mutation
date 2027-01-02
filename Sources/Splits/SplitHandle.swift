@@ -47,9 +47,6 @@ struct SplitHandle: View {
         return CGRect(origin: CGPoint(x: canvas.midX - size.width / 2, y: canvas.minY + 5), size: size)
     }
 
-    /// Where the other kind's badge sits from the middle of a split button's glyph, over its bottom trailing corner.
-    private static let badge = CGSize(width: 6, height: 4.5)
-
     /// How many of `actions` come before the hairline: the split buttons, or Put Back.
     private static func hairline(in actions: [Split.Action]) -> Int { actions.prefix { $0.isSplit || $0 == .putBack }.count }
 
@@ -151,31 +148,15 @@ struct SplitHandle: View {
         }
         .padding(.horizontal, Self.end)
         .frame(width: Self.width(of: actions.count), height: Self.height)
-        .onModifierKeysChanged(mask: .option) { _, keys in
-            withAnimation(Motion.reducesMotion ? .easeInOut(duration: 0.12) : .default) {
-                flipsKind = keys.contains(.option)
-            }
-        }
+        .onModifierKeysChanged(mask: .option) { _, keys in flipsKind = keys.contains(.option) }
     }
 
-    /// A button's symbol. A split button wears the other kind's `badge` at its bottom trailing corner, cut out of the
-    /// glyph by a ring, so its direction still shows. It comes in with the system's Appear and goes with Disappear,
-    /// or cross-fades with Reduce Motion.
+    /// A button's symbol. A split button wears the other kind's as its `badge`, so its direction still shows.
     private func glyph(_ action: Split.Action, badge: String?) -> some View {
-        let size: CGFloat = badge == Symbol.page ? 7.5 : 7
-        let transition = Motion.reducesMotion ? AnyTransition.opacity : AnyTransition(.symbolEffect(.appear))
-        return ZStack {
-            Image(systemName: action.symbol)
-                .font(.system(size: [.maximize, .restore, .close].contains(action) ? 10.5 : 11.5, weight: .medium))
-                .mask { Cutout(diameter: badge == nil ? 0 : size + 3, center: Self.badge).fill(style: .init(eoFill: true)) }
-            if let badge {
-                Image(systemName: badge)
-                    .font(.system(size: size, weight: .semibold))
-                    .offset(Self.badge)
-                    .transition(transition)
-            }
-        }
-        .foregroundStyle(.primary.opacity(0.85))
+        Image(systemName: action.symbol)
+            .font(.system(size: [.maximize, .restore, .close].contains(action) ? 10.5 : 11.5, weight: .medium))
+            .wearing(badge, size: badge == Symbol.page ? 7.5 : 7, offset: CGSize(width: 6, height: 4.5), ring: 1.5)
+            .foregroundStyle(.primary.opacity(0.85))
     }
 
     // MARK: Pressing it
@@ -256,25 +237,6 @@ struct SplitHandle: View {
 extension DragGesture.Value {
     /// Whether a press has traveled far enough to pick up what it's on, rather than click it.
     var travels: Bool { hypot(translation.width, translation.height) >= 4 }
-}
-
-/// A rectangle with a circle `diameter` wide cut out of it at `center` from its middle, which masks a glyph around its
-/// badge, as a split button's and the gear's. The circle grows from nothing as the badge comes.
-struct Cutout: Shape {
-    var diameter: CGFloat
-    let center: CGSize
-
-    var animatableData: CGFloat {
-        get { diameter }
-        set { diameter = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path(rect.insetBy(dx: -diameter, dy: -diameter))
-        path.addEllipse(in: CGRect(x: rect.midX + center.width - diameter / 2, y: rect.midY + center.height - diameter / 2,
-                                   width: diameter, height: diameter))
-        return path
-    }
 }
 
 /// Which of a tab's splits shows its handle, and whether it shows as its grip or has grown into its buttons.
