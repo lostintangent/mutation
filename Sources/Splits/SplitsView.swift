@@ -46,9 +46,10 @@ package struct SplitsView: View {
             let _ = motion.follow(tab, in: bounds, animated: isActive && !tab.isResizing)
             ZStack(alignment: .topLeading) {
                 ForEach(motion.canvases) { canvas in
-                    // A new or moved split's grid holds its final size while its divider uncovers it, and a closing
-                    // split or the empty canvas a moved one leaves keeps its place while its neighbors' dividers cross
-                    // it, so each shows only part of where it lies. One flying in from the float carries its grid.
+                    // A new or moved split's grid holds its final size while its divider uncovers it, a covered split's
+                    // holds the size it had, and a closing split or the empty canvas a moved one leaves keeps its place
+                    // while its neighbors' dividers cross it, so each shows only part of where it lies. One flying in
+                    // from the float carries its grid.
                     let shown = canvas.isClosing ? motion.uncovered(canvas) : canvas.frame.value
                     let place = canvas.flies ? Self.flying(canvas.grid ?? shown, at: shown)
                         : canvas.grid ?? canvas.frame.value

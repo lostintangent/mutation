@@ -151,27 +151,32 @@ import Thrush
         #expect(motion.canvases.allSatisfy { $0.frame.value == final[$0.id] && $0.grid == nil })
     }
 
-    /// A page opened maximized, as a local address opens, comes in from the trailing edge at its full size, and the
-    /// terminal it covers keeps its grid, so its text doesn't reflow in sight, until it's covered.
-    @Test func aSplitOpenedMaximizedComesInOverTheSplitItCoversWhichStaysStill() {
-        let server = Split.terminal(), page = Split.terminal()
-        let tab = Tab(server)
+    /// A split opened maximized, as a local address opens, comes in from the trailing edge at its full size. The splits it
+    /// covers keep their grids until they stop, even one still opening, so their text never reflows in sight.
+    @Test(arguments: [false, true]) func aSplitOpenedMaximizedCoversSplitsThatStayStill(midMotion: Bool) throws {
+        let first = Split.terminal(), maximized = Split.terminal()
+        let tab = Tab(first)
         let motion = motion(of: tab)
-        tab.insert(page, beside: server.id, on: .horizontal)
+        if midMotion {
+            tab.insert(.terminal(), beside: first.id, on: .horizontal)
+            motion.follow(tab, in: bounds, animated: true)
+        }
+        let grids = motion.canvases.map { $0.grid ?? $0.frame.value }
+        tab.insert(maximized, beside: tab.focus, on: .horizontal)
         tab.isMaximized = true
         motion.follow(tab, in: bounds, animated: true)
 
-        #expect(motion.covering == page.id && motion.canvases.map(\.id) == [server.id, page.id])
-        let half = tab.tree.frames(in: bounds, spacing: SplitsView.spacing).splits[server.id]
+        let entering = try #require(motion.canvases.last)
+        #expect(motion.covering == maximized.id && entering.id == maximized.id && entering.frame.value.minX > bounds.midX)
         repeat {
-            let covered = motion.canvases[0], over = motion.canvases[1]
-            #expect(abs(over.frame.value.maxX - bounds.maxX) < 0.01 && over.frame.value.minX < bounds.maxX)
-            if over.frame.isMoving { #expect(over.grid == bounds) }
-            if covered.frame.isMoving { #expect(covered.grid == bounds) }
-            #expect(covered.frame.value.maxX >= over.frame.value.minX, "Nothing should show between them.")
+            for (canvas, grid) in zip(motion.canvases, grids + [bounds]) where canvas.frame.isMoving {
+                #expect(canvas.grid == grid)
+            }
+            #expect(MotionCheck.cover(motion.canvases.map(\.frame.value), in: bounds).apart <= SplitsView.spacing)
         } while motion.step(1.0 / 120)
-        #expect(motion.canvases.map(\.frame.value) == [half, bounds])
-        #expect(motion.canvases.allSatisfy { $0.grid == nil })
+        var final = tab.tree.frames(in: bounds, spacing: SplitsView.spacing).splits
+        final[maximized.id] = bounds
+        #expect(motion.canvases.allSatisfy { $0.frame.value == final[$0.id] && $0.grid == nil })
     }
 
     /// A split put back flies over its neighbors, and what their dividers open ahead of it is an empty canvas, whether

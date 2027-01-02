@@ -14,8 +14,8 @@ import SwiftUI
         /// the float opens onto.
         package let split: Split?
         var frame: SpringRect
-        /// Where a new split's grid sits at its final size while its canvas grows to uncover it, until they meet, or
-        /// where a covered split's grid stays while its canvas moves under the maximized split.
+        /// Where the split's grid holds still while its canvas moves: at its final size for a new or moved split, which
+        /// its canvas grows to uncover, or as it was for one the maximized split covers.
         var grid: CGRect?
         /// Whether the canvas flies into its place from the float, its grid at its final size riding its top leading
         /// corner, until it lands.
@@ -77,12 +77,11 @@ import SwiftUI
     ///
     /// A new or moved split's divider uncovers it at its final size, and a closing split's text fades while its
     /// canvas stays until its neighbors have crossed it, as does the empty canvas a moved split leaves. The divider
-    /// between a closing split and the neighbor taking its room rides that neighbor's edge across. A split opened
-    /// maximized comes in as a new split does, over the whole tab, and the split it covers keeps its grid until it's
-    /// covered. The first layout, a new size and Reduce Motion put everything in place at once, with nothing fading,
-    /// since a canvas fading in or out would show the bare material behind it. A split coming back from the float flies
-    /// from where the float showed it, over its neighbors, as their dividers open its place onto an empty canvas, or
-    /// into a tab of its own in its first layout.
+    /// between a closing split and the neighbor taking its room rides that neighbor's edge across. A split the maximized
+    /// one covers keeps its grid until it stops. The first layout, a new size and Reduce Motion put everything in place
+    /// at once, with nothing fading, since a canvas fading in or out would show the bare material behind it. A split
+    /// coming back from the float flies from where the float showed it, over its neighbors, as their dividers open its
+    /// place onto an empty canvas, or into a tab of its own in its first layout.
     func follow(_ tab: Tab, in bounds: CGRect, animated: Bool) {
         _ = clock.frames
         defer { arrivals = [:] }
@@ -125,12 +124,13 @@ import SwiftUI
                     covering = canvases[index].id
                 }
             }
-            if canvases[index].grid != nil { canvases[index].grid = spring == nil ? nil : frame }
-            // A split that a maximized one comes over keeps its grid where it was until it's covered, so its text
-            // doesn't reflow in sight.
-            if spring != nil, layout.maximized != nil, canvases[index].id != layout.maximized,
-               canvases[index].frame.target != frame {
-                canvases[index].grid = canvases[index].frame.value
+            if spring == nil {
+                canvases[index].grid = nil
+            } else if let maximized = layout.maximized, maximized != canvases[index].id {
+                // A covered split keeps the grid it shows, so its text never reflows in sight.
+                canvases[index].grid = canvases[index].grid ?? canvases[index].frame.value
+            } else if canvases[index].grid != nil {
+                canvases[index].grid = frame
             }
             if canvases[index].id == moved {
                 canvases.append(Canvas(id: UUID(), split: nil, frame: SpringRect(canvases[index].frame.value),
