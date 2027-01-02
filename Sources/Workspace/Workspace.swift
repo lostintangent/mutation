@@ -560,16 +560,12 @@ import Thrush
         open(makeSplit(at: Location(url)), beside: split)
     }
 
-    /// Opens a local address in a split beside the terminal that printed it, in the window's selected tab, maximized in
-    /// the same change, so the page fills the tab with its server running underneath. It takes the keyboard, from the
-    /// float too, and becomes the latest recent.
-    func open(_ address: URL, over server: Split, in window: Window) {
-        recents = Location.remembering(Location(address), in: recents)
-        let tab = window.selectedTab
-        tab.insert(makeSplit(at: Location(address)), beside: tab.splits[server.id] == nil ? tab.focus : server.id,
-                   on: .horizontal)
-        tab.isMaximized = true
-        window.float?.hasKeyboard = false
+    /// Opens a local address as Split Right (Web) beside the terminal that printed it and Maximize Split do, in one
+    /// change, so the page fills the tab with its server running underneath.
+    func open(_ address: URL, over terminal: Split, in window: Window) {
+        window.focus(terminal.id)
+        open(Location(address), in: window, inSplit: true)
+        window.selectedTab.isMaximized = true
     }
 
     // MARK: Saving
@@ -693,7 +689,7 @@ import Thrush
                 return split
             }, focus: saved.focus)
             tab.isPinned = saved.pinned ?? false
-            tab.isMaximized = saved.maximized == true && tab.splits.count > 1
+            tab.isMaximized = saved.maximized ?? false
             tab.title = saved.title
             tab.tint = saved.color
             return tab

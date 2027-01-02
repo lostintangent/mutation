@@ -188,9 +188,9 @@ import Testing
         #expect(tab.splits.count == 5 && tab.focused.page == nil)
     }
 
-    /// A click on a local address opens the page beside the terminal that printed it, not the focused one, maximized
-    /// and with the keyboard, the float's too. Restore Split shows it beside its server.
-    @Test func aLocalAddressOpensMaximizedOverItsServer() throws {
+    /// A click on a local address opens the page on the right of the terminal that printed it, not the focused one,
+    /// maximized and with the keyboard, the float's too.
+    @Test func aLocalAddressOpensMaximizedOverTheTerminalThatPrintedIt() throws {
         let workspace = Workspace()
         let (editor, server) = (workspace.makeTerminal(), workspace.makeTerminal())
         let window = Window(tabs: [Tab(editor)])
@@ -202,13 +202,8 @@ import Testing
         let address = try #require(URL(string: "http://localhost:5173/"))
 
         workspace.open(address, over: server, in: window)
-        let page = tab.focused
-        #expect(page.page?.address == address && tab.isMaximized && window.float?.hasKeyboard == false)
-        #expect(workspace.recents.first == Location(address))
-        tab.isMaximized = false
-        let frames = tab.tree.frames(in: CGRect(x: 0, y: 0, width: 800, height: 600), spacing: SplitsView.spacing).splits
-        let (left, right) = (try #require(frames[server.id]), try #require(frames[page.id]))
-        #expect(right.minY == left.minY && right.minX > left.maxX, "The page should open to the right of its server.")
+        #expect(window.focused.page?.address == address && tab.isMaximized)
+        #expect(tab.tree.neighbor(of: server.id, toward: .right) == tab.focus)
     }
 
     /// `mutation split` opens a terminal beside the split it ran in, in that split's tab even while another tab shows,

@@ -28,11 +28,10 @@ struct TrailingEnd: View {
                 .id(split.id)
             } else if let offered, !window.isLocating {
                 LocalAddressButton(address: offered) { inTab in
-                    if inTab {
-                        Workspace.shared.open(Location(offered), in: window)
+                    if !inTab, let terminal = window.selectedTab.split(printing: offered) {
+                        Workspace.shared.open(offered, over: terminal, in: window)
                     } else {
-                        let tab = window.selectedTab
-                        Workspace.shared.open(offered, over: tab.split(printing: offered) ?? tab.focused, in: window)
+                        Workspace.shared.open(Location(offered), in: window)
                     }
                 }
                 .transition(.opacity)
