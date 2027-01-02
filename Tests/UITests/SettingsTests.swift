@@ -4,7 +4,7 @@ import XCTest
 /// Takes Mutation's Settings, the list under the gear, through Option as Meta, the cursor and the font size with a
 /// terminal open, which follows each change as it's made, and zooms one split from the keyboard. A program's own cursor
 /// wins over the setting until it asks for the default. Then it quits and opens the app again to find them all kept,
-/// and flips a switch. It also names the shell new terminals start.
+/// and flips a switch. It also names the shell new terminals start, and keeps the Mac awake after the app quits.
 final class SettingsTests: AppTestCase {
 
     func testOpenTerminalsFollowSettings() throws {
@@ -120,6 +120,60 @@ final class SettingsTests: AppTestCase {
         closeSettings()
         app.typeKey("t", modifierFlags: .command)
         XCTAssertEqual(self.shell(), "zsh", "With no shell named, a new terminal should start the server's.")
+    }
+
+    func testKeepAwakeOutlastsTheApp() throws {
+        try launch(onItsOwnServer: true)
+        let gear = app.windows.firstMatch.buttons["Settings"]
+        XCTAssertEqual(gear.value as? String, "", app.debugDescription)
+        XCTAssertTrue(wait(timeout: 60) { self.held() == [] }, "Nothing should keep the Mac awake yet.")
+
+        // Mac has the server keep the Mac awake, which the gear wears, and `pmset` lists as Mutation's.
+        choose(keepAwake: "Mac", saving: "keep-awake-choices")
+        XCTAssertTrue(wait { gear.value as? String == "keeping your Mac awake" }, app.debugDescription)
+        save("keep-awake-gear", of: gear)
+        save("keep-awake")
+        XCTAssertTrue(wait(timeout: 60) { self.held() == ["PreventUserIdleSystemSleep"] },
+                      "The server should keep the Mac awake.")
+
+        // Quitting leaves the server holding it, and the app comes back wearing it.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(gear.value as? String, "keeping your Mac awake", app.debugDescription)
+        XCTAssertTrue(wait(timeout: 60) { self.held() == ["PreventUserIdleSystemSleep"] },
+                      "The Mac should stay awake after Mutation quits.")
+
+        // Mac and Display keeps the display on too, and Off lets both sleep.
+        choose(keepAwake: "Mac and Display")
+        XCTAssertTrue(wait { gear.value as? String == "keeping your Mac and display awake" }, app.debugDescription)
+        XCTAssertTrue(wait(timeout: 60) { self.held() == ["PreventUserIdleDisplaySleep"] },
+                      "The server should keep the display awake.")
+        choose(keepAwake: "Off")
+        XCTAssertTrue(wait { gear.value as? String == "" }, app.debugDescription)
+        XCTAssertTrue(wait(timeout: 60) { self.held() == [] }, "Off should let the Mac sleep.")
+    }
+
+    /// The kinds of the assertions Keep Awake holds, as `pmset` lists them in the focused terminal.
+    private func held() -> [String]? {
+        step += 1
+        app.typeText("echo \"held\(step)=[$(pmset -g assertions | grep 'named: .Keep Awake in Mutation' | "
+                     + "grep -o 'PreventUserIdle[A-Za-z]*' | paste -sd , -)].\"\n")
+        guard let value = printed("held\(step)") else { return nil }
+        return value.dropFirst().dropLast().split(separator: ",").map(String.init)
+    }
+
+    /// Chooses Keep Awake on its page, saving the page as `name`.
+    private func choose(keepAwake choice: String, saving name: String? = nil) {
+        openSettings()
+        let row = setting("Keep Awake")
+        row.click()
+        let option = setting(choice)
+        XCTAssertTrue(option.waitForExistence(timeout: 10), "Keep Awake should open its choices. \(app.debugDescription)")
+        if let name { save(name) }
+        option.click()
+        XCTAssertTrue(wait { row.value as? String == choice }, app.debugDescription)
+        closeSettings()
     }
 
     /// The shell the focused terminal runs, bash or zsh, from the variable each sets.

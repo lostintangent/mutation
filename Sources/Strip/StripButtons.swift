@@ -37,10 +37,14 @@ struct NewTabButton: View {
 
 /// The corner's capsule, two buttons in one as New Tab is, which holds the row's trailing corner on every tab, so the
 /// hand learns where it is: `command` opens the palette and closes it, and `gearshape` opens Settings and closes it.
-/// Each half holds a selected tab's fill while what it opens is open. The strip's control takes their clicks, as New
-/// Tab's.
+/// Each half holds a selected tab's fill while what it opens is open. The gear wears a cup while Keep Awake is on. The
+/// strip's control takes their clicks, as New Tab's.
 struct CornerButton: View {
     let controller: WindowController
+    private let settings = TerminalSettings()
+
+    /// Where the cup sits from the middle of the gear, over its bottom trailing corner.
+    private static let badge = CGSize(width: 7, height: 5.5)
 
     var body: some View {
         let motion = controller.strip
@@ -50,8 +54,10 @@ struct CornerButton: View {
             half(Symbol.palette, size: 13, isOpen: palette.isOpen, isHovered: hovered == .palette)
                 .accessibilityLabel("Command Palette")
                 .accessibilityAction { palette.toggle() }
-            half(Symbol.settings, size: 13.5, isOpen: motion.list == .settings, isHovered: hovered == .settings)
+            half(Symbol.settings, size: 13.5, badge: settings.keepAwake == .off ? nil : "cup.and.saucer.fill",
+                 isOpen: motion.list == .settings, isHovered: hovered == .settings)
                 .accessibilityLabel("Settings")
+                .accessibilityValue(settings.keepAwake.state ?? "")
                 .accessibilityAction { controller.toggleSettings(selectingFirst: true) }
         }
         .frame(width: StripMotion.cornerWidth, height: StripMotion.capsuleHeight)
@@ -62,11 +68,25 @@ struct CornerButton: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    private func half(_ symbol: String, size: CGFloat, isOpen: Bool, isHovered: Bool) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: size, weight: .medium))
-            .foregroundStyle(.primary.opacity(0.85))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    /// A half's symbol, which wears `badge` at its bottom trailing corner cut out of the glyph by a ring, as a split
+    /// button wears its kind's. The badge comes in with the system's Appear and goes with Disappear, or cross-fades
+    /// with Reduce Motion.
+    private func half(_ symbol: String, size: CGFloat, badge: String? = nil, isOpen: Bool,
+                      isHovered: Bool) -> some View {
+        ZStack {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .mask { Cutout(diameter: badge == nil ? 0 : 11.5, center: Self.badge).fill(style: .init(eoFill: true)) }
+            if let badge {
+                Image(systemName: badge)
+                    .font(.system(size: 7.5, weight: .semibold))
+                    .offset(Self.badge)
+                    .transition(Motion.reducesMotion ? .opacity : .init(.symbolEffect(.appear)))
+            }
+        }
+        .foregroundStyle(.primary.opacity(0.85))
+        .animation(Motion.reducesMotion ? .easeInOut(duration: 0.12) : .default, value: badge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 if isOpen {
                     TabFill().padding(4)

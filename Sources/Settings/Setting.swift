@@ -68,7 +68,7 @@ import AppKit
 // MARK: - The settings
 
 extension Setting {
-    static let all = [theme, font, fontSize, cursor, optionAsMeta, hotkey, shell, menuBarItem, showsSize,
+    static let all = [theme, font, fontSize, cursor, optionAsMeta, hotkey, shell, keepAwake, menuBarItem, showsSize,
                       asksBeforeClosing, asksBeforePasting]
 
     static let theme = Setting(title: "Theme", symbol: Symbol.theme,
@@ -124,6 +124,17 @@ extension Setting {
             if !settings.shell.isEmpty, !shells.contains(settings.shell) { shells.append(settings.shell) }
             return list([("", loginShellTitle, nil)] + (shells + [other]).map { ($0, $0, nil) }, inUse: settings.shell) {
                 if $0 == other { TerminalSettings.chooseShell() } else { settings.shell = $0 }
+            }
+        })
+
+    static let keepAwake = Setting(
+        title: "Keep Awake", symbol: "cup.and.saucer",
+        note: "Stays on after you quit Mutation. It uses more battery, and closing the lid still puts your Mac to sleep.",
+        control: .choice(inUse: { $0.keepAwake.title }) {
+            let settings = TerminalSettings()
+            return list(KeepAwake.allCases.map { ($0.rawValue, $0.title, nil) }, inUse: settings.keepAwake.rawValue) {
+                settings.keepAwake = KeepAwake(rawValue: $0) ?? .off
+                KeepAwake.changed()
             }
         })
 

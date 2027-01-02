@@ -162,13 +162,13 @@ import SwiftUI
     enum Button: CaseIterable {
         case newTab, newTabList, palette, settings
 
-        /// What it does, as its tooltip says it.
+        /// What it does, as its tooltip says it, and for Settings whether it's keeping the Mac awake.
         var help: String {
             switch self {
             case .newTab: "New Tab"
             case .newTabList: "More ways to open a tab"
             case .palette: "Command Palette"
-            case .settings: "Settings"
+            case .settings: ["Settings", KeepAwake.chosen.state].compactMap(\.self).joined(separator: ", ")
             }
         }
 

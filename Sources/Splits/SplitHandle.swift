@@ -258,9 +258,9 @@ extension DragGesture.Value {
     var travels: Bool { hypot(translation.width, translation.height) >= 4 }
 }
 
-/// A rectangle with a circle `diameter` wide cut out of it at `center` from its middle, which masks a split button's
-/// glyph around its badge. The circle grows from nothing as the badge comes.
-private struct Cutout: Shape {
+/// A rectangle with a circle `diameter` wide cut out of it at `center` from its middle, which masks a glyph around its
+/// badge, as a split button's and the gear's. The circle grows from nothing as the badge comes.
+struct Cutout: Shape {
     var diameter: CGFloat
     let center: CGSize
 

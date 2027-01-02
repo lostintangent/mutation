@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import IOKit.pwr_mgt
 import SwiftUI
 import Testing
 import Thrush
@@ -59,5 +60,21 @@ import Thrush
         #expect(TerminalSettings().fontFamily == "Monaco")
         menlo.perform(false)
         #expect(TerminalSettings().fontFamily == "Menlo")
+    }
+
+    /// Keep Awake holds one assertion for its choice and none while it's off, and lets go of one this process held
+    /// before it ran a new build in its place, as the server does for an update, which it couldn't otherwise name.
+    @Test func keepAwakeHoldsOneAssertionForItsChoiceAndNoneLeftFromAnEarlierBuild() {
+        var earlier = IOPMAssertionID(0)
+        IOPMAssertionCreateWithName("PreventUserIdleSystemSleep" as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                    KeepAwake.Assertion.name as CFString, &earlier)
+        let assertion = KeepAwake.Assertion()
+        #expect(KeepAwake.Assertion.held().isEmpty)
+        assertion.hold(.mac)
+        #expect(KeepAwake.Assertion.held().map(\.type) == ["PreventUserIdleSystemSleep"])
+        assertion.hold(.display)
+        #expect(KeepAwake.Assertion.held().map(\.type) == ["PreventUserIdleDisplaySleep"])
+        assertion.hold(.off)
+        #expect(KeepAwake.Assertion.held().isEmpty)
     }
 }
